@@ -4,6 +4,17 @@
 
 _The most recent steps (keep about 5). Everything earlier, in full: docs/history.md._
 
+### The singers are cards in the Storyboard ✅ (to verify on the PC)
+Paul, 28 Nov 2026: "i want to see these singing cards in the story board with the first frame of the singing clip as
+the card picture"; "i don't care about the V1 singer line at the top". Prepare → Storyboard now shows S1, S2… as cards
+in the story row, right after the story card they follow in the video (read from the newest saved shot plan; a singer
+no plan has yet, like an ending, goes at the end of the row, or after the story clip pinned to the line before it).
+Yellow outline, "🔒 Singer · in time", the lines it sings ("S1 · L15–16"), the singing clip's first frame as its
+picture (workspace\thumbs\first\, remade when the clip changes) and "Set in Lyrics Sync". Not draggable: the story
+cards keep their numbers and order. The "V1 Singer, locked to the song" line is gone. Wedding Day: S1 after card 5,
+S2 after 8, S3 after 15, S4 and S5 after 18. src/singer-places.ts (test singer-places.test.ts), node/story-line.ts
+songSingerCards, the assets API's singerCards.
+
 ### A music video from the end of the song is found again ✅ (to verify on the PC)
 Paul, 28 Nov 2026: his ending take "Wedding DayTake5 Ending.mp4" (made on WaveSpeed from an exact cut of the master,
 3:33.90-3:51.64) was refused: "its sound is not this song (it matches 0%)". Cause: the matcher's FFT read every lag
@@ -777,6 +788,203 @@ locked cards can't be edited").
 - Tests: vitest draft-test (3, a stand-in WaveSpeed, no network).
 - Next: Paul compares the four; then build Draft, then Make final with the winning upscaler.
 
+## Nextgen sprint, step 2: Lip-sync readiness ✅ (to verify on the PC; thresholds to calibrate on your clips)
+- Sprint order: 1 Cast Library ✅ → **2 Lip-sync readiness ✅** → next: **LatentSync spike**, then **Take history**, then
+  **Consistency Score** (1b sheet generation stays planned).
+- **Lip-sync check** (Prepare → Storyboard; local, free): "Check lip sync (all clips)" and "Check lip sync" on each video
+  card. The face engine samples about 3 frames a second (face.py `lipsync`: face share of the frame, head turn, a hand
+  over the mouth, the mouth region's light, face sharpness, face position); src\lipsync-check.ts judges them with every
+  limit in LIPSYNC_LIMITS: ✅ Good / ⚠️ Risky / ❌ Not suitable, plain reasons with the time they start ("side profile
+  from 2.1 s", "face too small (4 % of the frame height)") and the **best window** ("best 0.8–4.6 s"). Cached per clip
+  by its SHA-256 (.studio\lipsync.json), checked again when the file changes. CPU, about 1-2 s a clip.
+- **Singing slots + meter** (src\singing-slots.ts): from the Lyrics Sync sections (else the repetition / `*` hooks):
+  chorus entries first, then peaks (long held lines); each slot starts on a sung line's start and ends on a sung line's
+  end, about 8 s at most (a longer single line stays whole). Targets are **minimums**: 1/6 of a Reel (from just before
+  the first chorus, about 90 s; TikTok / Shorts the same share), 1/3 of the whole song (YouTube, Mini film); never
+  padded: "Singing: 9 s / 15 s · 2 slots need a clip". Each slot gets the best ✅ clip whose best window covers it,
+  else a ⚠️ one, else the **best partial match** ("covers 4.2 of 6.1 s") with **Split after line N** (a sung-line
+  boundary), else "needs a front or 3/4 medium close-up". **Accept** marks the clip in clips.json ("lipsync": slot,
+  lines, times; display only), **Ignore** and **Split** go to .studio\singing.json; all read again after a reload.
+  The Shape timeline shows the slots as bands on the song track (sky: suggested / accepted, amber: needs a clip).
+- **Export performance excerpt** on an accepted slot: performance\<song> · <slot> · line N <first words>\ in the song
+  folder (Windows-illegal characters stripped, parts shortened: paths stay well under 260): **vocal.wav** (the song's
+  vocal stem as the singing clips use it, its offset applied; else the app's Demucs vocals from cache\stems; else none)
+  and **mix.wav** (the song itself), both from 1 s before the first sung word to 1 s after the last, never processed (a
+  WAV is copied sample for sample); **slot.txt** and **slot.json** (lyric lines, sung times, excerpt times and
+  handles, duration, the clip, **which vocal source**, alignTo = the excerpt's start: a returned clip lines up with
+  the song there). **Open folder** next to it.
+- Nothing changes cutting, timing or rendering, nothing is generated: the plan cache key ignores the marks, and the
+  video's props are identical with checks, an accepted slot and decisions (tested).
+- **Calibration on your clips:** `pnpm lipsync:check "D:\path\to\clips"` (8-10 clips, --max 10; --frames prints every
+  measured frame) prints the table (clip, verdict, head turn, face size, reasons, best window) and the current limits:
+  paste it in the chat, the limits are set by eye before they are locked.
+- Tests: lipsync-ready.test.ts (13: front ✅, profile ❌, turning ⚠️ with its window, tiny face ❌, cover / shadow / blur
+  / movement; Reel slots on chorus lines and sung-line boundaries, 15 s target, split, shortfall, matching, partial
+  match, accept / ignore), lipsync-song.test.ts (5: checks cached, slots, accept / ignore / split saved, the excerpt's
+  files and lengths, the same props), lipsync e2e (the whole flow, the Shape bands). The real face engine was run in
+  the cloud on test clips made from a sample portrait (a close-up ✅, a wide shot ❌ face too small, a fast pan ❌).
+- After pulling: nothing to install (the face checks are already set up). Restart the app.
+
+### Nextgen sprint, step 1: Cast Library ✅ (to verify on the PC)
+- Sprint order (Paul, 26 Nov 2026): **1 Cast Library ✅ → 1b sheet generation (WaveSpeed) → 2 Lip-sync readiness →
+  Take history → Consistency Score.** Decisions: no rename ("Characters" = the library, "Cast" = a song's list); face
+  engine stays YuNet + SFace (commercial-friendly licences; InsightFace's models are non-commercial); SFace scores are
+  calibrated on real takes in step 3 before they are relied on.
+- The library is the existing **Characters** area (workspace\characters\<name>\card.json + pictures, every song). Remove
+  card / Restore are the Card clean-up's (just below: characters\_removed\, the id kept in card.json). New here:
+  - **Notes** on each card (look, outfit, vibe, age range: your words; kept on locked cards too).
+  - **Copy character for Claude**: a clean character-lock block (name, notes, appearance, each look with its outfit,
+    props, which reference pictures exist, locked or draft) on the clipboard. No API call.
+    Reordered the same day (Paul): **Look** first (the Notes: face, hair, age range, vibe; then the card's own
+    description), then the wardrobe; only the reference pictures that exist, then one "Missing: …" line; it ends
+    "Attach the reference picture(s) listed above with this block." Empty Notes or a look without an outfit: copied all
+    the same, with a warning on the page ("No description yet; add Notes for better prompts").
+- **Rename** (same day, Paul): click a card's name (or its pencil), type, Enter (Esc cancels). Only the display name
+  changes: id and folder stay, so cast chips, songs' Cast lists, face prints, pictures' "Who is this" and the Wardrobe
+  choice keep working; **every song's shot list** (who is in each shot, its place, the look per person: stored by
+  name) is updated with the new name, and the page says how many shots. Another card of the same kind with that name:
+  refused, in plain words. The copy block and every screen use the new name at once (library.ts renameCard).
+- **Long file names on the view tiles** (same day, Paul): an own picture's long name (e.g. Midjourney's
+  "lifelyrics_cinematic_…_5813efa3_1.png") is shortened in the middle, keeping its start and end, so it no longer runs
+  over the next tile's label and score; hover it to see the whole name. Same on the look tiles and the teeth row.
+- **Reference check:** a character's reference picture with a second face at least a quarter the main one's size is
+  now "Not suitable: More than one face …" (actions.ts strictFaces; reference pictures only, never clips or shots).
+- **Face prints** (characters\face-prints.ts, face.json in the card folder): one SFace embedding (128 numbers) per face
+  reference (reference picture, close-up, 3/4 face of the version in use) with the engine (YuNet 2023mar + SFace
+  2021dec, version 1) and each picture's SHA-256: redone when a picture changes (after a check, a pack / remake, own
+  pictures). New face-engine command "embed" (services\audio\app\face.py), tested on a real portrait in the cloud.
+- **Cast chips on the Storyboard** (Prepare → Storyboard, the song's own clips): "+ cast" tags a character of the
+  library; saved by **card id** in the song's clips.json ("cast": [ids]); a renamed character keeps its tags; a
+  removed one shows greyed "(removed)" until restored (its id is read from characters\_removed\). **Display only**: the
+  plan cache key ignores them, the video's props are identical with or without tags (tested).
+- Tests: cast-library.test.ts (prints, rule, notes, block, tags across two songs, removed greyed and restored, same
+  props), characters e2e (notes, copy), clip-notes e2e (3 tags, reload, removed greyed, restored, another song).
+  Known: clip-notes e2e "the card shows no file name" is stale (the name field shows the file name until a short name
+  is given), not from this step.
+- Merged on top of 18 commits another session pushed meanwhile (Card clean-up's Remove card replaced this step's own).
+- After pulling: nothing new to install (the face checks were set up with pnpm audio:setup --face). Restart the app.
+
+### Card clean-up: ✕ on a picture, Replace picture, Remove card; own pictures for the extra views ✅ (to verify on the PC)
+- Paul: "why can't I delete an old picture" / "I need a delete option". Nothing is ever deleted: each one is kept with
+  a Restore (node/characters/cleanup.ts).
+- ✕ on a pack picture (and Remove on an extra view): out of the card, kept in `v<n>\_aside\`; "Put aside (N)" under
+  the pack with Restore (a picture now in that place is put aside in its turn). A locked version keeps its pack; its
+  extra views can still change.
+- Replace picture (draft): a new picture for the card, checked at once; the old one kept in `<card>\_replaced\<time>\`,
+  "Earlier pictures" with Restore.
+- Remove card (top right of a card): the folder moves to `characters\_removed\<name> <time>\` (or scenes); "Removed
+  cards" on the Characters page with Restore (same id; refused while the name is taken).
+- Side profile, full body with face and teeth close-up take "Use my own picture"; Add my pack takes up to 7 and puts
+  "side profile", "full body with face", "teeth" pictures there by name (Paul's five Aiko views now go in one go).
+  A picture with no place left gets a clear message, shown next to Add my pack (it was at the top, out of sight).
+- Pack pictures are shown whole (full body no longer loses its feet in the 3:4 tile).
+- Tests: characters-cleanup.test.ts (5), characters-own; characters e2e (+6 checks).
+
+### Fix: pictures stay on their shot cards ✅ (to verify on the PC)
+- Paul: "my pictures have stopped being saved at each card". From his song's files: (1) a picture dropped on a shot that
+  was already in Creation (same bytes) was skipped as "already on the board" and never tied to the shot; (2) shots 4 and
+  6-11 were filled, but their pictures had no "slot", so the cards looked empty.
+- Now: a dropped picture already in Creation goes on that shot ("<name> was already in Creation: it is now on shot N";
+  shot-production.ts placeDropped). A picture with no shot of its own sits on the shot its clip (or one of its takes)
+  fills (animate.ts effectiveSlot; nothing written). ✕ on a shot stores slot "" so it stays loose.
+- Tests: shot-production.test.ts "pictures and shots (25 Nov 2026)"; creation-production and pictures e2e.
+
+### ♥ Favourites in Creation and Compare ✅ (to verify on the PC)
+- Paul: "a little Favourite icon on top of any clip in the Creation so that when I'm comparing or reviewing I can easily
+  spot my favs on/off". A ♡ on every picture (top right, beside ✕) and every finished take in Creation, and on every
+  Compare tile; click = pink ♥, click again = off. Saved in pictures.json ("fav" on the picture or the take).
+- "Favourites only (N)" switches: in Compare (just the favourites play side by side; Show all) and above the Creation
+  shots (only pictures with a favourite, and only their favourite takes). Clean up never puts a favourite take aside.
+- Code: animate.ts setFavourite, Take.fav / PictureRecord.fav / PictureView.fav; pictures route action "fav";
+  pictures-board.tsx FavButton. Tests: animate.test.ts (favourites), creation-production e2e (Compare + Creation).
+
+### Fix: a song opens where you left it, not on an empty Review ✅ (to verify on the PC)
+- Before: any finished run opened the song on 4 Review, even when all its videos were discarded ("Something About You":
+  Reels 0, "No video to show with these filters"), and Review remembered one platform for every song.
+- Now: without ?tab= in the link, the song opens on the tab last used for THAT song (cookie ls-tab-<song id>, read on the
+  server, so no flash). A first visit opens Review only when the song has a kept video; otherwise the Prepare to-do, else
+  Make. Review opens on a platform that has videos (remembered per song); a platform you click still shows, even empty.
+- Code: apps/studio/src/lib/opening-tab.ts (chooseOpeningTab, chooseReviewPlatform); test packages/video/test/opening-tab.test.ts;
+  e2e song-stages (opens again on Make) and videos-post updated.
+
+### Breathing room in singing clips; Copy the Gemini prompt; tags on every Compare tile ✅ (to verify on the PC)
+- Breathing room (realism plan): the voice SENT to the lip-sync model is quiet outside the take's own sung lines (lead-in,
+  gaps of 0.5 s or more between its lines, the tail), with 120 ms fades; the song and the video's sound are never touched.
+  The singing prompt adds "Between sung lines the mouth closes and the singer takes a natural breath". Each new take
+  records its rests (Take.rests); older takes are sent as before. singer.ts singingRests / restGain / cutVoice.
+- Copy the Gemini prompt (Characters: next to Add my pack, and on each Wardrobe look): the app's own words per view
+  (outdoors in soft daylight, natural skin, neck-cropped body views), numbered, for the packs Paul makes in Gemini.
+- Compare: a video dropped on the shot that is a copy of a take (the draft test's "BridetestUpscale draft upscaled
+  pro.mp4" …) shows that take's tag; any other video or picture says "Your video · <source>" / "Picture · <source>".
+- Tests: test/breathing.test.ts; creation-production, singer, characters e2e.
+
+### Readable take tags in Compare and Creation ✅ (to verify on the PC)
+- Paul (25 Nov 2026): "how do I distinguish which take and run was it?" … "add timestamp".
+- Every take gets one short tag, written by the app (take-facts.ts takeTag): its name (Paul's own name or the draft
+  test's label first), what made it, its feeling, its cost and when: "Take 3 · Draft 480p · joy · $0.54 · 25 Nov, 11:06",
+  "Take 4 · final of 3 · 1080p · $0.20 · …", "Take 5 · Jennifer's face · $1.62 · …", "singing, lines 9-11 · 480p".
+- Compare shows it in full under each video (data-compare-tag), the picture's name smaller below; Creation's take row
+  shows what made it (data-take-source) above its facts. Hover: service and model, facts, Film look, Feel, pictures sent.
+- Tests: test/take-tag.test.ts; creation-production, pictures and singer e2e.
+
+### Character sheet: side profile, full body with face, one picture of the views ✅ (to verify on the PC)
+- Paul (25 Nov 2026, from the tutorial's worksheet: "several shots in one character picture"; "characters only").
+- Characters → a character card gets two more extra views next to the teeth close-up, each one picture made from the
+  card on its model (Gemini on Paul's key), outdoors in soft daylight like every view, also on a locked card:
+  **Side profile** (a true side view) and **Full body with face** (head to toe, not cropped at the neck). Their face
+  check only informs ("judge by eye"); they are never made again for it.
+- **Character sheet**: the card's views side by side in one clean picture (close-up, side profile, 3/4, full body;
+  the neck-cropped front until the full body with face is made), made on the PC with FFmpeg (free), v<n>\character_sheet.png,
+  with **Save** (for Midjourney or Higgsfield). The contact sheet with scores stays as it was.
+- Make with references: the face sheet now includes the side profile when it is made.
+- Tests: characters-cards.test.ts (views, check, sheet), characters.e2e.ts (make both, the sheet, Save).
+- Creation: **Who is this** on each picture (Who: nobody / one of the characters with a close-up). With a character,
+  Animate sends the picture AND that character's face sheet (close-up, side profile, 3/4, teeth) to Seedance 2.5
+  reference-to-video: "@Image 1 is the picture to bring to life … @Image 2 is Jennifer's face reference sheet … never
+  change the clothes", then the usual prompt (realism rules, Feeling, Film look, mood). The model line shows "Seedance 2.5 ·
+  with Jennifer's face" and the cost uses its price (about $1.62 for 5 s; no Draft for this route yet). Nobody: as before.
+  picture-character.ts; pictures.json "who" (the card id); test/picture-character.test.ts.
+
+### Feeling per section (realism plan step 3) ✅ (to verify on the PC)
+- Lyrics Sync (Mini film songs): each section row gets **Feeling**: none, tender, longing, hope, joy, pride, defiance,
+  grief, calm, or your own word. Saved with the sections in song.json; the chips show it.
+- Prepare → Creation: each picture gets the same **Feeling** choice above its mood words (Paul, 25 Nov 2026: "what about
+  my workflow"): loose Midjourney pictures get a feeling too. On a shot it shows its section's until you choose another.
+- The app turns the word into small true-to-life face changes (eyes, brows, breath, chin), sent after the realism rules
+  with every Animate take (the picture's own feeling, else its shot's section) and singing clip (its lines' section). A
+  singing run that crosses into a section with another feeling turns halfway ("starts longing, then turns to hope").
+- Each take records `feeling` / `feelingTo` and shows it in its facts ("5 s · longing → hope · about $0.54"); a later
+  change remakes nothing; "none" sends exactly what was sent before.
+- Tests: packages/video/test/feelings.test.ts (10), sections.e2e.ts and pictures.e2e.ts (feeling checks).
+- Next (when Paul says): step 4, Scenes with automatic continuity references.
+
+### Draft takes and Make final ✅ (to verify on the PC)
+- Paul's draft test (25 Nov 2026, BridetestUpscale.png): the draft upscaled with Video Upscaler Pro was "very close" to a
+  full-quality take, and sharper in the face and lace, at $0.74 instead of $1.62 for 5 s. Paul picked it.
+- Creation's model list gets "WaveSpeed · Draft (cheap preview)": Seedance 2.5 Flash at 480p, $0.108 a second (about
+  $0.54 for 5 s), with the same prompt as every take (realism rules, Film look, mood). Paul's saved default is unchanged.
+- A finished Draft take shows **Make final · about $0.20**: the take's own file goes to Video Upscaler Pro at 1080p
+  ($0.04 a second, at least 3 s). WaveSpeed's Seedance has no seed, so a re-run would move differently; the upscale
+  keeps exactly the take Paul chose. The final is its own take ("Take N final", finalOf = the draft's number; the draft
+  gets final = its number). The draft stays. One final per draft; a failed one can be made again; an interrupted one
+  has Get result (free).
+- Code: src/node/final.ts (new; startFinal, runFinal, finalUsd), animate.ts (Quality "draft", Model.resolution,
+  waveSpeedTransport resolution, Take.finalOf / final), /api/songs/<id>/pictures action "final" (resume → runFinal),
+  pictures-board.tsx (Make final button, data-take-final). In the stand-in mode the draft itself stands in for the final.
+- Tests: vitest final (4: draft price and 480p, final filed once per draft, refused upscale, price). Studio build passes.
+
+### Draft test: is an upscaled cheap draft good enough? ✅ (Paul to run on the PC, about $2.40)
+- Paul (25 Nov 2026) approved spending about $3 to decide how "Draft, then Make final" should work. WaveSpeed's
+  Seedance pages (read 25 Nov) have no seed, so a full-quality re-run never matches a draft: Make final can only be an
+  upscale of the draft. Video Upscaler costs $0.005/s at 1080p, Video Upscaler Pro $0.04/s.
+- `pnpm draft-test "<song>" "<picture>" [--yes]` (scripts/draft-test.ts, src/node/draft-test.ts): without --yes it only
+  lists the four takes and their cost. With --yes, one picture becomes four takes in Creation, each with the normal
+  Animate prompt (realism rules, Film look, mood): "Draft" (Seedance 2.5 Flash 480p, 5 s, $0.54), "Draft upscaled"
+  (Video Upscaler 1080p, $0.03), "Draft upscaled Pro" (Video Upscaler Pro 1080p, $0.20), "Full quality" (Seedance 2.5
+  720p, $1.62). Each request is sent once; a refused draft sends no upscale.
+- Tests: vitest draft-test (3, a stand-in WaveSpeed, no network).
+- Next: Paul compares the four; then build Draft, then Make final with the winning upscaler.
+
 ### Realism rules in every clip request; Feel on the Film look ✅ (to verify on the PC)
 - Paul (25 Nov 2026) chose step 1 of the realism plan (doc "AI realism workflow vs Lyric Studio", from two AI-realism
   tutorials): the app, not Paul, adds what makes a clip look filmed instead of generated.
@@ -997,6 +1205,11 @@ requests are added at the end and acknowledged with their place.
    happens): every seconds field accepts "13,8" as well as "13.8" (Windows with a comma decimal); when Save cannot work
    the dialog says why next to the button; errors show in the dialog, not at the top of the page behind it. Also: the
    greyed Save gives no reason when no clip is picked yet ("Click a clip, then Save" is easy to miss): say "pick a clip".
+1l. ✅ **Done 28 Nov 2026: Storyboard shows the singers in place** (Paul, 28 Nov 2026: "i want to see the singing part in the storyboard
+   so it's clear where they are"): S1, S2… appear as cards in the Storyboard's sequence where they play (between the
+   B-roll cards around their lines), with the same yellow outline as Shape; they are not dragged (locked to their
+   lines) and the B-roll cards keep their numbers 1, 2, 3…. Replaces the separate "V1 Singer" marker line (Paul: "i
+   don't care about the V1 singer line at the top"). The card's picture is the first frame of the singing take in use.
 1g. **NEXT: design rethink session** (Paul, 28 Nov 2026: "we need to simplify this assembly line workflow, there has
    been too many little addons that confuses me"; "the app must identify each asset clearly and be able to assemble
    them in the right place according to the storyboard"). First an inventory of every button and panel, each marked
@@ -1027,6 +1240,10 @@ requests are added at the end and acknowledged with their place.
    - Labels (Paul, 28 Nov 2026: "the cards keep their number while the singing cards have a different sequence", "call
      them S1, S2 etc"): B-roll cards 1, 2, 3… in his story order; singing clips S1, S2, S3… in song order; the same label
      on Shape's yellow shots, Lyrics Sync's lines and the Storyboard's singer markers. First step of the rethink.
+     (Built as 1k.) Seen on Prepare → Storyboard after 1k: the "Singing: 0 s / 17 s · 2 slots need a clip" panel (the
+     26 Nov lip-sync readiness suggestions) contradicts the S1–S5 markers above it (park or count V1 correctly); every
+     card carries technical notes ("slowed to 90%… to fit the dissolve", go with 1d) and per-asset tools ("low
+     resolution", "Copy shot prompt", "Check lip sync", "+ cast") that belong under the card's ⋯ / its details.
 1d. **Your clips play at the speed you made them** (Paul, 28 Nov 2026: "normally I create the video with the right
    speed by using Canva, I hope the app is not slowing them itself?"; "the dissolve from Canva never alters the speed
    it just blends the clips"). The app never slows or speeds up a clip (today B-roll is slowed to 0.75-1.0x to fit a

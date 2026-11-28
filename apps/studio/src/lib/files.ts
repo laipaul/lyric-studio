@@ -18,7 +18,8 @@ export const THEME_COVER_FILE = /^themes\/[^/]+\/(?:cover\.(jpg|png|webp)|cover-
 export const FILM_LOOK_STILL_FILE = /^film-looks\/[^/_][^/]*\/still\.(jpg|png|webp)$/i;
 // "Pick a frame from a video": the frames pulled out for picking (workspace\frames\<session>\, kept a day).
 export const FRAME_FILE = /^frames\/[0-9a-f-]{36}\/frame_\d+\.jpg$/i;
-export const THUMB_FILE = new RegExp(`^thumbs/${UUID}\\.jpg$`, "i");
+// thumbs/first/: a singer card's first frame on the Storyboard (1l, 28 Nov 2026).
+export const THUMB_FILE = new RegExp(`^thumbs/(?:${UUID}|first/[0-9a-f]{40})\\.jpg$`, "i");
 // The song itself (the Lyrics tab's audio preview). Songs keep their own file names: any WAV/MP3 at the top
 // of a song folder may be the song, so those are served only when the database names them as a song
 // (isSongAudio); song.wav|mp3 and the old projects\<id>\audio\ files as before.

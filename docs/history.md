@@ -4,6 +4,8 @@ _Moved from PROGRESS.md on 30 Oct 2026 (tidy-up), word for word. PROGRESS.md kee
 
 ## Steps done
 
+
+
 ### Reference sheets per person, and the teeth close-up ✅ (to verify on the PC)
 - Paul (25 Nov 2026), after comparing two character-consistency tutorials and their comments ("headless outfit + face
   beats complex character sheets", "the model invents what a reference does not show", "the teeth rule"):

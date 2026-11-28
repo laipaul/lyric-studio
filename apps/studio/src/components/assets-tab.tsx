@@ -1,15 +1,15 @@
 "use client";
 
 import { CopyShotPrompt } from "@/components/copy-shot-prompt";
-import { AudioLines, ChevronDown, Clapperboard, FileAudio, FileJson, FileText, FolderOpen, ImageIcon, Library, ListMusic, MapPin, MoreHorizontal, Shuffle, Trash2, Upload, UserRound } from "lucide-react";
+import { AudioLines, ChevronDown, Clapperboard, FileAudio, FileJson, FileText, FolderOpen, ImageIcon, Library, ListMusic, Lock, MapPin, MoreHorizontal, Shuffle, Trash2, Upload, UserRound } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import type { AssetKind, SongAssets } from "@lyric/video/assets";
 import type { ReplacedFile } from "@lyric/video/replaced-files";
-import type { StoryItem } from "@lyric/video/story-line";
-import { singerLines, singerOnLine, type AssetLabels } from "@lyric/video/labels";
+import type { SingerCard, StoryItem } from "@lyric/video/story-line";
+import { singerLines, type AssetLabels } from "@lyric/video/labels";
 
 import { CollectionPicker } from "@/components/collection-picker";
 import { ShotListImport } from "@/components/shotlist-import";
@@ -54,7 +54,7 @@ const PART_KINDS: Record<Exclude<AssetsPart, "clips">, readonly string[]> = { fi
 // story: the story line (Prepare → Storyboard, 11 Nov 2026): the song's own clips, clips picked from a shared
 // collection and "the app picks" cards, in order (story-line.ts).
 type CastTag = { id: string; name: string; kind: "character" | "scene"; removed: boolean };
-type AssetsData = SongAssets & { story: StoryItem[]; castTags?: CastTag[]; labels?: AssetLabels };
+type AssetsData = SongAssets & { story: StoryItem[]; castTags?: CastTag[]; labels?: AssetLabels; singerCards?: SingerCard[] };
 
 // Who appears in a clip (26 Nov 2026, Cast Library): chips of the Characters library, saved by card id in clips.json
 // (a renamed character keeps its tags; a removed one shows greyed out, "(removed)", until it is restored). Display only.
@@ -290,6 +290,37 @@ export function AssetsTab({ projectId, part = "files" }: { projectId: string; pa
       setNotice({ ok: false, text: `The order was not saved: ${(e as Error).message}` });
     }
   }
+  // The singers in the story row (1l, 28 Nov 2026, Paul: "i want to see these singing cards in the story board with the
+  // first frame of the singing clip as the card picture"): S1, S2… right after the story card they follow in the video,
+  // with a yellow outline (as on Shape). Not dragged and no drop target: a singer is locked to its lines (Lyrics Sync);
+  // the story cards keep their numbers.
+  function singersAfter(after: string | null): ReactNode[] {
+    if (!data?.singerCards?.length) return [];
+    const keys = new Set(data.story.map((i) => i.key));
+    return data.singerCards
+      .filter((s) => (s.after !== null && keys.has(s.after) ? s.after : null) === after)
+      .map((s) => (
+        <li key={`singer-${s.label}`} data-singer-card={s.label} data-singer-lines={singerLines(s)} title={`${s.label}: ${s.source ?? s.clip} sings ${singerLines(s)}, locked to the song (always 1.00x, in time). Set in Lyrics Sync.`} className="bg-card flex flex-col overflow-hidden rounded-lg border-2 border-yellow-300">
+          <div className="relative aspect-[9/16] overflow-hidden bg-black">
+            {s.picture ? (
+              // eslint-disable-next-line @next/next/no-img-element -- a local first frame served by /api/files
+              <img src={`/api/files/${s.picture}`} alt="" draggable={false} className="absolute inset-0 size-full object-cover" />
+            ) : null}
+            <span data-singer-label className="absolute top-1.5 left-1.5 flex h-6 min-w-6 items-center justify-center rounded-full bg-yellow-300 px-1 text-xs font-semibold text-black">{s.label}</span>
+            <span className="absolute inset-x-0 bottom-1.5 mx-auto flex w-fit items-center gap-1 rounded bg-yellow-400/90 px-1.5 py-0.5 text-[10px] text-black">
+              <Lock className="size-3" /> Singer · in time
+            </span>
+          </div>
+          <div className="flex flex-1 flex-col gap-1 p-2 text-xs">
+            <p className="text-sm font-medium">{s.label} · {singerLines(s)}</p>
+            <p className="text-muted-foreground truncate">{s.source ?? s.clip}</p>
+            <button type="button" data-singer-card-open={s.label} onClick={() => goToTab("lyrics")} className="hover:text-foreground text-muted-foreground mt-auto w-fit underline underline-offset-2">
+              Set in Lyrics Sync
+            </button>
+          </div>
+        </li>
+      ));
+  }
   // For clips already named in order (01_..., 02_...): one click puts them in file-name order.
   function sortByName() {
     if (!data) return;
@@ -499,27 +530,6 @@ export function AssetsTab({ projectId, part = "files" }: { projectId: string; pa
                 Singing on {data.singing.length > 1 || data.singing[0].through > data.singing[0].line ? "lines" : "line"} {data.singing.map((s) => (s.through > s.line ? `${s.line}–${s.through}` : String(s.line))).join(", ")}: set in Lyrics Sync
               </p>
             ) : null}
-            {data.singing?.length ? (
-              // The two-layer timeline (B1, 28 Nov 2026): the singer (V1) at its place in the song, read only; your story
-              // line below is V2. A marker opens Lyrics Sync, where the singer is set.
-              <div data-v1-markers className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
-                <span className="text-muted-foreground">V1 Singer, locked to the song:</span>
-                {data.singing.map((s) => {
-                  const c = s.clip ? data.clips.find((x) => x.name.toLowerCase() === s.clip!.toLowerCase()) : undefined;
-                  // Its label (S1, S2… in song order: labels.ts), the same as on Shape's shots and Lyrics Sync's lines.
-                  const singer = singerOnLine(data.labels, s.line);
-                  return (
-                    <button key={`${s.line}`} type="button" data-v1-marker={s.line} data-v1-label={singer?.label} onClick={() => goToTab("lyrics")} title={`${singer ? `${singer.label}: ` : ""}${singer?.source ?? c?.label ?? s.clip ?? "singing take"}: sings ${s.through > s.line ? `lines ${s.line}–${s.through}` : `line ${s.line}`}, in time with the song (always 1.00x). Set in Lyrics Sync: click to open it.`} className="flex items-center gap-1 rounded border border-emerald-400/50 bg-emerald-400/10 py-0.5 pr-1.5 pl-0.5 hover:bg-emerald-400/20">
-                      {c?.thumb ? (
-                        // eslint-disable-next-line @next/next/no-img-element -- a local thumbnail served by /api/files
-                        <img src={`/api/files/${c.thumb}`} alt="" className="h-6 w-4 rounded-sm object-cover" />
-                      ) : null}
-                      <span data-v1-marker-text>{singer ? `${singer.label} · ${singerLines(s)}` : `🔒 ${s.through > s.line ? `lines ${s.line}–${s.through}` : `line ${s.line}`}`}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            ) : null}
             {data.story.length > 1 ? <p data-order-hint className="text-muted-foreground text-xs">
                 Drag the clips into the order you want: Shape shows the same order and every video follows it. Omit leaves a clip out of the videos (it keeps its place). New clips go at the end.{" "}
                 <button type="button" data-sort-by-name disabled={busy} onClick={sortByName} className="hover:text-foreground underline underline-offset-2">
@@ -591,7 +601,8 @@ export function AssetsTab({ projectId, part = "files" }: { projectId: string; pa
         >
           {data.story.length ? (
             <ul className="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-3">{/* the cards of a row share one height; Use / Omit sit on one line at the bottom (11 Nov 2026) */}
-              {data.story.map((item, i) => {
+              {singersAfter(null)}
+              {data.story.map((item, i) => [(() => {
                 const c = item.clip;
                 const k = item.key;
                 const dragProps = {
@@ -891,7 +902,7 @@ export function AssetsTab({ projectId, part = "files" }: { projectId: string; pa
                     </div>
                   </li>
                 );
-              })}
+              })(), ...singersAfter(item.key)])}
             </ul>
           ) : (
             <p className="text-muted-foreground py-8 text-center text-sm">Drop videos and photos here, or “Add clips &amp; photos”: from your computer (copied into this song&apos;s clips folder) or from a collection.</p>

@@ -6,13 +6,16 @@
 // Make syncs). Before 11 Nov 2026 a ticked collection mixed in all of its clips after the story line: such a song is
 // shown, and saved once, as one card at the end of its line (its clips Shape had placed keep their places as picked
 // clips), so its videos stay the same. No rendering code is imported here, so the studio's server can use it.
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 
-import type { Workspace } from "@lyric/db";
+import { makeThumbnail, type Workspace } from "@lyric/db";
 
 import { folderClips, songClipsCollection, type ClipAsset } from "./assets";
 import { assetLabels, NO_LABELS, type AssetLabels, type StoryEntry } from "../labels";
+import { singerPlaces, type PlacePlan } from "../singer-places";
+import { readStoryboard } from "./storyboard-read";
 import { clipRoles, songSingingLines } from "./clip-roles";
 import { SOURCE_FILE } from "./collection";
 import { cardKey, cardOf, inClipOrder, isOmitted, readClipEdits, setClipOmit, withSongOrder, writeClipEdits, type ClipEdits } from "./clip-edits";
@@ -360,4 +363,55 @@ export async function setPickedClipNote(ws: Workspace, projectId: string, name: 
   const asset = (await collectionClips(ws, from)).find((x) => same(x.name, name));
   if (!asset) throw new Error(`"${name}" is no longer in the collection ${from}.`);
   return setClipNote(songRoot(ws, projectId).root, { hash: asset.hash, clip: asset.name, text })?.text ?? null;
+}
+
+// The singers as cards in the Storyboard's row (1l, 28 Nov 2026): S1, S2… with the lines they sing, the story card they
+// follow (singer-places.ts: from the saved shot plans) and a picture: the first frame of the singing clip
+// (workspace\thumbs\first\, made once per clip file and again when the file changes). Display only. Never throws.
+export type SingerCard = { label: string; clip: string; line: number; through: number; source: string | null; after: string | null; picture: string | null };
+
+export async function songSingerCards(ws: Workspace, projectId: string, storyKeys: readonly string[]): Promise<SingerCard[]> {
+  try {
+    const paths = songPathsById(ws, projectId);
+    if (paths.legacy || !paths.clips) return [];
+    const labels = songLabels(ws, projectId);
+    if (!labels.singers.length) return [];
+    const plans: PlacePlan[] = [];
+    const dir = path.join(paths.root, "storyboards");
+    const files = existsSync(dir) ? readdirSync(dir).filter((f) => /^[^~]+\.json$/i.test(f) && !/\.previous\.json$/i.test(f)) : [];
+    for (const f of files) {
+      const sb = readStoryboard(path.join(dir, f));
+      if (!sb?.shots.length) continue;
+      const lines = sb.text.flatMap((t) => (t.kind !== "card" && typeof t.line === "number" ? [t.line] : []));
+      plans.push({ generatedAt: sb.history?.generatedAt ?? "", shots: sb.shots, lastLine: lines.length ? Math.max(...lines) : null });
+    }
+    const anchors = (paths.recipe && existsSync(paths.recipe) ? readRecipe(paths.recipe).anchors ?? [] : []).filter((a) => a.sync === undefined).map((a) => ({ line: a.line, clip: a.clip }));
+    // One card per singer (its first line), also when the same clip sings on two lines.
+    const firsts = labels.singers.filter((s, i, all) => all.findIndex((x) => x.label === s.label) === i);
+    const places = singerPlaces(firsts, storyKeys, plans, anchors);
+    const out: SingerCard[] = [];
+    for (const s of firsts) {
+      const lines = labels.singers.filter((x) => x.label === s.label);
+      out.push({ label: s.label, clip: s.clip, line: s.line, through: Math.max(...lines.map((x) => x.through)), source: s.source, after: places.get(s.label) ?? null, picture: await firstFrame(ws, path.join(paths.clips, s.clip)) });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+// workspace\thumbs\first\<sha1 of the clip's path>.jpg: the clip's very first frame, remade when the clip is newer.
+async function firstFrame(ws: Workspace, file: string): Promise<string | null> {
+  if (!existsSync(file)) return null;
+  const name = `${createHash("sha1").update(path.resolve(file).toLowerCase()).digest("hex")}.jpg`;
+  const out = path.join(ws.dir, "thumbs", "first", name);
+  try {
+    if (!existsSync(out) || statSync(out).mtimeMs < statSync(file).mtimeMs) {
+      mkdirSync(path.dirname(out), { recursive: true });
+      await makeThumbnail(file, out, 0);
+    }
+    return existsSync(out) ? `thumbs/first/${name}` : null;
+  } catch {
+    return null;
+  }
 }
