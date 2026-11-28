@@ -4,6 +4,14 @@
 
 _The most recent steps (keep about 5). Everything earlier, in full: docs/history.md._
 
+### Fix: "13,8" works, and a greyed Save says why ✅ (to verify on the PC)
+Paul, 28 Nov 2026 (line 32's cut-away: "Save greyed, nothing happens"). In Lyrics Sync's clip dialog (Cut away to
+B-roll, and picking a clip for a line), Hide from / to and "Start in the clip at" take a comma as well as a dot
+(apps/studio/src/lib/number.ts parseDecimal; test parse-decimal.test.ts). Under Save, one reason when it cannot work:
+"Pick a clip first", "Type the times as seconds, e.g. 10.8", "The end must be after the start", "The take is only N s
+long". A failed save shows its message inside the dialog. Checked in the browser: 10,8 to 13,8 with a clip picked
+turns Save on (nothing saved). (Bug fix by a Sonnet subagent, checked here.)
+
 ### The singer card shows the words she sings, level with the B-roll cards ✅ (to verify on the PC)
 Paul, 28 Nov 2026: "i want to see the lines she's singing only meaning what line 15 means"; "make the text align with
 the B roll card too so that looks good". The S card lists each sung line with its words ("L15: You're beautiful",
@@ -1215,7 +1223,7 @@ requests are added at the end and acknowledged with their place.
 1k. ✅ **Done 28 Nov 2026: labels everywhere** (Paul, 28 Nov 2026: "let's build the storyboard with new naming"): B-roll =
    its Prepare → Storyboard card number (1, 2, 3… in story order), singers = S1, S2, S3… in song order; the same
    label on Storyboard cards and singer markers, Shape's shots (instead of the shot position) and Lyrics Sync's lines.
-1j. **Bug: decimal comma** (Paul, 28 Nov 2026, line 32's cut-away "Hide from 10 to 13,8": Save greyed, nothing
+1j. ✅ **Done 28 Nov 2026: Bug: decimal comma** (Paul, 28 Nov 2026, line 32's cut-away "Hide from 10 to 13,8": Save greyed, nothing
    happens): every seconds field accepts "13,8" as well as "13.8" (Windows with a comma decimal); when Save cannot work
    the dialog says why next to the button; errors show in the dialog, not at the top of the page behind it. Also: the
    greyed Save gives no reason when no clip is picked yet ("Click a clip, then Save" is easy to miss): say "pick a clip".

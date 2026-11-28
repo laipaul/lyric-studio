@@ -18,6 +18,7 @@ import { useSongStyle } from "@/components/song-style";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
+import { parseDecimal } from "@/lib/number";
 import { cn } from "@/lib/utils";
 
 const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${((ms % 60_000) / 1000).toFixed(2).padStart(5, "0")}`;
@@ -668,7 +669,7 @@ anchor ? (
                     <DialogDescription>Where the lips are off: another clip shows meanwhile. The song plays on and the singer comes back in time.</DialogDescription>
                   </DialogHeader>
                   <div className="max-h-[80vh] overflow-auto pr-1">
-                    <AnchorPicker line={pl} clips={data.anchors.clips} current={null} busy={busy} hide={{ takeS: takeClip ? takeClip.durationMs / 1000 : null }} onSave={(a, m) => m && void saveHide(pl.number, { from: m.from, to: m.to, clip: a.clip, ...(a.clipIn ? { clipIn: a.clipIn } : {}) })} onCancel={() => setHiding(null)} />
+                    <AnchorPicker line={pl} clips={data.anchors.clips} current={null} busy={busy} error={notice && !notice.ok ? notice.text : null} hide={{ takeS: takeClip ? takeClip.durationMs / 1000 : null }} onSave={(a, m) => m && void saveHide(pl.number, { from: m.from, to: m.to, clip: a.clip, ...(a.clipIn ? { clipIn: a.clipIn } : {}) })} onCancel={() => setHiding(null)} />
                   </div>
                 </>
               );
@@ -680,7 +681,7 @@ anchor ? (
                   <DialogDescription>Pick one of the clips below; the app cuts it in on the beat.</DialogDescription>
                 </DialogHeader>
                 <div className="max-h-[80vh] overflow-auto pr-1">
-                  <AnchorPicker line={pl} clips={data.anchors.clips} current={current} busy={busy} onSave={(a) => saveAnchor(pl.number, a)} onCancel={() => setPicking(null)} />
+                  <AnchorPicker line={pl} clips={data.anchors.clips} current={current} busy={busy} error={notice && !notice.ok ? notice.text : null} onSave={(a) => saveAnchor(pl.number, a)} onCancel={() => setPicking(null)} />
                 </div>
               </>
             );
@@ -726,6 +727,7 @@ function AnchorPicker({
   onSave,
   onCancel,
   hide,
+  error,
 }: {
   line: LyricsLine;
   clips: AnchorClip[];
@@ -733,6 +735,7 @@ function AnchorPicker({
   busy: boolean;
   onSave: (a: LyricsView["anchors"]["list"][number], moment?: { from: number; to: number }) => void;
   onCancel: () => void;
+  error?: string | null; // the failed save's message, shown inside the dialog
   hide?: { takeS: number | null }; // "Hide a moment": from / to in seconds of the singing take (its length when known)
 }) {
   const [clip, setClip] = useState(current?.clip ?? "");
@@ -744,21 +747,39 @@ function AnchorPicker({
   const chosen = clips.find((c) => c.name === clip);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
-  const moment = hide && from !== "" && to !== "" && Number(to) > Number(from) && Number(from) >= 0 && (hide.takeS === null || Number(from) < hide.takeS) ? { from: Math.round(Number(from) * 10) / 10, to: Math.round(Math.min(Number(to), hide.takeS ?? Infinity) * 10) / 10 } : null;
+  // Only an error that came while this dialog is open (a save from it), not an older one of the page.
+  const [before] = useState(error ?? null);
+  const failed = error && error !== before ? error : null;
+  const fromN = parseDecimal(from);
+  const toN = parseDecimal(to);
+  const clipInN = parseDecimal(clipIn);
+  const moment = hide && fromN !== null && toN !== null && toN > fromN && fromN >= 0 && (hide.takeS === null || fromN < hide.takeS) ? { from: Math.round(fromN * 10) / 10, to: Math.round(Math.min(toN, hide.takeS ?? Infinity) * 10) / 10 } : null;
+  // Why Save is greyed: one reason at a time, the first that applies.
+  const whyNot = !clip
+    ? "Pick a clip first"
+    : !hide
+      ? null
+      : fromN === null || toN === null || fromN < 0
+        ? "Type the times as seconds, e.g. 10.8"
+        : toN <= fromN
+          ? "The end must be after the start"
+          : hide.takeS !== null && fromN >= hide.takeS
+            ? `The take is only ${hide.takeS.toFixed(1)} s long`
+            : null;
   const lineMs = moment ? (moment.to - moment.from) * 1000 : (line.sungEndMs ?? line.screen.leaveMs) - line.screen.readableMs;
-  const left = chosen && chosen.kind === "video" ? chosen.durationMs - (Number(clipIn) || 0) * 1000 : null;
+  const left = chosen && chosen.kind === "video" ? chosen.durationMs - (clipInN ?? 0) * 1000 : null;
   const save = (name: string) => {
     if (!name || busy || (hide && !moment)) return;
-    onSave({ line: line.number, clip: name, ...(Number(clipIn) > 0 ? { clipIn: Number(clipIn) } : {}), ...(transition === "dissolve" && !hide ? { transition } : {}) }, moment ?? undefined);
+    onSave({ line: line.number, clip: name, ...(clipInN !== null && clipInN > 0 ? { clipIn: clipInN } : {}), ...(transition === "dissolve" && !hide ? { transition } : {}) }, moment ?? undefined);
   };
   return (
     <div className="flex flex-col gap-3">
       {hide ? (
         <div className="flex flex-wrap items-center gap-2 text-xs" data-hide-times>
           <strong>Hide from</strong>
-          <input type="number" min={0} step={0.1} value={from} onChange={(e) => setFrom(e.target.value)} placeholder="6" className="bg-background w-16 rounded-md border px-1.5 py-0.5" data-hide-from />
+          <input type="text" inputMode="decimal" value={from} onChange={(e) => setFrom(e.target.value)} placeholder="6" className="bg-background w-16 rounded-md border px-1.5 py-0.5" data-hide-from />
           <strong>to</strong>
-          <input type="number" min={0} step={0.1} value={to} onChange={(e) => setTo(e.target.value)} placeholder="8" className="bg-background w-16 rounded-md border px-1.5 py-0.5" data-hide-to />
+          <input type="text" inputMode="decimal" value={to} onChange={(e) => setTo(e.target.value)} placeholder="8" className="bg-background w-16 rounded-md border px-1.5 py-0.5" data-hide-to />
           <span>s of the take{hide.takeS ? ` (it lasts ${hide.takeS.toFixed(1)} s)` : ""}: the seconds the take&apos;s own player shows. Then pick the clip that shows meanwhile.</span>
         </div>
       ) : null}
@@ -768,7 +789,7 @@ function AnchorPicker({
       <div className="bg-background sticky top-0 z-10 flex flex-wrap items-center gap-3 border-b py-2 text-xs" data-anchor-controls>
         <label className="flex items-center gap-1">
           Start in the clip at
-          <input type="number" min={0} step={0.1} value={clipIn} onChange={(e) => setClipIn(e.target.value)} placeholder="0" className="bg-background w-16 rounded-md border px-1.5 py-0.5" data-anchor-clipin />
+          <input type="text" inputMode="decimal" value={clipIn} onChange={(e) => setClipIn(e.target.value)} placeholder="0" className="bg-background w-16 rounded-md border px-1.5 py-0.5" data-anchor-clipin />
           s
         </label>
         <label className="flex items-center gap-1">
@@ -796,7 +817,17 @@ function AnchorPicker({
             <Save /> {chosen ? `Save: ${chosen.label ?? chosen.name}` : "Save"}
           </Button>
         </div>
+        {whyNot ? (
+          <p className="text-muted-foreground w-full text-right text-[11px]" data-anchor-why>
+            {whyNot}
+          </p>
+        ) : null}
       </div>
+      {failed ? (
+        <p className="text-destructive text-xs" role="alert" data-anchor-error>
+          {failed}
+        </p>
+      ) : null}
       <p className="text-muted-foreground text-[11px]">Click a clip, then Save (or double-click it).</p>
       {groups.map((g) => (
         <div key={g} className="flex flex-col gap-1">
