@@ -4,6 +4,14 @@
 
 _The most recent steps (keep about 5). Everything earlier, in full: docs/history.md._
 
+### Fix: a cut-away clip keeps its place in your story order ✅ (to verify on the PC; plan v9)
+Paul, 28 Nov 2026: "the Shape doesn't start with shot 1". Wedding Day's Reel started with card 2: card 1 (BeginningClip)
+is also the cut-away at the end of line 32, and the planner reserved a cut-away clip like a story clip pinned to a line,
+so it left the story flow. A cut-away now only covers its moment; the clip still plays at its own place in the order.
+Checked on the real song (dry run): the Reel starts BeginningClip, Bride in front of mirror, close-up…, 24 shots, the
+line 32 cut-aways unchanged. Every saved shot plan is planned again once (v9). src/shots.ts covers, anchors.ts cover,
+compose.ts; test cover-story-order.test.ts. (Bug fix by a Sonnet subagent, checked here.)
+
 ### The singers are cards in the Storyboard ✅ (to verify on the PC)
 Paul, 28 Nov 2026: "i want to see these singing cards in the story board with the first frame of the singing clip as
 the card picture"; "i don't care about the V1 singer line at the top". Prepare → Storyboard now shows S1, S2… as cards
@@ -1210,6 +1218,12 @@ requests are added at the end and acknowledged with their place.
    B-roll cards around their lines), with the same yellow outline as Shape; they are not dragged (locked to their
    lines) and the B-roll cards keep their numbers 1, 2, 3…. Replaces the separate "V1 Singer" marker line (Paul: "i
    don't care about the V1 singer line at the top"). The card's picture is the first frame of the singing take in use.
+1m. **Singer card shows the words she sings** (Paul, 28 Nov 2026: "i want to see the lines she's singing only meaning
+   what line 15 means"): on the Storyboard's S card, under "S1 · L15–16", the lyric text of each line it sings
+   ("L15: You're beautiful…"), so the card says what is sung without opening Lyrics Sync. Nothing else added.
+   Paul: "make the text align with the B roll card too so that looks good": the S card's text sits at the same heights
+   as a B-roll card's (file-name row, then the title row in the same size and weight as the B-roll's note title, e.g.
+   "The morning of the wedding"; the sung lines where the B-roll has its notes).
 1g. **NEXT: design rethink session** (Paul, 28 Nov 2026: "we need to simplify this assembly line workflow, there has
    been too many little addons that confuses me"; "the app must identify each asset clearly and be able to assemble
    them in the right place according to the storyboard"). First an inventory of every button and panel, each marked

@@ -1796,7 +1796,8 @@ async function makePlatform(shared: Shared, basePreset: PlatformPreset, position
   const keyOptions = Object.fromEntries(Object.entries(options).filter(([k, v]) => !PLAN_KEY_SKIP.has(k) && v !== undefined && v !== false && typeof v !== "function"));
   // v7 (28 Nov 2026): the time a singing shot frees (it ends at its footage end) goes to the B-roll that follows it, entering earlier, so no story clip moves against the lyrics; old plans are made again once.
   // v8 (28 Nov 2026): a singing shot that ends at its footage also frees its time to a story anchor that follows (it starts earlier), so no story clip moves against the lyrics; lines changed against the plan Paul saw are listed.
-  const keyBase = { v: 8, options: keyOptions, preset, song: sh.sp.project.audio_hash ?? null, lrc: alignment.lrcHash, leadMs, lyricsOffsetMs, edits: withoutCast(edits), clips: prepared.clips.map((c) => [c.name, c.hash]), anchors: sh.anchors, film: sh.wholeStory ? shotListOf(ws, project.id) : null, canvas: sh.canvasChoice, board: sh.textboard.board, picture: sh.picture ?? null };
+  // v9 (28 Nov 2026): a clip used as a cut-away cover keeps its own place in the story order.
+  const keyBase = { v: 9, options: keyOptions, preset, song: sh.sp.project.audio_hash ?? null, lrc: alignment.lrcHash, leadMs, lyricsOffsetMs, edits: withoutCast(edits), clips: prepared.clips.map((c) => [c.name, c.hash]), anchors: sh.anchors, film: sh.wholeStory ? shotListOf(ws, project.id) : null, canvas: sh.canvasChoice, board: sh.textboard.board, picture: sh.picture ?? null };
   const planKeyOf = (spec: VariationSpec) => createHash("sha256").update(JSON.stringify({ ...keyBase, spec })).digest("hex");
   const tryOf = (spec: VariationSpec): SbTry | null =>
     sh.picture

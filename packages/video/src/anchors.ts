@@ -31,7 +31,7 @@ export type GapOrder = "story" | "shuffle";
 
 // An anchor whose clip was found; `lyric` is the line's index in the render's lyric list.
 export type ResolvedHide = { fromMs: number; toMs: number; clipId: string; clipName: string; clipInMs: number | null }; // song ms
-export type ResolvedAnchor = { line: number; text: string; lyric: number; clipId: string; clipName: string; clipInMs: number | null; transition: AnchorTransition; syncMs?: number | null; footageFrames?: number; throughLyric?: number | null; hides?: ResolvedHide[] }; // footageFrames: a singing clip's length in frames (its footage lasts from syncMs to syncMs + this) // throughLyric: a singing take over several lines, the last one's index
+export type ResolvedAnchor = { line: number; text: string; lyric: number; clipId: string; clipName: string; clipInMs: number | null; transition: AnchorTransition; syncMs?: number | null; footageFrames?: number; throughLyric?: number | null; hides?: ResolvedHide[]; cover?: true }; // footageFrames: a singing clip's length in frames (its footage lasts from syncMs to syncMs + this) // throughLyric: a singing take over several lines, the last one's index
 
 export type AnchorUse = {
   line: number;
@@ -241,7 +241,7 @@ export function planAnchors(
         continue;
       }
       const back = beatCuts.find((c) => c.frame >= Math.max(to - early, away.frame + minShot)); // (cuts come `early` frames before their beat)
-      const cover: ResolvedAnchor = { line: p.a.line, text: p.a.text, lyric: p.a.lyric, clipId: h.clipId, clipName: h.clipName, clipInMs: h.clipInMs, transition: "cut" };
+      const cover: ResolvedAnchor = { line: p.a.line, text: p.a.text, lyric: p.a.lyric, clipId: h.clipId, clipName: h.clipName, clipInMs: h.clipInMs, transition: "cut", cover: true };
       hideCuts.push({ cut: away, a: cover });
       if (back && back.frame <= last - minShot) {
         hideCuts.push({ cut: back, a: p.a });

@@ -40,6 +40,10 @@ export type AssignOptions = {
   // Story anchors: shots whose pinned clip is reserved for them. The gaps use the other clips (all clips
   // when fewer than 4 are left) and never show an anchored clip within 3 shots of its anchor.
   anchored?: ReadonlySet<number>;
+  // Cut-away covers (a singing take's hidden moments, 28 Nov 2026): pinned shots that are not the clip's place in the story.
+  // They neither reserve the clip, nor keep it away from the shots near them, nor count as its turn in the story round:
+  // the clip still plays at its own place in the order (showing it twice is the user's choice).
+  covers?: ReadonlySet<number>;
   // "Make another" (take 2, 3, ...): a clip's shots play another part of its usable part (0 / unset = as ever).
   // Seeded by the take and the clip's place in the story order, so the same take always gives the same picture.
   // Never on a clip whose best moment the user set in the clip editor (best_user), a pin or an anchor.
@@ -71,7 +75,7 @@ export function assignClips(plan: CutPlan, clipsIn: readonly ClipInfo[], seed: n
 
   const random = mulberry32(seed);
   // Story anchors: the clips that fill the gaps, and the anchored clips near each shot.
-  const anchoredShots = [...(options.anchored ?? [])].filter((i) => pins.has(i));
+  const anchoredShots = [...(options.anchored ?? [])].filter((i) => pins.has(i) && !options.covers?.has(i));
   const reserved = new Set(anchoredShots.map((i) => pins.get(i)!));
   const fillable = options.anchorOnly?.size ? clips.filter((c) => !options.anchorOnly!.has(c.id)) : clips;
   const pool = fillable.length ? fillable : clips;
@@ -121,7 +125,7 @@ export function assignClips(plan: CutPlan, clipsIn: readonly ClipInfo[], seed: n
 
     if (pinnedId) {
       clip = clipById.get(pinnedId)!;
-      if (order === "story") round.add(clip.id);
+      if (order === "story" && !options.covers?.has(i)) round.add(clip.id);
     } else if (order === "story") {
       // The next clip of this round in the story order (each clip once before any repeats); one that
       // would repeat the previous shot or the next pin (or show an anchored clip near its anchor) waits.

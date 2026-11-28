@@ -345,7 +345,7 @@ function composeOnce(base: RenderBase, choices: ComposeChoices, keepFoot: Readon
       ...(c.speed !== undefined ? { speed: c.speed } : {}), ...(c.best_ms !== undefined ? { best_ms: c.best_ms } : {}), ...(c.best_from === "clip editor" ? { best_user: true } : {}),
     })),
     choices.seed,
-    { order: choices.order ?? "story", pins, loopEnding: platform.loopEnding, clipStarts: starts, ...(choices.moment ? { moment: choices.moment } : {}), anchored: new Set([...(anchorPlan?.shots.keys() ?? []), ...insertIdx]), exact, anchorOnly },
+    { order: choices.order ?? "story", pins, loopEnding: platform.loopEnding, clipStarts: starts, ...(choices.moment ? { moment: choices.moment } : {}), anchored: new Set([...(anchorPlan?.shots.keys() ?? []), ...insertIdx]), exact, anchorOnly, covers: new Set([...(anchorPlan?.shots ?? [])].filter(([, a]) => a.cover).map(([i]) => i)) },
   );
   let assigned = !base.clips.length ? [] : assignWith(byShot, clipStarts);
   // The time a singing shot frees (it ends at its footage end, anchors.ts): the next B-roll shot covers it by starting there; when
