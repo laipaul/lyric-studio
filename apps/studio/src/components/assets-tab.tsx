@@ -300,7 +300,7 @@ export function AssetsTab({ projectId, part = "files" }: { projectId: string; pa
     return data.singerCards
       .filter((s) => (s.after !== null && keys.has(s.after) ? s.after : null) === after)
       .map((s) => (
-        <li key={`singer-${s.label}`} data-singer-card={s.label} data-singer-lines={singerLines(s)} title={`${s.label}: ${s.source ?? s.clip} sings ${singerLines(s)}, locked to the song (always 1.00x, in time). Set in Lyrics Sync.`} className="bg-card flex flex-col overflow-hidden rounded-lg border-2 border-yellow-300">
+        <li key={`singer-${s.label}`} data-singer-card={s.label} data-singer-lines={singerLines(s)} title={`${s.label}: ${s.source ?? s.clip} sings ${singerLines(s)}, locked to the song (always 1.00x, in time). Set in Lyrics Sync.`} className="bg-card flex flex-col overflow-hidden rounded-lg border border-yellow-300 ring-1 ring-yellow-300">
           <div className="relative aspect-[9/16] overflow-hidden bg-black">
             {s.picture ? (
               // eslint-disable-next-line @next/next/no-img-element -- a local first frame served by /api/files
@@ -311,9 +311,22 @@ export function AssetsTab({ projectId, part = "files" }: { projectId: string; pa
               <Lock className="size-3" /> Singer · in time
             </span>
           </div>
+          {/* The text sits at the B-roll cards' heights (1m, Paul: "make the text align with the B roll card"): the clip's name
+              where they have theirs, a row as tall as their "+ cast" row, the title where their story note is, then the words
+              she sings (Paul: "i want to see the lines she's singing") where their notes are. */}
           <div className="flex flex-1 flex-col gap-1 p-2 text-xs">
-            <p className="text-sm font-medium">{s.label} · {singerLines(s)}</p>
-            <p className="text-muted-foreground truncate">{s.source ?? s.clip}</p>
+            <p className="text-muted-foreground truncate text-[11px]" title={s.clip}>{s.source ?? s.clip}</p>
+            <div data-singer-cast-space aria-hidden className="h-[19px]" />
+            <div className="mt-1 min-w-0">
+              <p data-singer-title className="text-sm leading-snug font-medium">{s.label} · {singerLines(s)}</p>
+            </div>
+            <ul data-singer-sung className="flex flex-col gap-0.5 text-[11px] leading-snug">
+              {s.sung.map((l) => (
+                <li key={l.line} data-singer-sung-line={l.line} className="line-clamp-2" title={`L${l.line}: ${l.text}`}>
+                  <span className="text-muted-foreground">L{l.line}:</span> {l.text}
+                </li>
+              ))}
+            </ul>
             <button type="button" data-singer-card-open={s.label} onClick={() => goToTab("lyrics")} className="hover:text-foreground text-muted-foreground mt-auto w-fit underline underline-offset-2">
               Set in Lyrics Sync
             </button>

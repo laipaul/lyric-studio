@@ -368,7 +368,8 @@ export async function setPickedClipNote(ws: Workspace, projectId: string, name: 
 // The singers as cards in the Storyboard's row (1l, 28 Nov 2026): S1, S2… with the lines they sing, the story card they
 // follow (singer-places.ts: from the saved shot plans) and a picture: the first frame of the singing clip
 // (workspace\thumbs\first\, made once per clip file and again when the file changes). Display only. Never throws.
-export type SingerCard = { label: string; clip: string; line: number; through: number; source: string | null; after: string | null; picture: string | null };
+// sung: the words of each line it sings (1m, Paul: "i want to see the lines she's singing").
+export type SingerCard = { label: string; clip: string; line: number; through: number; source: string | null; after: string | null; picture: string | null; sung: { line: number; text: string }[] };
 
 export async function songSingerCards(ws: Workspace, projectId: string, storyKeys: readonly string[]): Promise<SingerCard[]> {
   try {
@@ -389,10 +390,11 @@ export async function songSingerCards(ws: Workspace, projectId: string, storyKey
     // One card per singer (its first line), also when the same clip sings on two lines.
     const firsts = labels.singers.filter((s, i, all) => all.findIndex((x) => x.label === s.label) === i);
     const places = singerPlaces(firsts, storyKeys, plans, anchors);
+    const lyric = songText(ws, projectId).lines;
     const out: SingerCard[] = [];
     for (const s of firsts) {
       const lines = labels.singers.filter((x) => x.label === s.label);
-      out.push({ label: s.label, clip: s.clip, line: s.line, through: Math.max(...lines.map((x) => x.through)), source: s.source, after: places.get(s.label) ?? null, picture: await firstFrame(ws, path.join(paths.clips, s.clip)) });
+      out.push({ label: s.label, clip: s.clip, line: s.line, through: Math.max(...lines.map((x) => x.through)), source: s.source, after: places.get(s.label) ?? null, picture: await firstFrame(ws, path.join(paths.clips, s.clip)), sung: lyric.filter((l) => lines.some((x) => x.line <= l.number && l.number <= x.through)).map((l) => ({ line: l.number, text: l.text })) });
     }
     return out;
   } catch {

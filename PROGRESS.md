@@ -4,6 +4,12 @@
 
 _The most recent steps (keep about 5). Everything earlier, in full: docs/history.md._
 
+### The singer card shows the words she sings, level with the B-roll cards ✅ (to verify on the PC)
+Paul, 28 Nov 2026: "i want to see the lines she's singing only meaning what line 15 means"; "make the text align with
+the B roll card too so that looks good". The S card lists each sung line with its words ("L15: You're beautiful",
+"L16: And today is yours too") under its title "S1 · L15–16", and its text rows sit at the same heights as the B-roll
+cards beside it (name, "+ cast" row, title). Checked in the browser on Wedding Day (rows level to the pixel).
+
 ### Fix: a cut-away clip keeps its place in your story order ✅ (to verify on the PC; plan v9)
 Paul, 28 Nov 2026: "the Shape doesn't start with shot 1". Wedding Day's Reel started with card 2: card 1 (BeginningClip)
 is also the cut-away at the end of line 32, and the planner reserved a cut-away clip like a story clip pinned to a line,
@@ -1218,7 +1224,7 @@ requests are added at the end and acknowledged with their place.
    B-roll cards around their lines), with the same yellow outline as Shape; they are not dragged (locked to their
    lines) and the B-roll cards keep their numbers 1, 2, 3…. Replaces the separate "V1 Singer" marker line (Paul: "i
    don't care about the V1 singer line at the top"). The card's picture is the first frame of the singing take in use.
-1m. **Singer card shows the words she sings** (Paul, 28 Nov 2026: "i want to see the lines she's singing only meaning
+1m. ✅ **Done 28 Nov 2026: Singer card shows the words she sings** (Paul, 28 Nov 2026: "i want to see the lines she's singing only meaning
    what line 15 means"): on the Storyboard's S card, under "S1 · L15–16", the lyric text of each line it sings
    ("L15: You're beautiful…"), so the card says what is sung without opening Lyrics Sync. Nothing else added.
    Paul: "make the text align with the B roll card too so that looks good": the S card's text sits at the same heights
