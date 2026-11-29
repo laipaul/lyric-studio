@@ -4427,3 +4427,15 @@ D. ✅ (built 29 Oct, to verify) **Title opening** (items 1-8 below).
   saveTheme, node/style.ts (ThemeCard differsOn), shape-tools.tsx SamePlatformsSwitch, set-effect.tsx, themes-view.tsx.
 - Tests: vitest theme-platforms (3), themes (+1: the backup, differsOn); browser same-platforms (14 checks, in
   test:e2e); song-stages (207) pass; themes.e2e passes except its out-of-date top-menu check. Studio build passes.
+
+### Draft test: is an upscaled cheap draft good enough? ✅ (Paul to run on the PC, about $2.40)
+- Paul (25 Nov 2026) approved spending about $3 to decide how "Draft, then Make final" should work. WaveSpeed's
+  Seedance pages (read 25 Nov) have no seed, so a full-quality re-run never matches a draft: Make final can only be an
+  upscale of the draft. Video Upscaler costs $0.005/s at 1080p, Video Upscaler Pro $0.04/s.
+- `pnpm draft-test "<song>" "<picture>" [--yes]` (scripts/draft-test.ts, src/node/draft-test.ts): without --yes it only
+  lists the four takes and their cost. With --yes, one picture becomes four takes in Creation, each with the normal
+  Animate prompt (realism rules, Film look, mood): "Draft" (Seedance 2.5 Flash 480p, 5 s, $0.54), "Draft upscaled"
+  (Video Upscaler 1080p, $0.03), "Draft upscaled Pro" (Video Upscaler Pro 1080p, $0.20), "Full quality" (Seedance 2.5
+  720p, $1.62). Each request is sent once; a refused draft sends no upscale.
+- Tests: vitest draft-test (3, a stand-in WaveSpeed, no network).
+- Next: Paul compares the four; then build Draft, then Make final with the winning upscaler.

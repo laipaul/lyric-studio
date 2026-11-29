@@ -135,6 +135,14 @@ export function ShapeBoard({ projectId, tools, look, replan, onPlanned }: { proj
   const timeline = useRef<HTMLDivElement>(null);
   const autoScroll = useRef(false); // the next scroll event is ours, not the user's
   const heldByUser = useRef(false);
+  const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // A hand-scroll hold is short (29 Nov 2026): following resumes by itself 1.5 s after the last hand scroll, so the
+  // playhead is never lost for the rest of the playback (before, the hold lasted until the next play).
+  const clearHold = () => {
+    if (holdTimer.current) clearTimeout(holdTimer.current);
+    holdTimer.current = null;
+  };
+  useEffect(() => clearHold, []);
   // Follow: half a view of empty space before 0:00 and after the end, so the playhead sits in the middle from
   // the very first frame to the last (as Pro Tools / Logic), never travelling to the middle first (7 Nov 2026).
   const [timelineW, setTimelineW] = useState(0);
@@ -518,9 +526,13 @@ export function ShapeBoard({ projectId, tools, look, replan, onPlanned }: { proj
     const update = (e: { detail: { frame: number } }) => setFrame(e.detail.frame);
     const onPlay = () => {
       heldByUser.current = false;
+      clearHold();
       setPlaying(true);
     };
-    const onStop = () => setPlaying(false);
+    const onStop = () => {
+      clearHold();
+      setPlaying(false);
+    };
     p.addEventListener("frameupdate", update);
     p.addEventListener("play", onPlay);
     p.addEventListener("pause", onStop);
@@ -555,15 +567,26 @@ export function ShapeBoard({ projectId, tools, look, replan, onPlanned }: { proj
   useEffect(() => {
     frameRef.current = frame;
   }, [frame]);
-  // While following and playing: keep the playhead in the middle of the timeline.
-  useEffect(() => {
-    const el = timeline.current;
-    if (!follow || !playing || heldByUser.current || !el) return;
-    const target = followScrollLeft({ scrollLeft: el.scrollLeft, viewWidth: el.clientWidth, contentWidth: el.scrollWidth, playheadX: lead + (frame / 30) * zoom });
-    if (target === null) return;
+  // Our own scroll (29 Nov 2026): the flag is only set when the scroll position really changes, so it can never stay
+  // set without a scroll event (which made the next hand scroll look like ours, or ours like a hand scroll).
+  const scrollOwn = (el: HTMLElement, target: number) => {
+    const before = el.scrollLeft;
+    if (Math.abs(target - before) < 1) return;
     autoScroll.current = true;
     el.scrollLeft = target;
-  }, [follow, playing, frame, zoom, lead]);
+    if (el.scrollLeft === before) autoScroll.current = false; // nothing moved: no scroll event will come
+  };
+  // While playing (and not held by a hand scroll): Follow on keeps the playhead in the middle of the timeline; Follow
+  // off brings it back into view when it leaves the visible part (29 Nov 2026), so a whole-song timeline never plays
+  // on with the line off-screen.
+  useEffect(() => {
+    const el = timeline.current;
+    if (!playing || heldByUser.current || !el) return;
+    const o = { scrollLeft: el.scrollLeft, viewWidth: el.clientWidth, contentWidth: el.scrollWidth, playheadX: lead + (frame / 30) * zoom };
+    const target = follow ? followScrollLeft(o) : revealScrollLeft(o);
+    if (target === null) return;
+    scrollOwn(el, target);
+  }, [follow, playing, frame, zoom, lead]); // eslint-disable-line react-hooks/exhaustive-deps
   // Follow switched on (or the zoom or the part of the song changed): the playhead goes to the middle at once, also
   // while paused; without Follow it is brought into view (the song before the video would otherwise fill the view).
   useEffect(() => {
@@ -573,9 +596,8 @@ export function ShapeBoard({ projectId, tools, look, replan, onPlanned }: { proj
     // Follow: in the middle; without Follow (the song before the video takes room on the left): just in view.
     const target = follow ? (followPad ? followScrollLeft(o) : null) : revealScrollLeft(o);
     if (target === null) return;
-    autoScroll.current = true;
-    el.scrollLeft = target;
-  }, [follow, zoom, followPad, songPre, lead]);
+    scrollOwn(el, target);
+  }, [follow, zoom, followPad, songPre, lead]); // eslint-disable-line react-hooks/exhaustive-deps
   // A JUMP of the playhead (start, end, Stop, Home / End, a bar or frame step, a click on the ruler, a lyric or a
   // clip, Undo / Redo, play from the end): the timeline scrolls so the playhead is in view, paused or playing
   // (8 Nov 2026; before, a jump while paused left the playhead off-screen). Detected centrally from the
@@ -596,18 +618,28 @@ export function ShapeBoard({ projectId, tools, look, replan, onPlanned }: { proj
       const j = jumpView.current;
       const playheadX = j.lead + (e.detail.frame / 30) * j.zoom;
       const o = { scrollLeft: el.scrollLeft, viewWidth: el.clientWidth, contentWidth: el.scrollWidth, playheadX };
-      if (j.follow) heldByUser.current = false;
+      heldByUser.current = false; // any seek ends a hand-scroll hold, Follow on or off (29 Nov 2026)
+      clearHold();
       const target = j.follow ? followScrollLeft(o) : revealScrollLeft(o);
       if (target === null) return;
-      autoScroll.current = true;
-      el.scrollLeft = target;
+      scrollOwn(el, target);
     };
     p.addEventListener("seeked", onSeeked);
     return () => p.removeEventListener("seeked", onSeeked);
   }, [playerInstance]);
   const onTimelineScroll = () => {
-    if (autoScroll.current) autoScroll.current = false;
-    else if (playing) heldByUser.current = true; // the user scrolled: stop following until the next play
+    if (autoScroll.current) {
+      autoScroll.current = false;
+      return;
+    }
+    if (!playing) return;
+    // The user scrolled: pause following for a moment; it resumes 1.5 s after the last hand scroll.
+    heldByUser.current = true;
+    clearHold();
+    holdTimer.current = setTimeout(() => {
+      heldByUser.current = false;
+      holdTimer.current = null;
+    }, 1500);
   };
 
   const card = board?.cards.find((c) => c.id === cardId) ?? null;

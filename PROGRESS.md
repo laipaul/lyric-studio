@@ -4,6 +4,13 @@
 
 _The most recent steps (keep about 5). Everything earlier, in full: docs/history.md._
 
+### Fix: the Shape playhead keeps following after you slide ahead ✅ (to verify on the PC)
+- Paul: "it follows at first but when you slide the move bar ahead it stops following". A hand scroll while playing
+  stopped following until the next Play; with Follow off nothing brought the line back.
+- Now: following picks up again by itself 1.5 s after the last hand scroll; any jump ends the pause; with Follow off
+  the timeline pages to keep the line in view while playing (shape-board.tsx).
+- Tests: storyboard e2e +2 checks (not run here: it needs the audio service); build passes.
+
 ### Fix: "13,8" works, and a greyed Save says why ✅ (to verify on the PC)
 Paul, 28 Nov 2026 (line 32's cut-away: "Save greyed, nothing happens"). In Lyrics Sync's clip dialog (Cut away to
 B-roll, and picking a clip for a line), Hide from / to and "Start in the clip at" take a comma as well as a dot
@@ -797,18 +804,6 @@ locked cards can't be edited").
   waveSpeedTransport resolution, Take.finalOf / final), /api/songs/<id>/pictures action "final" (resume → runFinal),
   pictures-board.tsx (Make final button, data-take-final). In the stand-in mode the draft itself stands in for the final.
 - Tests: vitest final (4: draft price and 480p, final filed once per draft, refused upscale, price). Studio build passes.
-
-### Draft test: is an upscaled cheap draft good enough? ✅ (Paul to run on the PC, about $2.40)
-- Paul (25 Nov 2026) approved spending about $3 to decide how "Draft, then Make final" should work. WaveSpeed's
-  Seedance pages (read 25 Nov) have no seed, so a full-quality re-run never matches a draft: Make final can only be an
-  upscale of the draft. Video Upscaler costs $0.005/s at 1080p, Video Upscaler Pro $0.04/s.
-- `pnpm draft-test "<song>" "<picture>" [--yes]` (scripts/draft-test.ts, src/node/draft-test.ts): without --yes it only
-  lists the four takes and their cost. With --yes, one picture becomes four takes in Creation, each with the normal
-  Animate prompt (realism rules, Film look, mood): "Draft" (Seedance 2.5 Flash 480p, 5 s, $0.54), "Draft upscaled"
-  (Video Upscaler 1080p, $0.03), "Draft upscaled Pro" (Video Upscaler Pro 1080p, $0.20), "Full quality" (Seedance 2.5
-  720p, $1.62). Each request is sent once; a refused draft sends no upscale.
-- Tests: vitest draft-test (3, a stand-in WaveSpeed, no network).
-- Next: Paul compares the four; then build Draft, then Make final with the winning upscaler.
 
 ## Nextgen sprint, step 2: Lip-sync readiness ✅ (to verify on the PC; thresholds to calibrate on your clips)
 - Sprint order: 1 Cast Library ✅ → **2 Lip-sync readiness ✅** → next: **LatentSync spike**, then **Take history**, then

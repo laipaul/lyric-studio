@@ -289,7 +289,37 @@ async function main() {
     const followed = await scrollLeft();
     check(followed > 0, `with Follow playback the timeline scrolls with the playhead (scrolled ${followed} px)`);
     check((await page.evaluate(() => window.localStorage.getItem("lyric-studio:storyboard-follow"))) === "1", "Follow playback is remembered in this browser");
+    // 29 Nov 2026: a hand scroll while playing holds the following only for a moment, then the playhead is back in view.
+    const inViewNow = async () => {
+      const t = (await (await page.$("[data-storyboard-timeline]"))!.boundingBox())!;
+      const h = (await (await page.$("[data-playhead]"))!.boundingBox())!;
+      return h.x >= t.x - 1 && h.x <= t.x + t.width + 1;
+    };
+    if ((await page.getAttribute("[data-transport]", "data-playing")) !== "1") await page.click("[data-transport-button=play]");
+    await sleep(500);
+    await page.$eval("[data-storyboard-timeline]", (el: Element) => ((el as HTMLElement).scrollLeft = (el as HTMLElement).scrollWidth));
+    await sleep(2500);
+    check(await inViewNow(), "Follow on: after a hand scroll away while playing, the playhead is back in view within 2 s");
+    if ((await page.getAttribute("[data-transport]", "data-playing")) === "1") await page.click("[data-transport-button=play]");
+    await page.waitForSelector("[data-transport][data-playing='0']");
     await page.uncheck("[data-follow-playback]");
+    // Follow off: playing past the right edge brings the playhead back into view.
+    await page.click("[data-transport-button=start]");
+    await sleep(300);
+    await page.$eval("[data-storyboard-timeline]", (el: Element) => ((el as HTMLElement).scrollLeft = 0));
+    const viewW = await page.$eval("[data-storyboard-timeline]", (el: Element) => (el as HTMLElement).clientWidth);
+    const lineX = () => page.$eval("[data-playhead]", (h: Element) => (h as HTMLElement).getBoundingClientRect().x);
+    const tx = await page.$eval("[data-storyboard-timeline]", (el: Element) => el.getBoundingClientRect().x);
+    await page.click("[data-transport-button=play]");
+    let passedEdge = false;
+    for (let k = 0; k < 60 && !passedEdge; k++) {
+      await sleep(250);
+      passedEdge = (await scrollLeft()) > 0;
+    }
+    const lx = (await lineX()) - tx;
+    check(passedEdge && lx >= -1 && lx <= viewW + 1, `Follow off: playing past the right edge brings the playhead back into view (scrolled ${await scrollLeft()} px)`);
+    await page.click("[data-transport-button=play]");
+    await page.waitForSelector("[data-transport][data-playing='0']");
     // A jump of the playhead scrolls the timeline to it, also while paused (8 Nov 2026: ⏮ with the timeline scrolled
     // away moved the counter to 0:00 but left the playhead off-screen). Still at 4x so the timeline overflows.
     if ((await page.getAttribute("[data-transport]", "data-playing")) === "1") await page.click("[data-transport-button=play]");
