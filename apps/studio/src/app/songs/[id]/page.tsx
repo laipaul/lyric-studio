@@ -217,7 +217,7 @@ async function Song({ params, searchParams }: { params: Promise<{ id: string }>;
         <TabsContent value="generate" forceMount className="data-[state=inactive]:hidden">
           <div className="flex flex-col gap-4">
             {presetError ? <p className="rounded-md border border-red-400/30 bg-red-400/10 p-3 text-sm text-red-200">{presetError}</p> : null}
-            <GeneratePanel key={preset?.folder ?? "recipe"} projectId={song.id} data={panel} preset={preset} blocked={blocking ? `First: ${blocking.text}` : null} ownMade={ownMade} />
+            <GeneratePanel key={preset?.folder ?? "recipe"} projectId={song.id} data={panel} preset={preset} blocked={blocking ? `First: ${blocking.text}` : null} ownMade={ownMade} hasCover={!!song.cover} />
           </div>
         </TabsContent>
         <TabsContent value="videos">

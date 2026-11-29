@@ -321,7 +321,7 @@ export async function createSong(ws: Workspace, input: NewSongInput): Promise<{ 
 
 export type GeneratePanelData = {
   counts: Record<string, number>; // the song's platforms and how many videos each (0 / absent: not made)
-  platforms: { name: string; label: string; variations: number; lyrics: boolean }[];
+  platforms: { name: string; label: string; variations: number; lyrics: boolean; needsClips: boolean }[]; // needsClips: false only for YouTube (lyrics-only over the cover art)
   collections: string[]; // shared collections: folders in WORKSPACE_DIR\collections (and the old clips\)
   chosen: string[]; // the ones this song uses (song.json, else the one it used last)
   songClips: number; // videos and photos in the song folder's own clips\
@@ -396,7 +396,7 @@ export function generatePanelData(ws: Workspace, p: typeof projectTable.$inferSe
     pairings,
     theme: songTheme,
     themes,
-    platforms: presets.map((x) => ({ name: x.name, label: SHORT_LABELS[x.name] ?? x.label, variations: x.variations, lyrics: x.lyrics })),
+    platforms: presets.map((x) => ({ name: x.name, label: SHORT_LABELS[x.name] ?? x.label, variations: x.variations, lyrics: x.lyrics, needsClips: x.layout !== "youtube" })),
     collections,
     chosen,
     songClips: paths.clips && existsSync(paths.clips) ? readdirSync(paths.clips).filter((f) => SOURCE_FILE.test(f)).length : 0,

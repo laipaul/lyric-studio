@@ -1222,6 +1222,50 @@ describe("YouTube cover lookup and layout fallback", () => {
   });
 });
 
+describe("a song with no clips: a lyrics-only YouTube video (29 Nov 2026)", () => {
+  it("YouTube: over the cover art when there is one, else over the theme's background; the other platforms say they need clips", async () => {
+    const songDir = path.join(root, "no-clips-song");
+    mkdirSync(songDir, { recursive: true });
+    const song = path.join(songDir, "silent.wav");
+    makeSong(song, 19); // a length no other test uses: a new song (the same sound would be the same song, with its clips)
+    const sample = path.join(root, "sample.mp4");
+    if (!existsSync(sample)) ffmpeg("-f", "lavfi", "-i", "color=c=black:s=320x180:r=30:d=1", "-c:v", "libx264", "-pix_fmt", "yuv420p", sample);
+    writeFileSync(path.join(songDir, "lyrics.txt"), "First line\n* Hold on\nThird line\n");
+    const base = {
+      workspaceDir: wsDir, song, lyrics: path.join(songDir, "lyrics.txt"), align: fakeAlign, frameCheck: false, platform: "win32" as const,
+      renderer: async (o: RenderOptions) => (copyFileSync(path.join(root, "sample.mp4"), o.outFile), o.outFile),
+      thumbnailRenderer: async (o: { outFile: string }) => (writeFileSync(o.outFile, "jpg"), o.outFile),
+    };
+    // No cover yet: the theme's background, the whole song, the title card as usual, no shots.
+    const warnings: string[] = [];
+    const plain = await makeVideos({ ...base, platforms: "youtube", onReady: (p) => warnings.push(...p.warnings) });
+    expect(plain.platforms[0].error).toBeFalsy();
+    const pm = readManifest(plain.variations[0].manifestFile);
+    expect(pm.props.layout).toBe("background");
+    expect(pm.props.shots).toEqual([]);
+    expect(pm.props.cover ?? null).toBeNull();
+    expect(pm.props.picture?.fallback).toBe("gradient");
+    expect(pm.props.lyrics.length).toBe(3);
+    expect(pm.props.textCards?.some((c) => c.text.includes("silent"))).toBe(true); // the title card as usual
+    expect(warnings.some((w) => w.includes("lyrics-only video over the theme's background"))).toBe(true);
+
+    // With a cover: the cover layout (slow zoom and drift, the blurred cover behind it).
+    ffmpeg("-f", "lavfi", "-i", "color=c=0x3a5e7d:s=600x600", "-frames:v", "1", path.join(songDir, "cover.jpg"));
+    const withCover = await makeVideos({ ...base, platforms: "youtube" });
+    const cm = readManifest(withCover.variations[0].manifestFile);
+    expect(cm.props.layout).toBe("cover");
+    expect(cm.props.cover?.backgroundSrc).toBeTruthy();
+    expect(cm.props.cover?.drift).toBeDefined();
+
+    // Reels alone: a plain error; Reels with YouTube: YouTube is made, Reels says it needs clips.
+    await expect(makeVideos({ ...base, platforms: "reels" })).rejects.toThrow(/Only YouTube can be made without clips/);
+    const both = await makeVideos({ ...base, platforms: "youtube,reels" });
+    expect(both.platforms.find((x) => x.name === "youtube")?.error).toBeFalsy();
+    expect(both.platforms.find((x) => x.name === "youtube")?.variations.length).toBeGreaterThan(0);
+    expect(both.platforms.find((x) => x.name === "reels")?.error).toMatch(/Reels needs clips/);
+  });
+});
+
 describe("publish.txt EP line with an older template", () => {
   it("adds the EP line after the first description line when the template has no {{epLine}}", () => {
     const dir = path.join(root, "old-template-ws");

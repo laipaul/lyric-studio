@@ -245,9 +245,16 @@ export function ShapeBoard({ projectId, tools, look, replan, onPlanned }: { proj
     }
   }
 
+  // A song with no clips (29 Nov 2026): a platform that needs clips is not planned; a note says so instead.
+  const waitsForClips = source?.kind === "plan" && !!choices?.platforms.find((p) => p.name === source.platform)?.needsClips;
   // The plan shows as soon as a platform / video is chosen (and on opening the page).
   useEffect(() => {
     if (!source) return;
+    if (source.kind === "plan" && choices?.platforms.find((p) => p.name === source.platform)?.needsClips) {
+      setView(null);
+      setError(null);
+      return;
+    }
     const t = setTimeout(() => void show(source));
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- planned again only when the source changes
@@ -1175,7 +1182,7 @@ export function ShapeBoard({ projectId, tools, look, replan, onPlanned }: { proj
                 {platforms.map((p) => (
                   <option key={p.name} value={p.name} {...("notInMake" in p && p.notInMake ? { "data-not-in-make": p.name, title: "Make does not make this one until you turn it on in Make → Make" } : {})}>
                     {p.label}
-                    {"notInMake" in p && p.notInMake ? " · not selected in Make" : ""}
+                    {"needsClips" in p && p.needsClips ? " · needs clips" : "notInMake" in p && p.notInMake ? " · not selected in Make" : ""}
                   </option>
                 ))}
               </select>
@@ -1310,6 +1317,10 @@ export function ShapeBoard({ projectId, tools, look, replan, onPlanned }: { proj
           {viewer}
           {view ? null : !choices ? (
             <p className="text-muted-foreground text-sm">Loading the plan…</p>
+          ) : waitsForClips ? (
+            <p className="text-muted-foreground rounded-xl border border-dashed p-4 text-sm" data-storyboard-needs-clips>
+              {platforms.find((p) => p.name === source?.platform)?.label ?? "This video"} needs clips: add them in Prepare → Storyboard. Without clips, only YouTube is made, as a lyrics-only video over the cover art.
+            </p>
           ) : !choices.ready ? (
             <p className="text-muted-foreground rounded-xl border border-dashed p-4 text-sm" data-storyboard-why>
               {choices.why}
@@ -1442,7 +1453,11 @@ export function ShapeBoard({ projectId, tools, look, replan, onPlanned }: { proj
                 <div className="relative h-24 select-none border-b" data-shots-row data-lane="v2" onClickCapture={tl.onRowClickCapture}>
                   {!view.shots.length ? (
                     <div className="text-muted-foreground sticky left-2 inline-flex h-full max-w-xl items-center px-3 text-xs" data-no-shots>
-                      {view.platform.name === "youtube" ? (
+                      {view.platform.name === "youtube" && choices?.platforms.some((p) => p.needsClips) ? (
+                        <span data-lyrics-only-note>
+                          No clips: a lyrics-only video over {view.props.layout === "background" ? "the theme's background (add a cover in Prepare → Assets to show it)" : "your cover art"} for the whole song. Add clips in Prepare → Storyboard for Reels, TikTok and Shorts.
+                        </span>
+                      ) : view.platform.name === "youtube" ? (
                         <span>
                           No clip shots: this YouTube video shows your cover art for the whole song (the cover layout). To build it from your clips instead, open{" "}
                           <button type="button" className="text-foreground underline underline-offset-2" onClick={(e) => { e.stopPropagation(); setPanel("look"); window.dispatchEvent(new Event("lyric-look-advanced")); }} data-open-song>

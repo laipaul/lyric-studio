@@ -216,6 +216,13 @@ describe("cover -> stills -> clips", () => {
     expect(chooseLayout("stills", { cover: true, photos: 0, sources: 3 }).layout).toBe("clips");
     expect(chooseLayout("cover", { cover: false, photos: 0, sources: 0 }).layout).toBeNull();
   });
+
+  it("a song with no clips at all: the cover when there is one, else the theme's background, whatever layout was asked", () => {
+    expect(chooseLayout("cover", { cover: true, photos: 0, sources: 0, noClips: true })).toEqual({ layout: "cover", message: null });
+    expect(chooseLayout("clips", { cover: true, photos: 0, sources: 0, noClips: true }).layout).toBe("cover");
+    expect(chooseLayout("stills", { cover: false, photos: 0, sources: 0, noClips: true }).layout).toBe("background");
+    expect(chooseLayout("cover", { cover: false, photos: 0, sources: 0, noClips: true }).message).toContain("the theme's background");
+  });
 });
 
 describe("short-form ends on beats (TikTok, Shorts)", () => {

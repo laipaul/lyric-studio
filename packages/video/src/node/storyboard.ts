@@ -122,7 +122,8 @@ export type StoryboardClip = {
 export type StoryboardChoices = {
   // plan: the recipe's platforms and video counts (Make's chips), then every other platform with a saved shot plan
   // (22 Nov 2026), marked notInMake: Shape still shows and edits it, Make does not make it until its chip is on.
-  platforms: { name: string; label: string; videos: string[]; notInMake?: boolean }[];
+  // needsClips (29 Nov 2026): the song has no clips at all and this platform needs them (YouTube is lyrics-only then).
+  platforms: { name: string; label: string; videos: string[]; notInMake?: boolean; needsClips?: boolean }[];
   runs: { folder: string; time: string | null; platforms: { name: string; label: string; videos: string[] }[] }[];
   ready: boolean; // the song has lyrics and a song file
   why: string | null;
@@ -168,6 +169,11 @@ export function storyboardChoices(ws: Workspace, projectId: string): StoryboardC
   })).filter((run) => run.platforms.length);
   const ready = !!paths.audio && existsSync(paths.audio) && existsSync(paths.lyricsTxt);
   const hasOwn = !!paths.clips && existsSync(paths.clips) && readdirSync(paths.clips).some((f) => SOURCE_FILE.test(f));
+  // No clips at all (29 Nov 2026): YouTube first (the only video that can be made: lyrics-only), the others wait for clips.
+  if (!hasOwn && !songCollections(ws, projectId).length) {
+    for (const p of platforms) if (all[p.name]?.layout !== "youtube") p.needsClips = true;
+    platforms.sort((a, b) => Number(!!a.needsClips) - Number(!!b.needsClips));
+  }
   return {
     platforms, runs, ready, why: ready ? null : "This song needs its song file and lyrics.txt first (Prepare → Assets).",
     pictures: { songClips: hasOwn, collections: sharedCollections(ws), recipe: { songClips: hasOwn, collections: songCollections(ws, projectId) } },

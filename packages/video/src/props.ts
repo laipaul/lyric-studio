@@ -156,7 +156,7 @@ export type LyricVideoProps = {
   showSafeGuides?: boolean; // preview only: outline the platform safe zone
   format?: Format; // frame size (default 1080x1920)
   // YouTube (16:9) extras; all optional, so vertical videos are unchanged.
-  layout?: "vertical" | "cover" | "stills" | "clips";
+  layout?: "vertical" | "cover" | "stills" | "clips" | "background"; // background: no clips, no cover (the theme's background)
   // Cover layout: the square cover on the left; backgroundSrc = the cover blurred and darkened in
   // advance; drift = its slow movement (px), the background moving the opposite way (parallax).
   cover?: { src: string; zoomFrom: number; zoomTo: number; backgroundSrc?: string; drift?: CoverDrift; parallax?: number } | null;

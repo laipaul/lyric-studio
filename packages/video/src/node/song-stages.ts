@@ -34,7 +34,8 @@ export async function songTodo(ws: Workspace, projectId: string): Promise<TodoIt
   const assets = await songAssets(ws, projectId).catch(() => null);
   const collections = songCollections(ws, projectId);
   if (assets && !assets.clips.length && !collections.length)
-    todo.push({ id: "clips", text: "Add your clips and photos: drop them in Storyboard, or add a collection there (e.g. wedding).", tab: "clips", action: "Add clips & photos", blocking: true });
+    // Not a blocker (29 Nov 2026): without clips, Make still makes a lyrics-only YouTube video over the cover art.
+    todo.push({ id: "clips", text: "Add your clips and photos: drop them in Storyboard, or add a collection there (e.g. wedding). Without clips, only a lyrics-only YouTube video can be made.", tab: "clips", action: "Add clips & photos", blocking: false });
   // The vocal stem: a suggestion, never a blocker (without it the app separates the vocals itself).
   if (assets && !paths.instrumental && !paths.legacy) {
     if (!assets.vocals) todo.push({ id: "vocals", text: "Add the vocal stem for better lyric timing.", tab: "assets", action: "Add the vocal stem", blocking: false });

@@ -39,7 +39,9 @@ import { brandDir } from "./brand";
 import { storeCover } from "./project-settings";
 import type { PreparedForFormat } from "./collection";
 
-export type YouTubeLayout = "cover" | "stills" | "clips";
+// "background" (29 Nov 2026): a song with no clips at all and no cover: the lyrics over the theme's own
+// background (its gradient, colour or blurred cover). Only chooseLayout picks it, never a recipe.
+export type YouTubeLayout = "cover" | "stills" | "clips" | "background";
 
 const COVER_NAMES = ["cover.jpg", "cover.jpeg", "cover.png", "cover.webp"];
 
@@ -80,13 +82,21 @@ export async function blurredBackground(ws: Workspace, coverRelative: string, fo
 // The layout actually used: the requested one if possible, else cover -> stills -> clips.
 export function chooseLayout(
   requested: YouTubeLayout,
-  available: { cover: boolean; photos: number; sources: number },
+  available: { cover: boolean; photos: number; sources: number; noClips?: boolean },
 ): { layout: YouTubeLayout | null; message: string | null } {
+  // A song with no clips at all (29 Nov 2026): a lyrics-only video, over the cover when there is one, else
+  // over the theme's background; whatever layout the song asked for.
+  if (available.noClips) {
+    return available.cover
+      ? { layout: "cover", message: requested === "cover" ? null : "no clips: a lyrics-only video over the cover art" }
+      : { layout: "background", message: "no clips and no cover: a lyrics-only video over the theme's background (add a cover in Prepare → Assets to show it)" };
+  }
   const order: YouTubeLayout[] = requested === "cover" ? ["cover", "stills", "clips"] : requested === "stills" ? ["stills", "clips"] : ["clips"];
   const why: Record<YouTubeLayout, string> = {
     cover: "no cover (give --cover <image>, or put cover.jpg / cover.png next to the song)",
     stills: "no horizontal photos in the collection",
     clips: "no horizontal clips or photos in the collection",
+    background: "",
   };
   const ok = (l: YouTubeLayout) => (l === "cover" ? available.cover : l === "stills" ? available.photos > 0 : available.sources > 0);
   const skipped: string[] = [];

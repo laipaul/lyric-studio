@@ -4,6 +4,28 @@
 
 _The most recent steps (keep about 5). Everything earlier, in full: docs/history.md._
 
+### Lyrics-only YouTube video when the song has no clips ✅ (to verify on the PC)
+Paul, 29 Nov 2026: "In Make, a song with no clips cannot produce any video. Add a lyrics-only fallback."
+- **Make** stays enabled for YouTube when the Storyboard is empty: Reels, TikTok, Shorts and Canvas show "Needs clips"
+  (greyed, their counts kept for later), the buttons make YouTube only, and the yellow "First: add your clips" is
+  replaced by a neutral note "No clips: this will be a lyrics-only video over the cover art." (no cover: "…over the
+  theme's background (add a cover in Prepare → Assets to show it)"). Compare looks still needs clips and says so.
+- **Prepare**: "Add your clips" is still on the to-do list but no longer blocks (Prepare says "N to check").
+- **Shape** (Paul: "what happens at Shape then?"): a song with no clips opens on YouTube and shows the lyrics-only
+  video in the viewer (cover or theme background, title, lyrics on the timeline); the Shots lane says "No clips: a
+  lyrics-only video over your cover art for the whole song …". Reels, TikTok and Shorts read "· needs clips" in the
+  platform list and show a plain note instead of a red error (storyboard.ts needsClips, shape-board.tsx).
+- **The video**: the whole song with synced lyrics, title card, logo, end-screen window and theme look as usual.
+  Background: the cover art (the YouTube cover layout: slow zoom and gentle drift, the blurred cover filling the 16:9
+  behind it), else a new "background" layout = the theme's own background (its "Background without a clip": gradient,
+  plain colour or blurred cover; the default gradient when the song has no theme). Thumbnail and publish.txt as usual.
+- **Safety**: a run asking only Reels / TikTok / Shorts / Canvas / films for a song without clips stops with a plain
+  message; with YouTube too, YouTube is made and each other platform says "<Platform> needs clips". Songs with clips:
+  nothing changes. (make.ts noClips, youtube.ts chooseLayout noClips, song-stages.ts, generate-panel.tsx.)
+- Tests: make.test "a song with no clips" (both backgrounds, Reels alone refused, YouTube + Reels), youtube.test
+  (layout choice), song-stages.test, song-stages e2e (209 checks); two real 1920x1080 renders checked frame by frame;
+  studio build passes.
+
 ### Fix: the Shape playhead keeps following after you slide ahead ✅ (to verify on the PC)
 - Paul: "it follows at first but when you slide the move bar ahead it stops following". A hand scroll while playing
   stopped following until the next Play; with Follow off nothing brought the line back.
@@ -1001,23 +1023,6 @@ locked cards can't be edited").
   720p, $1.62). Each request is sent once; a refused draft sends no upscale.
 - Tests: vitest draft-test (3, a stand-in WaveSpeed, no network).
 - Next: Paul compares the four; then build Draft, then Make final with the winning upscaler.
-
-### Realism rules in every clip request; Feel on the Film look ✅ (to verify on the PC)
-- Paul (25 Nov 2026) chose step 1 of the realism plan (doc "AI realism workflow vs Lyric Studio", from two AI-realism
-  tutorials): the app, not Paul, adds what makes a clip look filmed instead of generated.
-- Every Animate take now also asks for real skin texture, natural light, subtle believable expressions (eyes, brow,
-  breath) and a camera with real weight, and avoids exaggerated or cartoonish expressions, plastic or CGI skin,
-  morphing faces or hands, extra people appearing, fast or shaky camera moves and sudden zooms. Every singing take gets
-  the same look rules plus "no text, captions, subtitles, logos" (frame stays clean for the lyrics), but never
-  "subtle expressions": the singing cue keeps its big singing mouths.
-- Film looks page: a **Feel** choice per look, Natural (true to life, default) or Dreamy (soft, poetic, true to the
-  picture's own style, for Midjourney art). A song without a Film look uses Natural. Each take keeps the feel it was
-  sent with; takes made before this change keep their old prompt.
-- Code: src/node/realism.ts (new), film-looks.ts (feel, feelFor), animate.ts (motionPrompt, Take.feel), singer.ts
-  (singingPrompt), studio film-looks-view.tsx + /api/film-looks. Cost: none (words only).
-- Tests: vitest film-looks (+1, takes test checks feel kept as sent), animate pass. render / textboard-make fail the same
-  way without this change (they need the audio service and network the cloud session lacks). Studio build passes.
-- Next: Draft, then Make final (step 2), after a two-take test on Wedding Day (about $3) that Paul approves first.
 
 ## What works
 - `pnpm install`, `pnpm dev`, `pnpm test`, `pnpm typecheck`, `pnpm --filter @lyric/studio build`.

@@ -131,7 +131,7 @@ export type MakeOptions = {
   artist?: string; // saved to the project (default "Life Lyrics"); its brand folder brand\<artist>\ if there is one
   ep?: string; // publish.txt: 'From the EP "<name>"'
   cover?: string; // YouTube cover layout: the square cover image (stored with the project)
-  layout?: YouTubeLayout; // YouTube layout (default from the preset: cover)
+  layout?: Exclude<YouTubeLayout, "background">; // YouTube layout (default from the preset: cover)
   stills?: string; // YouTube stills layout: stills.txt (default: next to lyrics.txt, else in the collection folder)
   grain?: boolean; // YouTube stills: film grain (default from the preset)
   glow?: boolean; // YouTube stills: beat-pulsed glow (default from the preset)
@@ -730,12 +730,17 @@ export async function makeVideos(options: MakeOptions): Promise<MakeResult> {
     const remembered = recipe.sources.collections === "library" ? rememberedCollection(ws, sp.project.id) : null;
     const collectionNames = recipe.sources.collections === "library" ? (remembered ? [remembered.name] : []) : recipe.values.collections;
     const songClips = paths.clips && existsSync(paths.clips) && readdirSync(paths.clips).some((f) => SOURCE_FILE.test(f)) ? paths.clips : null;
-    if (!collectionNames.length && !songClips) {
+    // No clips at all (29 Nov 2026): YouTube is made lyrics-only (over the cover art, else the theme's background);
+    // Reels, TikTok, Shorts, Canvas and the films still need clips (each says so; makePlatform).
+    const noClips = !collectionNames.length && !songClips && !options.clipSet && !options.pictures;
+    if (noClips && !chosenPlatforms.names.some((n) => presets[n].layout === "youtube")) {
       throw new Error(
         `No clips yet for "${sp.project.title}": add clips and photos in Prepare → Storyboard, or choose a collection there` +
-          ` (command line: --collection <name>, the folder WORKSPACE_DIR\\collections\\<name>; after that it is remembered).`,
+          ` (command line: --collection <name>, the folder WORKSPACE_DIR\\collections\\<name>; after that it is remembered).` +
+          ` Only YouTube can be made without clips (a lyrics-only video over the cover art).`,
       );
     }
+    if (noClips) log("no clips: YouTube is made as a lyrics-only video; the other platforms need clips");
     const collectionRemembered = !!remembered || recipe.sources.collections === "song";
     if (collectionRemembered) log(`using collection ${collectionNames.join(", ")} (remembered)`);
     // A collection kept elsewhere (--collection-path) is found again by its name, also after the migration.
@@ -859,7 +864,7 @@ export async function makeVideos(options: MakeOptions): Promise<MakeResult> {
     };
     const swap = options.clipSet ? parsePictures(options.clipSet)[0] : null;
     if (swap) log(`clips: ${swap.label} (this run only)`);
-    const collection = await clipsOf(swap ?? { songClips: true, collections: collectionNames }, !swap);
+    const collection = noClips ? noClipsCollection() : await clipsOf(swap ?? { songClips: true, collections: collectionNames }, !swap);
     const runCollections = swap ? swap.collections : collectionNames;
     if (options.pictures && (options.resume || options.pairings)) throw new Error("--pictures cannot be combined with --resume or --pairings.");
     const pictureSets = options.pictures ? parsePictures(options.pictures) : null;
@@ -901,7 +906,7 @@ export async function makeVideos(options: MakeOptions): Promise<MakeResult> {
     let songAudio: Promise<LoopAudio | null> | undefined;
     const shared: Shared = {
       ws, options: effective, variationsFor, effectLabels, recipeFor: (platform: string) => resolveRecipe(recipeInput, platform), stylesFor, log, now, leadMs, lyricsOffsetMs, catalog, styles, brand, logo, sp, analysis, alignment, lines, reports, numbers,
-      sectionLines, instrumental, collection, collectionNames: runCollections, collectionRemembered, ep, tool, rootDir, getProject: () => project,
+      sectionLines, instrumental, collection, noClips, collectionNames: runCollections, collectionRemembered, ep, tool, rootDir, getProject: () => project,
       loopAudio: () => (songAudio ??= readLoopAudio(sp.songFile)),
       ...songEditOf(options, paths.recipe, paths.root),
       wholeStory: isWholeStory(songRecipe, instrumental),
@@ -961,6 +966,11 @@ export async function makeVideos(options: MakeOptions): Promise<MakeResult> {
   }
 }
 
+// A song with no clips at all: an empty clip set (only the YouTube layouts without clips use it).
+function noClipsCollection(): Shared["collection"] {
+  return { collection: { id: "", name: "no clips" }, folder: "", folders: [], sources: [], clips: [], added: [], changed: [], unchanged: [], removed: [], duplicates: [] };
+}
+
 type Shared = {
   ws: Workspace;
   options: MakeOptions; // with the recipe applied
@@ -986,6 +996,7 @@ type Shared = {
   sectionLines: SectionLine[];
   instrumental: boolean; // no sung lyrics: the lines (if any) are the story, timed by the app
   collection: CollectionSync & { folders: string[]; cards?: Record<string, string[]> }; // cards: the story line's whole-collection cards (clip names)
+  noClips: boolean; // the song has no clips at all: YouTube lyrics-only, the other platforms say they need clips
   collectionNames: string[]; // the shared collections of the run (the song's own clips come on top)
   collectionRemembered: boolean; // --collection not given: the one this project used last time
   tool: Manifest["tool"];
@@ -1199,6 +1210,9 @@ async function makePlatform(shared: Shared, basePreset: PlatformPreset, position
   const project = sh.getProject();
   const format = { width: preset.width, height: preset.height };
   const exportDir = platformDir(sh.rootDir, preset.name);
+  if (sh.noClips && preset.layout !== "youtube") {
+    throw new Error(`${preset.label} needs clips: add clips and photos in Prepare → Storyboard, or choose a collection there. Only YouTube can be made without clips (a lyrics-only video).`);
+  }
   if (!options.dryRun) mkdirSync(exportDir, { recursive: true });
 
   // Sources that suit this format.
@@ -1283,7 +1297,7 @@ async function makePlatform(shared: Shared, basePreset: PlatformPreset, position
     const row = ws.db.select().from(projectTable).where(eq(projectTable.id, project.id)).get()!;
     const cover = resolveCover(ws, row, { cover: options.cover, songFile: path.resolve(options.song) });
     const photos = prepared.clips.filter((c) => c.kind === "photo" && c.fit === "cover");
-    const choice = chooseLayout(options.layout ?? preset.youtube!.defaultLayout, { cover: !!cover, photos: photos.length, sources: prepared.clips.length });
+    const choice = chooseLayout(options.layout ?? preset.youtube!.defaultLayout, { cover: !!cover, photos: photos.length, sources: prepared.clips.length, noClips: sh.noClips });
     if (!choice.layout) throw new Error(`${preset.name}: ${choice.message}`);
     if (choice.message) ytWarnings.push(`${preset.name}: ${choice.message}`);
     ytLayout = choice.layout;
@@ -1532,7 +1546,10 @@ async function makePlatform(shared: Shared, basePreset: PlatformPreset, position
     const cover = resolveCover(ws, row, { cover: options.cover, songFile: path.resolve(options.song) });
     if (cover) pictureCover = await blurredBackground(ws, cover.stored, format).catch(() => null);
   }
-  const picture = options.picture ? pictureOf({ ...options.picture, accentColour: sh.brand.brand.accentColour }, { canvas: !!canvas, coverSrc: pictureCover }) : null;
+  // A lyrics-only video with no cover ("background"): the theme's background, the default one when the theme sets none.
+  const picture = options.picture
+    ? pictureOf({ ...options.picture, accentColour: sh.brand.brand.accentColour }, { canvas: !!canvas, coverSrc: pictureCover })
+    : ytLayout === "background" ? pictureOf({ accentColour: sh.brand.brand.accentColour }) : null;
   const backing = lyricBackingFor(
     options.readability,
     preset.lyrics && usesClips && !canvas && options.readability !== "strong" && options.readability !== "normal"
@@ -2040,7 +2057,7 @@ async function makePlatform(shared: Shared, basePreset: PlatformPreset, position
         lines, visible, numbers, reports, styles: stylesOf(spec), clips: prepared.clips, catalog: sh.catalog,
         sources: usesClips ? { ...sources, platform: preset.label } : null,
         frameCheck: options.frameCheck ?? true,
-        stillPictures: ytLayout === "cover" || ytLayout === "stills" || (!!canvas && props.shots[0]?.kind === "photo"),
+        stillPictures: ytLayout === "cover" || ytLayout === "stills" || ytLayout === "background" || (!!canvas && props.shots[0]?.kind === "photo"),
         songS: chosen.mode === "full" ? analysis.duration_ms / 1000 : null, // whole-song videos only (not --section)
         sectionCuts: chosen.cuts.map((c) => ({ ...c, line: numbers[c.line - 1] || c.line })),
         platformLimit: platformLimit(chosen, preset),

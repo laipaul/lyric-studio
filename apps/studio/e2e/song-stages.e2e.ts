@@ -56,9 +56,9 @@ async function main() {
     await page.goto(`${base}/songs/${id}`);
     await page.waitForSelector("[data-stages]");
 
-    // Opens on Prepare (no clips: blocking), with the to-do list.
-    check((await page.getAttribute("[data-stage=prepare]", "aria-current")) === "step", "opens on Prepare when something blocks");
-    check(((await page.textContent("[data-stage=prepare] [data-stage-status]")) ?? "").includes("4 to do"), "Prepare: 4 to do");
+    // Opens on Prepare (no clips: a to-do, no longer blocking since 29 Nov 2026), with the to-do list.
+    check((await page.getAttribute("[data-stage=prepare]", "aria-current")) === "step", "opens on Prepare while there is something to do");
+    check(((await page.textContent("[data-stage=prepare] [data-stage-status]")) ?? "").includes("4 to check"), `Prepare: 4 to check (${await page.textContent("[data-stage=prepare] [data-stage-status]")})`);
     const items = await page.$$eval("[data-todo-item]", (e: Element[]) => e.map((x) => x.getAttribute("data-todo-item")));
     check(JSON.stringify(items) === JSON.stringify(["clips", "vocals", "cover", "labels"]), `to-do: clips, vocal stem (a suggestion), cover, labels (${items.join(", ")})`);
     const tabs = async () => page.$$eval("[role=tab]", (e: Element[]) => e.map((x) => x.textContent?.trim()));
@@ -128,9 +128,12 @@ async function main() {
     check(JSON.stringify(await tabs()) === JSON.stringify(["Make", "Compare looks"]), `Make's tabs: Make, Compare looks (${(await tabs()).join(", ")})`);
     const chipCounts = () => page.$$eval("[data-make-chip]", (e: Element[]) => Object.fromEntries(e.map((x) => [x.getAttribute("data-make-chip"), Number(x.getAttribute("data-count"))])));
     check(JSON.stringify(await chipCounts()) === JSON.stringify({ reels: 1, tiktok: 1, shorts: 1, youtube: 1, canvas: 1 }), `nothing set: every platform once (the studio's rule, never the presets' 3 / 3 / 2) (${JSON.stringify(await chipCounts())})`);
-    check(((await page.textContent("[data-count-text=canvas]")) ?? "") === "1 loop" && ((await page.textContent("[data-count-text=reels]")) ?? "") === "1 video", "the Canvas chip says loops");
-    check(((await page.textContent("[data-make-videos]")) ?? "").includes("Make 5 videos") && ((await page.textContent("[data-one-of-each]")) ?? "").includes("One of each (5)"), "the buttons count what they make");
-    check((await page.isDisabled("[data-make-videos]")) && (await page.isDisabled("[data-one-of-each]")) && ((await page.textContent("[data-make-blocked]")) ?? "").startsWith("First:"), `both wait for the clips, saying why (${await page.textContent("[data-make-blocked]")})`);
+    check(((await page.textContent("[data-count-text=canvas]")) ?? "") === "Needs clips" && ((await page.textContent("[data-count-text=youtube]")) ?? "") === "1 video", "no clips: the Canvas chip waits for clips, YouTube says 1 video");
+    // No clips (29 Nov 2026): YouTube only, lyrics-only over the cover art (none yet: the theme's background); the others need clips.
+    const needsClips = await page.$$eval("[data-needs-clips]", (e: Element[]) => e.map((x) => x.getAttribute("data-make-chip")));
+    check(JSON.stringify(needsClips) === JSON.stringify(["reels", "tiktok", "shorts", "canvas"]), `no clips: Reels, TikTok, Shorts and Canvas say "Needs clips" (${needsClips.join(", ")})`);
+    check(((await page.textContent("[data-make-videos]")) ?? "").includes("Make 1 video") && ((await page.textContent("[data-one-of-each]")) ?? "").includes("One of each (1)"), `no clips: the buttons make YouTube only (${await page.textContent("[data-make-videos]")})`);
+    check(!(await page.isDisabled("[data-make-videos]")) && !(await page.$("[data-make-blocked]")) && ((await page.textContent("[data-make-lyrics-only]")) ?? "").startsWith("No clips: this will be a lyrics-only video over the theme's background"), `no clips: Make stays on, with the neutral note (${await page.textContent("[data-make-lyrics-only]")})`);
     check(!(await page.$("[data-release-pack]")) && !(await page.$("[data-platform-choice]")) && !(await page.$("[data-make-tab=options]")), "no release pack, no second set of platform chips, no Options tab");
 
     // Clips (a collection) + the song's own platforms.

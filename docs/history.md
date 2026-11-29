@@ -4,6 +4,24 @@ _Moved from PROGRESS.md on 30 Oct 2026 (tidy-up), word for word. PROGRESS.md kee
 
 ## Steps done
 
+### Realism rules in every clip request; Feel on the Film look ✅ (to verify on the PC)
+- Paul (25 Nov 2026) chose step 1 of the realism plan (doc "AI realism workflow vs Lyric Studio", from two AI-realism
+  tutorials): the app, not Paul, adds what makes a clip look filmed instead of generated.
+- Every Animate take now also asks for real skin texture, natural light, subtle believable expressions (eyes, brow,
+  breath) and a camera with real weight, and avoids exaggerated or cartoonish expressions, plastic or CGI skin,
+  morphing faces or hands, extra people appearing, fast or shaky camera moves and sudden zooms. Every singing take gets
+  the same look rules plus "no text, captions, subtitles, logos" (frame stays clean for the lyrics), but never
+  "subtle expressions": the singing cue keeps its big singing mouths.
+- Film looks page: a **Feel** choice per look, Natural (true to life, default) or Dreamy (soft, poetic, true to the
+  picture's own style, for Midjourney art). A song without a Film look uses Natural. Each take keeps the feel it was
+  sent with; takes made before this change keep their old prompt.
+- Code: src/node/realism.ts (new), film-looks.ts (feel, feelFor), animate.ts (motionPrompt, Take.feel), singer.ts
+  (singingPrompt), studio film-looks-view.tsx + /api/film-looks. Cost: none (words only).
+- Tests: vitest film-looks (+1, takes test checks feel kept as sent), animate pass. render / textboard-make fail the same
+  way without this change (they need the audio service and network the cloud session lacks). Studio build passes.
+- Next: Draft, then Make final (step 2), after a two-take test on Wedding Day (about $3) that Paul approves first.
+
+
 
 
 ### Reference sheets per person, and the teeth close-up ✅ (to verify on the PC)
