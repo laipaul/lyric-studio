@@ -132,6 +132,7 @@
     "./migrate": "./src/node/migrate.ts",
     "./recipe": "./src/node/recipe.ts",
     "./song-folder": "./src/node/song-folder.ts",
+    "./style-code": "./src/node/style-code.ts",
     "./style": "./src/node/style.ts",
     "./themes": "./src/node/themes.ts",
     "./film-looks": "./src/node/film-looks.ts",

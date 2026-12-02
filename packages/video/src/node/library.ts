@@ -24,6 +24,7 @@ import { presetLengthText, recipeInputFor } from "./style";
 import { ensureAllThemes, listThemes, themeCover, themeUsers } from "./themes";
 import { findOrCreateSongProject, storeProjectHint } from "./song-project";
 import { styleOfRecipe } from "./song-style";
+import { styleCodeOf } from "./style-code";
 import type { SongStyle } from "../song-style";
 
 export type PlatformStatus = "PASS" | "WARN" | "FAILED" | "interrupted" | "Rendering" | "none";
@@ -46,6 +47,7 @@ export type SongCard = {
   ep: string | null;
   theme: string | null; // the song's theme (song.json "theme")
   filmLook: string | null; // the song's Film look (song.json "filmLook")
+  styleCode: string | null; // the song's Midjourney Style code (song.json "styleCode")
   songStyle: SongStyle; // how the song is made (song.json "songStyle", or from what it has: song-style.ts)
   cover: string | null; // workspace-relative
   durationMs: number | null;
@@ -124,6 +126,7 @@ export function songCard(ws: Workspace, p: typeof projectTable.$inferSelect, lab
     ep: songEp(ws, p.id) ?? null,
     theme: songTheme(ws, p.id),
     filmLook: songFilmLook(ws, p.id),
+    styleCode: styleCodeOf(ws, p.id),
     songStyle: songStyleOf(ws, p.id),
     cover: p.cover_path && existsSync(absPath(ws, p.cover_path)) ? p.cover_path : null,
     durationMs: p.duration_ms ?? null,

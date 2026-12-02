@@ -18,6 +18,7 @@ export type ShotPromptInput = {
   people: PromptPerson[];
   scene: { name: string; description: string | null } | null;
   filmLook: string | null; // the Film look's Midjourney words (else its look line)
+  styleCode?: string | null; // the song's Style code (song.json "styleCode"): its --sref / mood board settings
   aspect: "9:16" | "16:9";
 };
 
@@ -122,6 +123,15 @@ export function splitParams(text: string): { words: string; params: [string, str
   return { words: text.slice(0, at).trim(), params };
 }
 
+// A song's Style code as Midjourney settings (2 Dec 2026). "--sref 1234567 --sw 150 --style raw" as written; a bare
+// code with no "--" ("1234567", or two codes "123 456") is a --sref. Words before the first "--" are left out. Pure.
+export function styleCodeParams(code: string | null | undefined): [string, string][] {
+  const text = (code ?? "").replace(/\s+/g, " ").trim();
+  if (!text) return [];
+  const { params } = splitParams(text);
+  return params.length ? params : [["sref", text]];
+}
+
 export function shotPrompt(i: ShotPromptInput): string {
   let shows = i.shows.trim();
   for (const p of i.people) if (p.name.trim()) shows = shows.replace(new RegExp(`\\b${p.name.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "gi"), roleOf(p));
@@ -147,6 +157,12 @@ export function shotPrompt(i: ShotPromptInput): string {
   const film = splitParams(i.filmLook ?? "");
   if (film.words) parts.push(tidy(film.words));
   const settings = new Map<string, string>([["ar", i.aspect], ["style", "raw"]]);
+  // The song's Style code comes first: its settings (--sref, --sw, --style, --p ...) win over the Film look's.
+  for (const [k, v] of styleCodeParams(i.styleCode)) {
+    if (k === "no") no.push(...v.split(/,\s*/).filter(Boolean));
+    else if (k === "ar" || k === "aspect") continue;
+    else settings.set(k, v);
+  }
   for (const [k, v] of film.params) {
     if (k === "no") no.push(...v.split(/,\s*/).filter(Boolean));
     else if (k === "ar" || k === "aspect") continue;

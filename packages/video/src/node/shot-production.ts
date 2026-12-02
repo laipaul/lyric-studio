@@ -9,6 +9,7 @@ import { existsSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { probeMedia, type Workspace } from "@lyric/db";
+import { styleCodeOf } from "./style-code";
 import { isWholeStory } from "./song-style";
 
 import { nameSections, sectionOfLine, type NamedSection } from "../sections";
@@ -94,6 +95,7 @@ export function productionView(ws: Workspace, projectId: string): ProductionView
   const card = (name: string): CastCard | null => (data.cast.find((c) => !("missing" in c && c.missing) && c.name.toLowerCase() === name.toLowerCase()) as CastCard | undefined) ?? null;
   const film = filmLookFor(ws, projectId);
   const mj = film ? readFilmLook(ws.dir, film.name)?.midjourney?.trim() || film.line : null;
+  const styleCode = styleCodeOf(ws, projectId);
   const aspect: ShotPromptInput["aspect"] = data.sizes.some((z) => z.ratio === "9:16") || !data.sizes.length ? "9:16" : "16:9";
   const wornIn = shotLooks(ws, projectId);
   const twoFilms = isWholeStory(readRecipe(songPathsById(ws, projectId).recipe), false);
@@ -115,6 +117,7 @@ export function productionView(ws: Workspace, projectId: string): ProductionView
       }),
       scene: s.scene ? { name: s.scene, description: scene?.description ?? scene?.outfit ?? null } : null,
       filmLook: mj,
+      styleCode,
       aspect: shape,
     });
   };

@@ -4,6 +4,15 @@
 
 _The most recent steps (keep about 5). Everything earlier, in full: docs/history.md._
 
+### Style code per song ✅ (to verify on the PC)
+Paul, 2 Dec 2026 (after the Midjourney --sref advice): one Midjourney style per song, so every picture shares one look.
+- Prepare → Creation: a **Style code** box under Film look. Paste a --sref code or mood board code, with any --sw or
+  --style raw; it is saved in song.json "styleCode" when you leave the box. **Copy** puts it on the clipboard.
+- Every shot prompt in Production gets it at the end (a bare number becomes --sref; its --sw / --style win over the
+  Film look's; the picture shape stays the song's). The Library card says "Style code" (the code on hover).
+- The app never calls Midjourney: it keeps the code and hands it back.
+- Tests: style-code.test (saving, emptying, cleaning), shot-prompt.test (+3); build passes.
+
 ### Lyrics-only YouTube video when the song has no clips ✅ (to verify on the PC)
 Paul, 29 Nov 2026: "In Make, a song with no clips cannot produce any video. Add a lyrics-only fallback."
 - **Make** stays enabled for YouTube when the Storyboard is empty: Reels, TikTok, Shorts and Canvas show "Needs clips"

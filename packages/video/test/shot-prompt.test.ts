@@ -2,7 +2,7 @@
 // without their name, the scene, a memory's feel, the Film look, the shape; "never" phrases go to --no.
 import { describe, expect, it } from "vitest";
 
-import { forMidjourney, mjSafe, outfitFor, shotPrompt } from "../src/shot-prompt";
+import { forMidjourney, mjSafe, outfitFor, shotPrompt, styleCodeParams } from "../src/shot-prompt";
 
 const bride = {
   name: "Jennifer",
@@ -68,5 +68,25 @@ describe("shotPrompt", () => {
   });
   it("a shot without people", () => {
     expect(shotPrompt({ shows: "Petals drift through a beam of light", shot: "detail", people: [], scene: null, filmLook: null, aspect: "9:16" })).toBe("cinematic extreme close-up detail shot: Petals drift through a beam of light --ar 9:16 --style raw");
+  });
+});
+
+// The song's Style code (2 Dec 2026): its --sref / mood board settings join every shot prompt, and win over the Film look's.
+describe("shotPrompt with the song's Style code", () => {
+  const base = { shows: "A sunlit chapel", shot: "wide" as const, people: [], scene: null, aspect: "9:16" as const };
+  it("a bare code is a --sref", () => {
+    expect(styleCodeParams("1234567")).toEqual([["sref", "1234567"]]);
+    expect(shotPrompt({ ...base, filmLook: null, styleCode: "1234567" })).toBe("cinematic wide establishing shot: A sunlit chapel --ar 9:16 --style raw --sref 1234567");
+  });
+  it("keeps the code's own settings and they win over the Film look's", () => {
+    const p = shotPrompt({ ...base, filmLook: "35mm film --stylize 100 --sw 400", styleCode: "--sref 111 222 --sw 150 --ar 16:9" });
+    expect(p).toContain("--sref 111 222 --sw 150");
+    expect(p).toContain("--stylize 100");
+    expect(p).toContain("--ar 9:16");
+    expect(p).not.toContain("--sw 400");
+    expect(p).not.toContain("16:9");
+  });
+  it("no code: the prompt is unchanged", () => {
+    expect(shotPrompt({ ...base, filmLook: null, styleCode: "  " })).toBe(shotPrompt({ ...base, filmLook: null }));
   });
 });
