@@ -365,6 +365,10 @@ export function PicturesBoard({ projectId, part = "all" }: { projectId: string; 
             <option value="short">Short (5 s)</option>
           </select>
         </label>
+        <label className="flex items-center gap-1.5" title="Every new take is told the song's timing: when each word is sung, the breaths, the bar lines and the music's big moments (Animate: the strong beats and moments). Off until your timing test shows it helps: Lyrics Sync → a singing line → Test timing script.">
+          <input data-default-timing type="checkbox" checked={!!defaults.timing} onChange={(e) => void saveDefaults({ timing: e.target.checked })} />
+          Timing script
+        </label>
         <label className="flex items-center gap-1.5" title="An Animate that would cost more than this is refused before anything is sent.">
           Spending cap per Animate $
           <input

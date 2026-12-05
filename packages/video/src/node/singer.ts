@@ -29,7 +29,8 @@ import { applyDownbeatOffset } from "../beats";
 import { detectTakeCuts, MV_GENERATOR_PATH } from "../music-video";
 import { V2_V1_CHANGE } from "../tracks";
 import { type PicturesView } from "./animate";
-import { nextTakeN } from "./animate";
+import { nextTakeN, readCreationDefaults } from "./animate";
+import { singTimingText, type TimingCues } from "../timing-script";
 import { BOARD_VIDEO_FILE, itemLabel, makePlayable, PICTURE_FILE, POLL_MS, TAKES_DIR, TIMEOUT_MS, WAVESPEED, data, json, keyFor, readPictures, setTake, sleepMs, songFolder, update, waveSpeedUpload, type Take } from "./animate";
 import { importSongClips } from "./assets";
 import { setClipLabel, setClipOmit } from "./clip-edits";
@@ -776,7 +777,7 @@ export async function startSinging(ws: Workspace, projectId: string, o: { capUsd
   for (const l0 of todo) {
     // The MV Generator gets the voice as it is (no breathing room: a silent stretch can make it cut to a story scene).
     const l = l0.engine === "mv" ? l0 : await withRests(ws, projectId, l0, view.usdPerSecond);
-    jobs.push(recordTake(dir, l, l.resolution ?? view.resolution, now, look, feel, feelingForLines(ws, projectId, l.number, l.run?.last), { draft: !!o.draft, direction: await directionOf(ws, projectId, l), aspect: view.aspect }));
+    jobs.push(recordTake(dir, l, l.resolution ?? view.resolution, now, look, feel, feelingForLines(ws, projectId, l.number, l.run?.last), { draft: !!o.draft, direction: await directionOf(ws, projectId, l), aspect: view.aspect, timing: timingOn(ws) ? await singTiming(ws, projectId, l) : undefined }));
   }
   return { jobs, usd, seconds, notes, lines: todo.map((l) => l.number) };
 }
@@ -792,14 +793,14 @@ function mvNeedsPicture(l: SingerLine): void {
 
 // A new running take of a group (its picture, its lines, its vocal piece, the mood text and resolution of now; the
 // engine, scene and shape of now).
-function recordTake(dir: string, l: SingerLine, resolution: SingResolution, now: string, look: { name: string; line: string } | null, feel: Feel, feeling: TakeFeeling = {}, o: { draft?: boolean; direction?: string; aspect?: SingAspect } = {}): SingJob {
+function recordTake(dir: string, l: SingerLine, resolution: SingResolution, now: string, look: { name: string; line: string } | null, feel: Feel, feeling: TakeFeeling = {}, o: { draft?: boolean; direction?: string; aspect?: SingAspect; timing?: TimingCues; timingTest?: "with" | "without"; label?: string } = {}): SingJob {
   let n = 0;
   const mv = l.engine === "mv";
   const res = o.draft ? DRAFT_RESOLUTION : mv ? resolution : itResolution(resolution);
   const usd = o.draft ? draftUsd(l.piece.seconds) : l.piece.usd;
   update(dir, l.source!, (p) => {
     n = nextTakeN(p);
-    p.takes.push({ n, kind: "lipsync", line: l.number, ...(l.run && l.run.last > l.number ? { through: l.run.last } : {}), sync_ms: l.piece.fromMs, to_ms: l.piece.toMs, ...(l.piece.parts && !mv ? { parts: l.piece.parts.map((x) => ({ ...x })) } : {}), ...(l.script ? { prompt: l.script } : {}), ...(o.direction ? { direction: o.direction } : {}), voice: l.voice ?? "stem", style: SINGING_STYLE, ...(look ? { filmLook: look.name, look: look.line } : {}), feel, ...feeling, ...(l.rests && !mv ? { rests: l.rests.map((r) => ({ ...r })) } : {}), ...(mv ? { engine: "mv" as const, handles: { ...(l.piece.handles ?? { inMs: 0, outMs: 0 }) }, aspect: o.aspect ?? "9:16", ...(l.scene ? { scene: l.scene } : {}) } : {}), resolution: res, service: "wavespeed", quality: o.draft ? "draft" : "best", model: mv ? MV_SING_MODEL : LIPSYNC_MODEL, status: "running", started_at: now, cost_usd: usd, pid: process.pid });
+    p.takes.push({ n, kind: "lipsync", line: l.number, ...(l.run && l.run.last > l.number ? { through: l.run.last } : {}), sync_ms: l.piece.fromMs, to_ms: l.piece.toMs, ...(l.piece.parts && !mv ? { parts: l.piece.parts.map((x) => ({ ...x })) } : {}), ...(l.script ? { prompt: l.script } : {}), ...(o.direction ? { direction: o.direction } : {}), voice: l.voice ?? "stem", style: SINGING_STYLE, ...(look ? { filmLook: look.name, look: look.line } : {}), feel, ...feeling, ...(l.rests && !mv ? { rests: l.rests.map((r) => ({ ...r })) } : {}), ...(mv ? { engine: "mv" as const, handles: { ...(l.piece.handles ?? { inMs: 0, outMs: 0 }) }, aspect: o.aspect ?? "9:16", ...(l.scene ? { scene: l.scene } : {}) } : {}), resolution: res, service: "wavespeed", quality: o.draft ? "draft" : "best", model: mv ? MV_SING_MODEL : LIPSYNC_MODEL, status: "running", started_at: now, cost_usd: usd, pid: process.pid, ...(o.timing ? { timing: o.timing } : {}), ...(o.timingTest ? { timingTest: o.timingTest } : {}), ...(o.label ? { label: o.label } : {}) });
   });
   return { source: l.source!, n };
 }
@@ -815,6 +816,35 @@ async function directionOf(ws: Workspace, projectId: string, l: SingerLine): Pro
   } catch {
     return "";
   }
+}
+
+// The timing script of a group (timing-script.ts, 6 Dec 2026): the cues over the voice sent (the MV Generator's handles
+// included), in song ms; undefined when the song has nothing to say there. Imported lazily (timing-cues.ts reads the
+// lyrics and music cues, which read this file).
+async function singTiming(ws: Workspace, projectId: string, l: SingerLine): Promise<TimingCues | undefined> {
+  try {
+    const { songTimingCues } = await import("./timing-cues");
+    const h = l.engine === "mv" ? (l.piece.handles ?? { inMs: 0, outMs: 0 }) : { inMs: 0, outMs: 0 };
+    const c = await songTimingCues(ws, projectId, { fromMs: l.piece.fromMs - h.inMs, toMs: l.piece.toMs + h.outMs });
+    return c.lines.length || c.downbeats.length || c.events.length ? c : undefined;
+  } catch {
+    return undefined;
+  }
+}
+// The timing script asked for every new take (Creation -> Your defaults -> Timing script).
+const timingOn = (ws: Workspace) => {
+  try {
+    return readCreationDefaults(ws.dir).timing;
+  } catch {
+    return false;
+  }
+};
+
+// The cue sent with a singing request, with the timing script of what that request hears (fromMs .. toMs, song ms) added.
+export function withSingTiming(prompt: string | undefined, timing: TimingCues | undefined, fromMs: number, toMs: number): string | undefined {
+  const text = timing ? singTimingText(timing, fromMs, toMs) : "";
+  if (!text) return prompt;
+  return prompt?.trim() ? `${prompt.trim().replace(/\.?$/, ".")} ${text}.` : `${text}.`;
 }
 
 // "Retake" (Lyrics Sync, next to "singing clip on lines X–Y"): the same group again as a new take: the same picture or
@@ -834,7 +864,40 @@ export async function startRetake(ws: Workspace, projectId: string, o: { capUsd:
   const usd = o.draft ? draftUsd(l.piece.seconds) : l.piece.usd;
   if (usd > cap) throw new Error(`A retake (${l.piece.seconds} s of voice) costs about $${usd.toFixed(2)}, above your cap of $${cap.toFixed(2)}: raise the cap in Creation → Your defaults. Nothing was sent.`);
   const { dir } = songFolder(ws, projectId);
-  return { jobs: [recordTake(dir, l.engine === "mv" ? l : await withRests(ws, projectId, l, view.usdPerSecond), l.resolution ?? view.resolution, new Date().toISOString(), filmLookFor(ws, projectId), feelFor(ws, projectId), feelingForLines(ws, projectId, l.number, l.run.last), { draft: !!o.draft, direction: await directionOf(ws, projectId, l), aspect: view.aspect })], usd, seconds: l.piece.seconds };
+  return { jobs: [recordTake(dir, l.engine === "mv" ? l : await withRests(ws, projectId, l, view.usdPerSecond), l.resolution ?? view.resolution, new Date().toISOString(), filmLookFor(ws, projectId), feelFor(ws, projectId), feelingForLines(ws, projectId, l.number, l.run.last), { draft: !!o.draft, direction: await directionOf(ws, projectId, l), aspect: view.aspect, timing: timingOn(ws) ? await singTiming(ws, projectId, l) : undefined })], usd, seconds: l.piece.seconds };
+}
+
+// "Test the timing script" (6 Dec 2026, Paul's A/B test): two 480p drafts of one group, made at once, the same in every
+// way except that one is sent with the timing script and the other without. Both arrive as takes to compare; nothing
+// is placed. Refused when the song has no timing to tell over this group, or when the two cost more than the cap.
+export async function startTimingTest(ws: Workspace, projectId: string, o: { capUsd: number; line: unknown }, env: NodeJS.ProcessEnv = process.env): Promise<{ jobs: SingJob[]; usd: number; seconds: number }> {
+  const view = await singerView(ws, projectId, env);
+  if (!view.lines) throw new Error(view.why ?? "This song's lines are not timed yet.");
+  const n = Number(o.line);
+  const l0 = view.lines.find((x) => x.number === n);
+  if (!l0?.source || !l0.run) throw new Error(`Line ${o.line} has no singer: choose a picture or video in Lip sync first.`);
+  if (l0.run.first !== n) throw new Error(`Line ${n} is sung with line ${l0.run.first}: test lines ${l0.run.first}-${l0.run.last} there.`);
+  mvNeedsPicture(l0);
+  if (!view.ready) singTransportFor(env);
+  const cap = Number(o.capUsd);
+  if (!Number.isFinite(cap) || cap <= 0) throw new Error("Set a spending cap above $0.");
+  const usd = Math.round(2 * draftUsd(l0.piece.seconds) * 100) / 100;
+  if (usd > cap) throw new Error(`The test (two drafts of ${l0.piece.seconds} s of voice) costs about $${usd.toFixed(2)}, above your cap of $${cap.toFixed(2)}: raise the cap in Creation → Your defaults. Nothing was sent.`);
+  const timing = await singTiming(ws, projectId, l0);
+  if (!timing) throw new Error(`The song has no timing to tell over line ${n} yet (no timed lines or beats there): nothing to test. Nothing was sent.`);
+  const l = l0.engine === "mv" ? l0 : await withRests(ws, projectId, l0, view.usdPerSecond);
+  const { dir } = songFolder(ws, projectId);
+  const now = new Date().toISOString();
+  const look = filmLookFor(ws, projectId);
+  const feel = feelFor(ws, projectId);
+  const feeling = feelingForLines(ws, projectId, l.number, l.run?.last);
+  const direction = await directionOf(ws, projectId, l);
+  const res = l.resolution ?? view.resolution;
+  const jobs = [
+    recordTake(dir, l, res, now, look, feel, feeling, { draft: true, direction, aspect: view.aspect, timing, timingTest: "with", label: "Timing test · with script" }),
+    recordTake(dir, l, res, now, look, feel, feeling, { draft: true, direction, aspect: view.aspect, timingTest: "without", label: "Timing test · without" }),
+  ];
+  return { jobs, usd, seconds: 2 * l.piece.seconds };
 }
 
 // The finished take's clip in the Storyboard (added once; a later take waits outside it until it is chosen).
@@ -914,7 +977,7 @@ async function singInParts(c: { dir: string; source: string; n: number; take: Ta
         throw Object.assign(new Error(`Part ${i + 1}: the picture or the voice could not be put online: ${errorText(error)}`), { unsent: i === 0 });
       }
       const t = c.take;
-      rid = (await c.transport.submit({ image, audio, prompt: t.style === SINGING_STYLE ? singingPrompt(promptOf(t), t.look, t.feel, t.feeling, t.feelingTo, !!t.rests) : (t.prompt ?? "") || undefined, resolution: isLipsyncResolution(t.resolution) ? t.resolution : LIPSYNC_RESOLUTION })).id; // never retried
+      rid = (await c.transport.submit({ image, audio, prompt: withSingTiming(t.style === SINGING_STYLE ? singingPrompt(promptOf(t), t.look, t.feel, t.feeling, t.feelingTo, !!t.rests) : (t.prompt ?? "") || undefined, t.timing, part.fromMs, part.toMs), resolution: isLipsyncResolution(t.resolution) ? t.resolution : LIPSYNC_RESOLUTION })).id; // never retried
       const sent = rid;
       update(c.dir, c.source, (p) => {
         const tk = p.takes.find((x) => x.n === c.n);
@@ -1001,7 +1064,7 @@ async function singWithMv(c: { dir: string; source: string; n: number; take: Tak
       throw Object.assign(new Error(`The picture or the voice could not be put online: ${errorText(error)}`), { unsent: true });
     }
     const lip = singingPrompt(promptOf(t), t.look, t.feel, t.feeling, t.feelingTo, false);
-    id = (await c.transport.submit({ image, audio, prompt: mvSingPrompt(lip, t.scene), resolution: isSingResolution(t.resolution) ? t.resolution : LIPSYNC_RESOLUTION, mv: { aspect: t.aspect ?? "9:16" } })).id; // never retried
+    id = (await c.transport.submit({ image, audio, prompt: mvSingPrompt(withSingTiming(lip, t.timing, sent.fromMs, sent.toMs) ?? lip, t.scene), resolution: isSingResolution(t.resolution) ? t.resolution : LIPSYNC_RESOLUTION, mv: { aspect: t.aspect ?? "9:16" } })).id; // never retried
     setTake(c.dir, c.source, c.n, { request_id: id });
     c.onSent(id);
   }
@@ -1233,7 +1296,7 @@ export async function runSinging(openWs: () => Workspace, projectId: string, job
             } catch (error) {
               throw Object.assign(new Error(`The picture or the voice could not be put online: ${errorText(error)}`), { unsent: true });
             }
-            const sent = await transport.submit({ ...(BOARD_VIDEO_FILE.test(j.source) ? { video: media } : { image: media }), audio, prompt: t.style === SINGING_STYLE ? singingPrompt(promptOf(t), t.look, t.feel, t.feeling, t.feelingTo, !!t.rests) : (t.prompt ?? "") || undefined, resolution: isLipsyncResolution(t.resolution) ? t.resolution : LIPSYNC_RESOLUTION }); // never retried
+            const sent = await transport.submit({ ...(BOARD_VIDEO_FILE.test(j.source) ? { video: media } : { image: media }), audio, prompt: withSingTiming(t.style === SINGING_STYLE ? singingPrompt(promptOf(t), t.look, t.feel, t.feeling, t.feelingTo, !!t.rests) : (t.prompt ?? "") || undefined, t.timing, t.sync_ms, t.to_ms), resolution: isLipsyncResolution(t.resolution) ? t.resolution : LIPSYNC_RESOLUTION }); // never retried
             id = sent.id;
             setTake(dir, j.source, j.n, { request_id: id });
           }

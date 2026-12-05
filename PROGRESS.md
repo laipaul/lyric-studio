@@ -4,6 +4,24 @@
 
 _The most recent steps (keep about 5). Everything earlier, in full: docs/history.md._
 
+### Timing script: the video model is told when the words land ✅ (to verify on the PC; Paul's test first)
+Paul, 6 Dec 2026 (from the TopView tutorial: "AI cannot hear the music, so hand it the timing"): option 1 only.
+- A video model gets the voice (singing) or nothing (Animate), so it guesses when words land and where the music
+  lifts. The app knows: each line's sung start and end, the bar lines and the music's big moments (build, lift, falls
+  quiet ...). The **timing script** says them in seconds from the request's own first frame, at most 480 characters:
+  "0.0-1.0 waits, mouth closed; 1.0-3.5 sings "..."; 3.5-4.0 a breath, mouth closed; bar lines at ...; the music lifts at ...".
+- Singing takes (InfiniteTalk, in parts too, and the MV Generator with its extra voice before and after) get it after
+  the cue. Animate takes on a shot of the shot list get "strong beats at ...: let the main movements land on them"
+  from the bar line where that shot's line starts; a loose picture gets none. Never any words for B-roll.
+- **Off by default.** Lyrics Sync → a singing line → Takes & making → **Test timing script**: two 480p drafts of the
+  same lines at once, the same in every way except the script ("Timing test · with script" / "Timing test · without").
+  If the one with the script lands better, tick **Timing script** in Creation → Your defaults: every new take gets it.
+- Each take keeps the cues it was sent with (song time); a singing take with them shows a **timing** badge (the text
+  on hover).
+- Code: timing-script.ts (pure), node/timing-cues.ts, singer.ts (startTimingTest, withSingTiming), animate.ts
+  (withMoveTiming, creation.json "timing"), singer route action "timing-test". Tests: timing-script.test (5),
+  singer-engine (+1), animate (defaults). Build passes.
+
 ### Style code per song ✅ (to verify on the PC)
 Paul, 2 Dec 2026 (after the Midjourney --sref advice): one Midjourney style per song, so every picture shares one look.
 - Prepare → Creation: a **Style code** box under Film look. Paste a --sref code or mood board code, with any --sw or
@@ -820,21 +838,6 @@ locked cards can't be edited").
   change remakes nothing; "none" sends exactly what was sent before.
 - Tests: packages/video/test/feelings.test.ts (10), sections.e2e.ts and pictures.e2e.ts (feeling checks).
 - Next (when Paul says): step 4, Scenes with automatic continuity references.
-
-### Draft takes and Make final ✅ (to verify on the PC)
-- Paul's draft test (25 Nov 2026, BridetestUpscale.png): the draft upscaled with Video Upscaler Pro was "very close" to a
-  full-quality take, and sharper in the face and lace, at $0.74 instead of $1.62 for 5 s. Paul picked it.
-- Creation's model list gets "WaveSpeed · Draft (cheap preview)": Seedance 2.5 Flash at 480p, $0.108 a second (about
-  $0.54 for 5 s), with the same prompt as every take (realism rules, Film look, mood). Paul's saved default is unchanged.
-- A finished Draft take shows **Make final · about $0.20**: the take's own file goes to Video Upscaler Pro at 1080p
-  ($0.04 a second, at least 3 s). WaveSpeed's Seedance has no seed, so a re-run would move differently; the upscale
-  keeps exactly the take Paul chose. The final is its own take ("Take N final", finalOf = the draft's number; the draft
-  gets final = its number). The draft stays. One final per draft; a failed one can be made again; an interrupted one
-  has Get result (free).
-- Code: src/node/final.ts (new; startFinal, runFinal, finalUsd), animate.ts (Quality "draft", Model.resolution,
-  waveSpeedTransport resolution, Take.finalOf / final), /api/songs/<id>/pictures action "final" (resume → runFinal),
-  pictures-board.tsx (Make final button, data-take-final). In the stand-in mode the draft itself stands in for the final.
-- Tests: vitest final (4: draft price and 480p, final filed once per draft, refused upscale, price). Studio build passes.
 
 ## Nextgen sprint, step 2: Lip-sync readiness ✅ (to verify on the PC; thresholds to calibrate on your clips)
 - Sprint order: 1 Cast Library ✅ → **2 Lip-sync readiness ✅** → next: **LatentSync spike**, then **Take history**, then

@@ -6,13 +6,14 @@
 // POST { action: "prepare", lead? }: the dry vocal for lips (and the lead only) made now from the vocal stem, on this PC.
 // POST { action: "engine", line, engine }: "infinitetalk" or "mv" for that group (and the song's choice from now on).
 // POST { action: "scene", line, scene }: the MV Generator's scene / mood of that group; { action: "aspect", aspect }: 9:16 / 16:9.
+// POST { action: "timing-test", line }: two 480p drafts of that group, one sent with the timing script, one without.
 // POST { action: "retake", line }: the group that starts on that line again, as a new take (cost against the cap).
 // POST { action: "use", source, n }: that take on its lines now (nothing re-made); { action: "seen", source, n }: watched.
 // POST { action: "make", lines? }: checks the cost against your Creation cap and makes the singing clips (the request
 //   does not wait); each comes back into Creation, the Storyboard and onto its line, in time with the song.
 import { openWorkspace, resolveWorkspaceDir } from "@lyric/db";
 import { readCreationDefaults } from "@lyric/video/animate";
-import { runSinging, seenSingingTake, setSingerLine, setSingerResolution, setSingerScript, prepareDryVocal, setSingerEngine, setSingerScene, setSingerAspect, singerView, startRetake, startSinging, chooseSingingTake, nudgeSingingTake, setSingerVoice, setSingingReview, trimSingingTake } from "@lyric/video/singer";
+import { runSinging, seenSingingTake, setSingerLine, setSingerResolution, setSingerScript, prepareDryVocal, setSingerEngine, setSingerScene, setSingerAspect, singerView, startRetake, startSinging, startTimingTest, chooseSingingTake, nudgeSingingTake, setSingerVoice, setSingingReview, trimSingingTake } from "@lyric/video/singer";
 import { runFinal, startFinal } from "@lyric/video/final";
 import { connection } from "next/server";
 
@@ -57,6 +58,12 @@ export async function POST(request: Request, { params }: Params) {
     if (body.action === "resolution") return Response.json({ settings: withWorkspace((ws) => setSingerResolution(ws, id, body.resolution)) });
     if (body.action === "use") return Response.json(await withWorkspaceAsync((ws) => chooseSingingTake(ws, id, body.source, body.n)));
     if (body.action === "seen") return Response.json({ ok: withWorkspace((ws) => (seenSingingTake(ws, id, body.source, body.n), true)) });
+    if (body.action === "timing-test") {
+      const cap = readCreationDefaults(resolveWorkspaceDir()).cap;
+      const started = await withWorkspaceAsync((ws) => startTimingTest(ws, id, { capUsd: cap, line: body.line }));
+      void runSinging(open, id, started.jobs);
+      return Response.json(started);
+    }
     if (body.action === "retake") {
       const cap = readCreationDefaults(resolveWorkspaceDir()).cap;
       const started = await withWorkspaceAsync((ws) => startRetake(ws, id, { capUsd: cap, line: body.line, draft: body.draft === true }));

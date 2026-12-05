@@ -276,10 +276,10 @@ describe("Creation takes anything, from anywhere (Paul, 21 Nov 2026)", () => {
     await expect(addFromLink(ws, id, "not a link", gone)).rejects.toThrow(/full link/);
   });
   it("Paul's defaults (model, takes, cap) are saved for every song; bad values fall back to safe ones", () => {
-    expect(readCreationDefaults(wsDir)).toEqual({ service: "wavespeed", quality: "standard", takes: 3, cap: 10, length: "song" });
-    expect(saveCreationDefaults(wsDir, { service: "higgsfield", quality: "standard", takes: 5, cap: 20, length: "short" })).toEqual({ service: "higgsfield", quality: "best", takes: 5, cap: 20, length: "short" });
-    expect(readCreationDefaults(wsDir)).toEqual({ service: "higgsfield", quality: "best", takes: 5, cap: 20, length: "short" });
-    expect(saveCreationDefaults(wsDir, { service: "x", takes: 99, cap: -1 })).toEqual({ service: "wavespeed", quality: "standard", takes: 3, cap: 10, length: "song" });
+    expect(readCreationDefaults(wsDir)).toEqual({ service: "wavespeed", quality: "standard", takes: 3, cap: 10, length: "song", timing: false });
+    expect(saveCreationDefaults(wsDir, { service: "higgsfield", quality: "standard", takes: 5, cap: 20, length: "short", timing: true })).toEqual({ service: "higgsfield", quality: "best", takes: 5, cap: 20, length: "short", timing: true });
+    expect(readCreationDefaults(wsDir)).toEqual({ service: "higgsfield", quality: "best", takes: 5, cap: 20, length: "short", timing: true });
+    expect(saveCreationDefaults(wsDir, { service: "x", takes: 99, cap: -1 })).toEqual({ service: "wavespeed", quality: "standard", takes: 3, cap: 10, length: "song", timing: false });
     expect(() => saveCreationDefaults(wsDir, null)).toThrow();
   });
 });

@@ -11,7 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createSong, ensureAlignment, songPathsById } from "../src/node";
 import { readPictures } from "../src/node/animate";
-import { engineOf, setSingerEngine, setSingerLine, singerView, startSinging, type SingerSettings } from "../src/node/singer";
+import { engineOf, setSingerEngine, setSingerLine, singerView, startSinging, startTimingTest, type SingerSettings } from "../src/node/singer";
 import { fakeAlign, ffmpeg, LYRICS, makeClip } from "./media-helpers";
 
 const root = mkdtempSync(path.join(os.tmpdir(), "lyric-singer-engine-"));
@@ -89,5 +89,21 @@ describe("Make singing clips with one group that cannot be made", () => {
     expect(r.jobs.map((j) => j.source)).toEqual(["singing clip.mp4"]);
     expect(r.lines).toEqual([4]);
     expect(r.notes).toEqual([]);
+  });
+});
+
+describe("Test the timing script (6 Dec 2026)", () => {
+  it("two drafts of one group, the same except the timing script; the takes made before have none (off by default)", async () => {
+    const before = readPictures(pics).pictures["jennifer.jpg"]!.takes;
+    expect(before.every((t) => t.timing === undefined)).toBe(true);
+    await expect(startTimingTest(ws, id, { capUsd: 0.01, line: 1 }, STUB)).rejects.toThrow(/above your cap.*Nothing was sent/);
+    const r = await startTimingTest(ws, id, { capUsd: 50, line: 1 }, STUB);
+    expect(r.jobs).toHaveLength(2);
+    const takes = readPictures(pics).pictures["jennifer.jpg"]!.takes.slice(-2);
+    expect(takes.map((t) => [t.label, t.timingTest, t.quality])).toEqual([["Timing test · with script", "with", "draft"], ["Timing test · without", "without", "draft"]]);
+    expect(takes[0].timing!.lines[0].text).toBe(LYRICS[0]);
+    expect(takes[1].timing).toBeUndefined();
+    expect(takes[0].sync_ms).toBe(takes[1].sync_ms);
+    expect(takes[0].to_ms).toBe(takes[1].to_ms);
   });
 });

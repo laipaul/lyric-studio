@@ -36,6 +36,7 @@ import { cleanFeeling, feelingWords } from "../feelings";
 import { feelingForSlot } from "./section-feelings";
 import { readRecipe } from "./recipe";
 import { readShotList } from "./shotlist";
+import { moveTimingText } from "../timing-script";
 import { songPathsById } from "./song-folder";
 
 export const PICTURES_DIR = "pictures";
@@ -166,6 +167,11 @@ export type Take = {
   mvShotTo?: number; // a take of several adjacent shots of the video at once (cutShotsTake): the last one, mvShot is the first
   mvStale?: boolean; // "Find its shots again" split the video differently: this take (cut from the earlier split) stays as it is but is no shot of the new one
   mvShot?: number; // a shot of a music video made elsewhere (music-video.ts): its number (0-based) in the video's mv.shots
+  // The timing script (timing-script.ts, 6 Dec 2026): the song's lines, bar lines and music moments over the take, in song
+  // ms, as sent (absent: sent without one). Animate: atMs = the song time of the take's first frame (its shot's bar line).
+  timing?: import("../timing-script").TimingCues & { atMs?: number };
+  wantsTiming?: boolean; // Animate: asked with the timing script; its cues are written when it is sent
+  timingTest?: "with" | "without"; // one of the two drafts of "Test the timing script"
 };
 // removedTakes: takes put aside by Clean up / Remove (their files in pictures\takes\_removed\), with Restore; nothing is
 // ever deleted. Every screen reads `takes` only, so they are out of sight; take numbers keep counting past them.
@@ -179,9 +185,9 @@ export type PicturesFile = { _help?: string; pictures: Record<string, PictureRec
 // Storyboard). removed: the takes put aside, newest first (Restore).
 export type PictureView = { file: string; mjLink: string | null; slot: string | null; label: string | null; url: string; kind: "picture" | "video"; source: string; mood: string; feeling: string; sectionFeeling: string | null; who: string | null; fav: boolean; cleanable: number[]; removed: { n: number; label: string; why: string; at: string }[]; takes: (Take & { inUse?: boolean; onLines?: string; songFromMs?: number; clipInS?: number; songWhy?: string })[]; width: number | null; height: number | null; sent: string | null; mv?: import("../music-video").MvView };
 // Paul's own defaults for Animate (Creation → Defaults), for every song: the service and model, how many takes, the cap.
-export type CreationDefaults = { service: ServiceId; quality: Quality; takes: number; cap: number; length: TakeLength }; // length: "song" = one phrase of the song, "short" = 5 s
+export type CreationDefaults = { service: ServiceId; quality: Quality; takes: number; cap: number; length: TakeLength; timing: boolean }; // length: "song" = one phrase of the song, "short" = 5 s; timing: every new take is sent with the timing script (timing-script.ts; off until Paul's test says it helps)
 export const CREATION_FILE = "creation.json"; // in the workspace folder
-const FACTORY: CreationDefaults = { service: "wavespeed", quality: "standard", takes: DEFAULT_TAKES, cap: DEFAULT_CAP_USD, length: "song" };
+const FACTORY: CreationDefaults = { service: "wavespeed", quality: "standard", takes: DEFAULT_TAKES, cap: DEFAULT_CAP_USD, length: "song", timing: false };
 
 export function readCreationDefaults(wsDir: string): CreationDefaults {
   const file = path.join(wsDir, CREATION_FILE);
@@ -199,7 +205,7 @@ function checkDefaults(raw: Partial<CreationDefaults>): CreationDefaults {
   const takes = Number.isInteger(raw.takes) && raw.takes! >= 1 && raw.takes! <= MAX_TAKES ? raw.takes! : DEFAULT_TAKES;
   const cap = typeof raw.cap === "number" && raw.cap > 0 && raw.cap <= 1000 ? raw.cap : DEFAULT_CAP_USD;
   const length: TakeLength = raw.length === "short" ? "short" : "song";
-  return { service, quality, takes, cap, length };
+  return { service, quality, takes, cap, length, timing: raw.timing === true };
 }
 
 // How long a take is (whole seconds): "song" = one musical phrase of this song (4 bars at its tempo, rounded up), so a
@@ -221,7 +227,7 @@ export function songTakeSeconds(ws: Workspace, projectId: string, length: TakeLe
 export function saveCreationDefaults(wsDir: string, raw: unknown): CreationDefaults {
   if (!raw || typeof raw !== "object") throw new Error("The defaults must be an object.");
   const d = checkDefaults(raw as Partial<CreationDefaults>);
-  writeFileSync(path.join(wsDir, CREATION_FILE), `${JSON.stringify({ _help: "Your defaults for Creation → Animate (every song): service, quality (standard / best), takes, cap (US$ per Animate), length (song = one phrase of the song, short = 5 s).", ...d }, null, 2)}\n`);
+  writeFileSync(path.join(wsDir, CREATION_FILE), `${JSON.stringify({ _help: "Your defaults for Creation → Animate (every song): service, quality (standard / best), takes, cap (US$ per Animate), length (song = one phrase of the song, short = 5 s), timing (true: every new take is sent with the timing script).", ...d }, null, 2)}\n`);
   return d;
 }
 
@@ -577,6 +583,29 @@ export function motionPrompt(mood?: string, look?: string, feel?: Feel, feeling?
   return `${base}${feel ? ` ${realismRules(feel)}` : ""}${fw ? ` ${fw}.` : ""}${l ? ` Film look, the same in every shot: ${l}.` : ""}${m ? ` Mood: ${m}.` : ""}`;
 }
 
+// The timing script of an Animate take (timing-script.ts): its shot's bar line and the beats and music moments over
+// its length; undefined for a loose picture or a song without timing. Imported lazily (timing-cues.ts reads the lyrics,
+// which read this file).
+async function animateTiming(openWs: () => Workspace, projectId: string, slot: string | undefined, seconds: number): Promise<Take["timing"]> {
+  const ws = openWs();
+  try {
+    const { slotStartMs, songTimingCues } = await import("./timing-cues");
+    const at = await slotStartMs(ws, projectId, slot || undefined);
+    if (at === null) return undefined;
+    return { ...(await songTimingCues(ws, projectId, { fromMs: at, toMs: at + seconds * 1000 })), atMs: at };
+  } catch {
+    return undefined;
+  } finally {
+    ws.close();
+  }
+}
+// The motion prompt with the take's movement cues added (unchanged without them).
+export function withMoveTiming(prompt: string, timing: Take["timing"], seconds: number): string {
+  if (!timing || timing.atMs === undefined) return prompt;
+  const text = moveTimingText(timing, timing.atMs, timing.atMs + seconds * 1000);
+  return text ? `${prompt.trim().replace(/\.?$/, ".")} ${text}.` : prompt;
+}
+
 export type Estimate = { takes: number; seconds: number; usdPerTake: number; usd: number; model: string; priceNote: string };
 export function estimate(service: ServiceId, quality: Quality, takes: number, seconds = TAKE_SECONDS): Estimate {
   const s = SERVICES[service];
@@ -763,9 +792,10 @@ export function startAnimate(ws: Workspace, projectId: string, file: string, o: 
   const feel = feelFor(ws, projectId);
   const rec = readPictures(dir).pictures[name];
   const feeling = rec?.feeling ? { feeling: rec.feeling } : feelingForSlot(ws, projectId, rec?.slot || undefined); // its own choice, else its shot's section; a loose picture: none
+  const wantsTiming = readCreationDefaults(ws.dir).timing && !!rec?.slot; // a loose picture has no place in the song
   update(dir, name, (p) => {
     const first = nextTakeN(p);
-    made = Array.from({ length: takes }, (_, i) => ({ n: first + i, service: o.service, quality, model: e.model, status: "running" as const, started_at: now, cost_usd: e.usdPerTake, seconds, ...(look ? { filmLook: look.name, look: look.line } : {}), feel, ...feeling, pid: process.pid }));
+    made = Array.from({ length: takes }, (_, i) => ({ n: first + i, service: o.service, quality, model: e.model, status: "running" as const, started_at: now, cost_usd: e.usdPerTake, seconds, ...(look ? { filmLook: look.name, look: look.line } : {}), feel, ...feeling, ...(wantsTiming ? { wantsTiming: true } : {}), pid: process.pid }));
     p.takes.push(...made);
   });
   return { takes: made, estimate: e };
@@ -850,7 +880,9 @@ export async function runTakes(openWs: () => Workspace, projectId: string, file:
         }
         if (!id) {
           if (!imageUrl) return;
-          const sent = await transport.submit(imageUrl, motionPrompt(mood, t.look, t.feel, t.feeling, t.feelingTo), t.seconds ?? TAKE_SECONDS); // never retried: a retry could be billed twice
+          const timing = t.timing ?? (t.wantsTiming ? await animateTiming(openWs, projectId, rec?.slot, t.seconds ?? TAKE_SECONDS) : undefined);
+          if (timing && !t.timing) setTake(dir, file, t.n, { timing });
+          const sent = await transport.submit(imageUrl, withMoveTiming(motionPrompt(mood, t.look, t.feel, t.feeling, t.feelingTo), timing, t.seconds ?? TAKE_SECONDS), t.seconds ?? TAKE_SECONDS); // never retried: a retry could be billed twice
           id = sent.id;
           pollUrl = sent.pollUrl;
           setTake(dir, file, t.n, { request_id: id, poll_url: pollUrl });

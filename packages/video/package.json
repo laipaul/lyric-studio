@@ -90,6 +90,7 @@
     "./song-style-node": "./src/node/song-style.ts",
     "./sections": "./src/sections.ts",
     "./feelings": "./src/feelings.ts",
+    "./timing-script": "./src/timing-script.ts",
     "./song-sections": "./src/node/song-sections.ts",
     "./video-names": "./src/video-names.ts",
     "./card-layout": "./src/card-layout.ts",

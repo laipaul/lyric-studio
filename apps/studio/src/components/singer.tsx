@@ -7,6 +7,7 @@
 // (never replaces the take in use) until Paul chooses it with "Use this take" (21 Nov 2026). Every take plays with the
 // song from its first frame. API: /api/songs/[id]/singer.
 import { qaWords } from "@lyric/video/take-qa";
+import { singTimingText } from "@lyric/video/timing-script";
 import { Check, Loader2, Lock, Mic, Pause, Play, RefreshCw, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
@@ -43,6 +44,7 @@ export type Singer = {
   setAspect: (aspect: "9:16" | "16:9") => Promise<void>;
   make: (draft?: boolean, lines?: number[]) => Promise<void>; // lines: only the groups that start on these lines
   retake: (line: number, draft?: boolean) => Promise<void>;
+  timingTest: (line: number) => Promise<void>;
   // The lip-sync review (26 Nov 2026): a verdict, the free nudge, the audio per group, Make final.
   review: (source: string, t: GroupTake, verdict: "approved" | "redo" | null, reasons?: string[], note?: string) => Promise<void>;
   nudge: (source: string, t: GroupTake, ms: number) => Promise<void>;
@@ -180,6 +182,21 @@ export function useSinger(projectId: string, onMade: () => void): Singer {
         const d = await post({ action: "retake", line, draft });
         setPanel(line);
         setNotice({ ok: true, text: `${draft ? "Draft retake" : "Retake"} sent to WaveSpeed (${d.seconds} s of voice, about ${money(d.usd ?? 0)}). It arrives as “New — compare” under its lines; the take in use stays until you choose another.` });
+        window.dispatchEvent(new Event("lyric-tasks-changed"));
+      } catch (e) {
+        setNotice({ ok: false, text: (e as Error).message });
+      } finally {
+        await load();
+        setBusy(false);
+      }
+    },
+    timingTest: async (line) => {
+      setBusy(true);
+      try {
+        await saving.current;
+        const d = await post({ action: "timing-test", line });
+        setPanel(line);
+        setNotice({ ok: true, text: `Timing test sent to WaveSpeed: two 480p drafts of the same lines (about ${money(d.usd ?? 0)} for both), one told when each word is sung, one not. They arrive as “Timing test · with script” and “Timing test · without”: watch both and see whose lips land on the words.` });
         window.dispatchEvent(new Event("lyric-tasks-changed"));
       } catch (e) {
         setNotice({ ok: false, text: (e as Error).message });
@@ -568,6 +585,11 @@ function MakingControls({ singer, number }: { singer: Singer; number: number }) 
               <RefreshCw className="size-3" /> Retake draft
             </button>
           ) : null}
+          {!l.needed && l.takes.some((x) => x.status === "done" || x.status === "running") ? (
+            <button type="button" data-singer-timing-test={number} disabled={singer.busy || !v.ready || 2 * (l.draftUsd ?? 0) > singer.cap} onClick={() => void singer.timingTest(number)} className="hover:bg-accent flex items-center gap-1 rounded border px-1.5 py-0.5 disabled:opacity-50" title={`Two drafts of these lines at 480p (about ${money(2 * (l.draftUsd ?? 0))} for both), the same except that one is told when each word is sung, the breaths and the bar lines. Compare them to see if the timing script helps.`}>
+              <RefreshCw className="size-3" /> Test timing script
+            </button>
+          ) : null}
           {t && l.needed ? makeThis : null}
         </div>
       ) : l.source ? (
@@ -635,6 +657,13 @@ function TakesList({ singer, source, takes }: { singer: Singer; source: string; 
               )}
               <span className="truncate font-medium">{t.label ?? `Take ${t.n}`}</span>
               {t.quality === "draft" ? <span data-singer-take-badge="draft" className="rounded bg-sky-400/15 px-1 text-sky-300">Draft</span> : null}
+              {t.timing ? (
+                <span data-singer-take-badge="timing" className="rounded bg-teal-400/15 px-1 text-teal-300" title={singTimingText(t.timing, (t.sync_ms ?? 0) - (t.handles?.inMs ?? 0), (t.to_ms ?? 0) + (t.handles?.outMs ?? 0)) || "Sent with the timing script"}>
+                  timing
+                </span>
+              ) : t.timingTest === "without" ? (
+                <span data-singer-take-badge="no-timing" className="text-muted-foreground rounded px-1" title="The timing test's take sent without the timing script">no timing</span>
+              ) : null}
               {t.finalOf !== undefined ? <span data-singer-take-badge="final" className="rounded bg-violet-400/15 px-1 text-violet-300">Final</span> : null}
               {t.qa?.segments.length ? (
                 <span data-singer-take-qa className="rounded bg-red-500/15 px-1 text-red-300" title={t.qa.segments.map((s) => `${s.kind} ${s.fromS.toFixed(1)}–${s.toS.toFixed(1)} s`).join(" · ")}>
