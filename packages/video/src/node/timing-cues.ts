@@ -31,7 +31,20 @@ export async function songTimingCues(ws: Workspace, projectId: string, range: { 
     } catch {
       events = [];
     }
-    return timingCuesFor(range, lines, downbeatsOf(ws, projectId), events);
+    let withWords: (typeof lines[number] & { words?: { text: string; startMs: number }[] })[] = lines;
+    try {
+      const { storedLineWords } = await import("./lyrics-view");
+      const stored = (await storedLineWords(ws, projectId)) ?? [];
+      const norm = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+      withWords = lines.map((l) => {
+        if (l.startMs === null) return l;
+        const m = stored.find((a) => a.words.length && norm(a.text) === norm(l.text) && Math.abs(a.startMs - l.startMs!) <= 3000);
+        return m ? { ...l, words: m.words } : l;
+      });
+    } catch {
+      withWords = lines;
+    }
+    return timingCuesFor(range, withWords, downbeatsOf(ws, projectId), events);
   } catch {
     return { lines: [], downbeats: [], events: [] };
   }

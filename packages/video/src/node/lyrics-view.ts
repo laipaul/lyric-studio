@@ -134,6 +134,22 @@ async function storedAlignment(ws: Workspace, projectId: string): Promise<{ alig
   return null;
 }
 
+// The stored alignment's lines with their word starts (song ms), for the timing script; null when there is none. Never throws.
+export async function storedLineWords(ws: Workspace, projectId: string): Promise<{ text: string; startMs: number; words: { text: string; startMs: number }[]; sungEndMs?: number }[] | null> {
+  try {
+    const stored = await storedAlignment(ws, projectId);
+    if (!stored) return null;
+    return stored.alignment.lines.map((l) => ({
+      text: l.text,
+      startMs: l.start_ms,
+      words: (l.words ?? []).map((w) => ({ text: w.text, startMs: w.start_ms })),
+      ...(l.sung_end_ms !== undefined ? { sungEndMs: l.sung_end_ms } : {}),
+    }));
+  } catch {
+    return null;
+  }
+}
+
 // Story anchors in the Lyrics tab: the song.json list, the clips it can choose from (the song's own and
 // its collections, with thumbnails) and what will clash, per line.
 // from: "song" (the song's own clips), "creation" (Creation's Animate takes, as takes), "singing" (singing takes: named on

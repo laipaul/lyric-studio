@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 
 import { withMoveTiming } from "../src/node/animate";
 import { withSingTiming } from "../src/node/singer";
-import { holdLineEnds, moveTimingText, singTimingText, TIMING_MAX, timingCuesFor } from "../src/timing-script";
+import { HELD_WORD_MS, holdLineEnds, moveTimingText, singTimingText, TIMING_MAX, timingCuesFor } from "../src/timing-script";
 
 const lines = [
   { startMs: 10_000, endMs: 12_500, text: "I held your hand" },
@@ -63,8 +63,8 @@ test("a held last note: the line runs to the rest, capped at the next line; the 
   const capped = holdLineEnds(cues, [{ fromMs: 8_000, toMs: 8_500 }], 20_000);
   expect(capped.lines[0].toMs).toBe(8_000);
   const t = singTimingText(h, 0, 8_000);
-  expect(t).toContain('1.0–5.2 sings "and I love you too."');
-  expect(t).toContain('holding the last word "too" from 3.0, mouth open on its vowel, until 5.2, then closes');
+  expect(t).toContain('1.0–3.0 sings "and I love you too."; 3.0–5.2 holds "too"');
+  expect(t).toMatch(/mouth stays open on its vowel, without new words, until the hold ends$/);
   expect(t).not.toContain("breath");
 });
 
@@ -76,4 +76,26 @@ test("a line not held is unchanged; the limit still holds with holds", () => {
   const many = Array.from({ length: 12 }, (_, i) => ({ fromMs: i * 2_000, toMs: i * 2_000 + 800, text: "a very long sung line that goes on and on too" }));
   const held = holdLineEnds({ lines: many, downbeats: [], events: [] }, [], 24_000);
   expect(singTimingText(held, 0, 24_000).length).toBeLessThanOrEqual(TIMING_MAX);
+});
+
+test("held words (Wedding Day): the long 'yours' and 'too' are told on their own, inside the limit", () => {
+  const words = [["And", 133_260], ["today", 133_440], ["is", 134_300], ["yours", 134_460], ["too", 142_110]].map(([text, startMs]) => ({ text: text as string, startMs: startMs as number }));
+  const input = [
+    { startMs: 133_260, endMs: 148_720, text: "And today is yours too", words },
+    { startMs: 150_850, endMs: 152_000, text: "I've spent so long wondering" },
+  ];
+  const c = timingCuesFor({ fromMs: 130_100, toMs: 151_020 }, input, [], []);
+  expect(c.lines[0].words?.map((w) => [w.text, w.fromMs, w.toMs])).toEqual([["And", 133_260, 133_440], ["today", 133_440, 134_300], ["is", 134_300, 134_460], ["yours", 134_460, 142_110], ["too", 142_110, 148_720]]);
+  expect(HELD_WORD_MS).toBe(1200);
+  const t = singTimingText(c, 130_100, 151_020);
+  expect(t).toContain('3.2–4.4 sings "And today is"; 4.4–12.0 holds "yours"; 12.0–18.6 holds "too"');
+  expect(t).not.toContain('sings "And today is yours too"');
+  expect(t.length).toBeLessThanOrEqual(TIMING_MAX);
+  // The hold extends the last word too.
+  const h = holdLineEnds(c, [{ fromMs: 149_500, toMs: 150_000 }], 151_020);
+  expect(h.lines[0].words?.at(-1)?.toMs).toBe(149_500);
+  expect(singTimingText(h, 130_100, 151_020)).toContain('12.0–19.4 holds "too"');
+  // A word clamped to a moved line start.
+  const moved = timingCuesFor({ fromMs: 130_100, toMs: 151_020 }, [{ ...input[0], startMs: 134_000 }], [], []);
+  expect(moved.lines[0].words?.[0]).toMatchObject({ text: "today", fromMs: 134_000 }); // "And" had no time left
 });
