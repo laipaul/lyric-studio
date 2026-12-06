@@ -30,7 +30,7 @@ import { detectTakeCuts, MV_GENERATOR_PATH } from "../music-video";
 import { V2_V1_CHANGE } from "../tracks";
 import { type PicturesView } from "./animate";
 import { nextTakeN, readCreationDefaults } from "./animate";
-import { singTimingText, type TimingCues } from "../timing-script";
+import { holdLineEnds, singTimingText, type TimingCues } from "../timing-script";
 import { BOARD_VIDEO_FILE, itemLabel, makePlayable, PICTURE_FILE, POLL_MS, TAKES_DIR, TIMEOUT_MS, WAVESPEED, data, json, keyFor, readPictures, setTake, sleepMs, songFolder, update, waveSpeedUpload, type Take } from "./animate";
 import { importSongClips } from "./assets";
 import { setClipLabel, setClipOmit } from "./clip-edits";
@@ -825,7 +825,15 @@ async function singTiming(ws: Workspace, projectId: string, l: SingerLine): Prom
   try {
     const { songTimingCues } = await import("./timing-cues");
     const h = l.engine === "mv" ? (l.piece.handles ?? { inMs: 0, outMs: 0 }) : { inMs: 0, outMs: 0 };
-    const c = await songTimingCues(ws, projectId, { fromMs: l.piece.fromMs - h.inMs, toMs: l.piece.toMs + h.outMs });
+    const range = { fromMs: l.piece.fromMs - h.inMs, toMs: l.piece.toMs + h.outMs };
+    let c = await songTimingCues(ws, projectId, range);
+    try {
+      // A held last note: the lyric timing ends at the aligned word, the voice goes on. Only a vocal stem has real pauses.
+      const voice = await voiceFor(ws, projectId);
+      if (voice.kind === "stem" && c.lines.length) c = holdLineEnds(c, voiceRests(voice, (await context(ws, projectId)).songFile, range), range.toMs);
+    } catch {
+      /* keep the cues as they are */
+    }
     return c.lines.length || c.downbeats.length || c.events.length ? c : undefined;
   } catch {
     return undefined;

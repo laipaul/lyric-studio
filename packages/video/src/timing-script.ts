@@ -8,7 +8,7 @@
 
 export type TimingEventType = "build" | "drop" | "breakdown" | "silence" | "drums in" | "drums out" | "brighter" | "darker";
 export type TimingCues = {
-  lines: { fromMs: number; toMs: number; text: string }[]; // sung start .. sung end, song ms
+  lines: { fromMs: number; toMs: number; text: string; holdFromMs?: number }[]; // sung start .. sung end (a held last note included), song ms; holdFromMs: where the aligned words end and the hold begins
   downbeats: number[]; // song ms
   events: { type: TimingEventType; at_ms: number; to_ms?: number }[]; // song ms
 };
@@ -19,6 +19,7 @@ const MAX_EVENTS = 3;
 const BREATH_MIN_MS = 300; // a gap between sung lines this long or more is said as a breath
 const WAIT_MIN_MS = 500; // silence before the first sung line this long or more is said
 const TEXT_MAX = 48;
+export const HOLD_MIN_MS = 400; // a line's voice that runs this much past its aligned end is a held note
 
 const s = (ms: number) => (Math.max(0, ms) / 1000).toFixed(1);
 const quote = (t: string) => {
@@ -54,6 +55,26 @@ export function timingCuesFor(
   };
 }
 
+// A held last note (6 Dec 2026): the lyric timing ends a line at its aligned word end, but the voice may hold the last
+// vowel well past it. `rests` are the measured pauses of the vocal (song ms): the voice really stops at the first rest that
+// ends after the line's end (or at rangeToMs when none does), never past the next line's start. A line extended by
+// HOLD_MIN_MS or more keeps its aligned end as holdFromMs.
+export function holdLineEnds(c: TimingCues, rests: readonly { fromMs: number; toMs: number }[], rangeToMs: number): TimingCues {
+  const lines = c.lines.map((l, i) => {
+    const rest = rests.find((r) => r.toMs > l.toMs);
+    let end = rest ? Math.max(l.toMs, rest.fromMs) : rangeToMs;
+    const next = c.lines[i + 1];
+    if (next) end = Math.min(end, next.fromMs);
+    end = Math.min(end, rangeToMs);
+    return end - l.toMs >= HOLD_MIN_MS ? { ...l, toMs: end, holdFromMs: l.toMs } : l;
+  });
+  return { ...c, lines };
+}
+const lastWord = (t: string) => {
+  const w = t.replace(/\s+/g, " ").trim().split(" ").pop() ?? "";
+  return w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "").replace(/"/g, "'");
+};
+
 function eventsText(c: TimingCues, fromMs: number, toMs: number, n = MAX_EVENTS): string[] {
   return c.events
     .filter((e) => e.at_ms >= fromMs && e.at_ms < toMs)
@@ -78,14 +99,16 @@ function fit(build: (beats: number, events: number, text: number) => string): st
 // For a singing request (the voice is sent with it): when each line is sung, the breaths between them, the bar lines and
 // the music's big moments, in seconds from the request's first frame. "" when the window holds nothing to say.
 export function singTimingText(c: TimingCues, fromMs: number, toMs: number): string {
-  const lines = c.lines.filter((l) => l.toMs > fromMs && l.fromMs < toMs).map((l) => ({ fromMs: Math.max(fromMs, l.fromMs), toMs: Math.min(toMs, l.toMs), text: l.text }));
+  const lines = c.lines.filter((l) => l.toMs > fromMs && l.fromMs < toMs).map((l) => ({ fromMs: Math.max(fromMs, l.fromMs), toMs: Math.min(toMs, l.toMs), text: l.text, holdFromMs: l.holdFromMs !== undefined && l.holdFromMs > fromMs && l.holdFromMs < Math.min(toMs, l.toMs) ? l.holdFromMs : undefined }));
   if (!lines.length && !c.downbeats.some((b) => b >= fromMs && b < toMs)) return "";
   return fit((nb, ne, nt) => {
     const cut = (t: string) => (t.length > nt ? `${t.slice(0, nt - 1).trimEnd()}…` : t);
     const parts: string[] = [];
     if (lines.length && lines[0].fromMs - fromMs >= WAIT_MIN_MS) parts.push(`0.0–${s(lines[0].fromMs - fromMs)} waits, mouth closed`);
     lines.forEach((l, i) => {
-      parts.push(`${s(l.fromMs - fromMs)}–${s(l.toMs - fromMs)} sings ${quote(cut(l.text))}`);
+      const word = l.holdFromMs !== undefined && nt >= 24 ? lastWord(l.text) : "";
+      const hold = word ? `, holding the last word "${word}" from ${s(l.holdFromMs! - fromMs)}, mouth open on its vowel, until ${s(l.toMs - fromMs)}, then closes` : "";
+      parts.push(`${s(l.fromMs - fromMs)}–${s(l.toMs - fromMs)} sings ${quote(cut(l.text))}${hold}`);
       const next = lines[i + 1];
       if (next && next.fromMs - l.toMs >= BREATH_MIN_MS) parts.push(`${s(l.toMs - fromMs)}–${s(next.fromMs - fromMs)} a breath, mouth closed`);
     });

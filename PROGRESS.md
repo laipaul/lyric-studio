@@ -16,6 +16,9 @@ Paul, 6 Dec 2026 (from the TopView tutorial: "AI cannot hear the music, so hand 
 - **Off by default.** Lyrics Sync → a singing line → Takes & making → **Test timing script**: two 480p drafts of the
   same lines at once, the same in every way except the script ("Timing test · with script" / "Timing test · without").
   If the one with the script lands better, tick **Timing script** in Creation → Your defaults: every new take gets it.
+- Held last notes (6 Dec, Paul's test on line 32: her mouth closed on "too" while the song held it): the vocal stem's
+  pauses set where each line really ends (never past the next line); a hold of 0.4 s or more is said ("holding the
+  last word "too" from 4.6, mouth open on its vowel, until 6.2, then closes"). No breath is said during a hold.
 - Each take keeps the cues it was sent with (song time); a singing take with them shows a **timing** badge (the text
   on hover).
 - Code: timing-script.ts (pure), node/timing-cues.ts, singer.ts (startTimingTest, withSingTiming), animate.ts
