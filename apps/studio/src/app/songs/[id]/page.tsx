@@ -10,6 +10,7 @@ import { approvedVideos, readyToApprove, songRuns } from "@lyric/video/exports";
 import { generatePanelData, platformLabels, platformState, songCard } from "@lyric/video/library";
 import { chipState } from "@lyric/video/library-status";
 import { songTodo } from "@lyric/video/song-stages";
+import { publishStatus, websiteView } from "@lyric/video/website-node";
 import { compareRunToRecipe, generatePresetFromRun, type GeneratePreset, type RunComparison } from "@lyric/video/run-settings";
 import { and, eq, inArray } from "drizzle-orm";
 
@@ -17,6 +18,7 @@ import { AssetsTab } from "@/components/assets-tab";
 import { GeneratePanel } from "@/components/generate-panel";
 import { LyricsTab } from "@/components/lyrics-tab";
 import { PostTab } from "@/components/post-tab";
+import { PublishStage } from "@/components/publish-stage";
 import { ProductionTab } from "@/components/production-tab";
 import { SongStyleField } from "@/components/song-style";
 import { StatusBadge } from "@/components/status-badge";
@@ -44,7 +46,7 @@ import { withWorkspace, withWorkspaceAsync } from "@/lib/workspace";
 // Videos (exports grid, marks, compare, each run's settings next to the recipe) and Post (the approved
 // videos with their captions and files). ?tab= opens a tab. The tabs are grouped in four stages
 // (Prepare -> Shape -> Make -> Review & Post) with the Prepare to-do list and "Make release pack".
-const TABS = ["assets", "lyrics", "details", "clips", "production", "shape", "generate", "videos", "post"];
+const TABS = ["assets", "lyrics", "details", "clips", "production", "shape", "generate", "videos", "post", "publish"];
 const OLD_TABS: Record<string, string> = { style: "shape", storyboard: "shape", audio: "assets", files: "assets", sync: "lyrics", texts: "details", "song-details": "details" }; // links from before Style and Storyboard became one Shape page (?tab=storyboard: still Shape; Prepare's Storyboard tab is ?tab=clips); audio / files: Prepare → Assets; sync / texts / song-details: Lyrics Sync / Song Details (the ids stay lyrics / details)
 type Search = Promise<{ tab?: string; from?: string; panel?: string; edit?: string; part?: string }>; // panel: a Shape panel to open (theme, clips, …); edit: a theme to open in the Theme editor
 
@@ -137,6 +139,13 @@ async function Song({ params, searchParams }: { params: Promise<{ id: string }>;
   const remembered = (await cookies()).get(OPEN_TAB_COOKIE(id))?.value ?? null;
   const tab = chooseOpeningTab({ asked, remembered, tabs: TABS, keptVideos: made, todoTab: todo.length ? (blocking ?? todo[0]).tab : null });
 
+  // Publish (8 Dec 2026): the website checklist's state ("2 to do", "Ready to publish", "Published 8 Dec").
+  let publishLine: StageStatus = { text: "Website", tone: "muted" };
+  try {
+    publishLine = withWorkspace((ws) => publishStatus(websiteView(ws, id)));
+  } catch {
+    // shown in the stage itself
+  }
   // Each stage's status line.
   const chips = song.platforms.map((p) => ({ ...p, state: chipState(p) }));
   const toReview = chips.reduce((n, p) => n + (p.state === "review" ? p.videos : 0), 0);
@@ -146,6 +155,7 @@ async function Song({ params, searchParams }: { params: Promise<{ id: string }>;
     prepare: blocking ? { text: `${todo.length} to do`, tone: "blocked" } : todo.length ? { text: `${todo.length} to check`, tone: "todo" } : { text: "Ready", tone: "done" },
     shape: { text: "Optional: clip order, anchors, look", tone: "muted" },
     make: rendering ? { text: "Rendering…", tone: "busy" } : made ? { text: `${made} video${made === 1 ? "" : "s"} made`, tone: "done" } : { text: "No videos yet", tone: "muted" },
+    publish: publishLine,
     review: !made ? { text: "Nothing to review yet", tone: "muted" } : toReview ? { text: `${toReview} to review · ${approvedCount} approved`, tone: "todo" } : { text: `${approvedCount} approved`, tone: approvedCount ? "done" : "muted" },
   };
   return (
@@ -222,6 +232,9 @@ async function Song({ params, searchParams }: { params: Promise<{ id: string }>;
         </TabsContent>
         <TabsContent value="videos">
           <SongView projectId={song.id} songTitle={song.title} runs={runs} settings={settings} making={making} />
+        </TabsContent>
+        <TabsContent value="publish">
+          <PublishStage projectId={song.id} />
         </TabsContent>
         <TabsContent value="post">
           <PostTab projectId={song.id} songTitle={song.title} groups={approved} offered={offered} />

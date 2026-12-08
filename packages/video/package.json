@@ -81,6 +81,8 @@
     "./app-icons": "./src/node/app-icons.ts",
     "./jobs": "./src/node/jobs.ts",
     "./exports": "./src/node/exports.ts",
+    "./website": "./src/website.ts",
+    "./website-node": "./src/node/website.ts",
     "./captions": "./src/node/captions.ts",
     "./song-links": "./src/song-links.ts",
     "./song-links-node": "./src/node/song-links.ts",

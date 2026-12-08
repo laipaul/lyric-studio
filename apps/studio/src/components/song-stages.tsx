@@ -1,6 +1,6 @@
 "use client";
 
-import { FolderOpen, ChevronRight, Clapperboard, Eye, Image as ImageIcon, Info, Send, SlidersHorizontal, SwatchBook, Type, Film, Loader2, type LucideIcon } from "lucide-react";
+import { FolderOpen, ChevronRight, Clapperboard, Eye, Globe, Image as ImageIcon, Info, Send, SlidersHorizontal, SwatchBook, Type, Film, Loader2, type LucideIcon } from "lucide-react";
 import { createContext, useContext, useEffect, useState } from "react";
 
 import type { TodoItem } from "@lyric/video/song-stages";
@@ -24,13 +24,14 @@ export const STAGES = [
   { id: "shape", name: "Shape", tabs: ["shape"] },
   { id: "make", name: "Make", tabs: ["generate"] },
   { id: "review", name: "Review", tabs: ["videos", "post"] },
+  { id: "publish", name: "Publish", tabs: ["publish"] }, // 8 Dec 2026: the song's page on the artist's website
 ] as const;
 export type StageId = (typeof STAGES)[number]["id"];
 export type StageStatus = { text: string; tone: "done" | "todo" | "blocked" | "muted" | "busy" };
 
 // Prepare (11 Nov 2026): Assets · Lyrics Sync · Song Details · Storyboard; Creation (id "production"; 21 Nov 2026, first called Pictures: the creation space for pictures, videos and Animate, then the optional story tools). The ids stay ("assets", "lyrics", "details", "clips")
 // so every old link opens the right tab; ?tab=storyboard still means Shape (links from before 31 Oct).
-const TAB_LABEL: Record<string, string> = { assets: "Assets", lyrics: "Lyrics Sync", details: "Song Details", clips: "Storyboard", production: "Creation", shape: "Shape", generate: "Make", videos: "Videos", post: "Post" };
+const TAB_LABEL: Record<string, string> = { assets: "Assets", lyrics: "Lyrics Sync", details: "Song Details", clips: "Storyboard", production: "Creation", shape: "Shape", generate: "Make", videos: "Videos", post: "Post", publish: "Website" };
 const stageOf = (tab: string): StageId => STAGES.find((s) => (s.tabs as readonly string[]).includes(tab))?.id ?? "prepare";
 const TONE: Record<StageStatus["tone"], string> = {
   done: "text-emerald-300",
@@ -135,7 +136,7 @@ function rememberTab(stage: StageId, tab: string) {
 }
 
 // The feature icons (lib/feature-icons.tsx): one icon per step, the same everywhere.
-const STAGE_ICON = { prepare: FEATURE.prepare.icon, shape: FEATURE.shape.icon, make: FEATURE.make.icon, review: FEATURE.review.icon } as const;
+const STAGE_ICON = { prepare: FEATURE.prepare.icon, shape: FEATURE.shape.icon, make: FEATURE.make.icon, review: FEATURE.review.icon, publish: Globe } as const;
 // One distinct icon per tab (N1 polish): Assets, Lyrics Sync, Song Details and Storyboard each their own.
 const TAB_ICON: Record<string, { icon: LucideIcon; colour: string }> = {
   assets: { icon: FolderOpen, colour: "" },
@@ -145,6 +146,7 @@ const TAB_ICON: Record<string, { icon: LucideIcon; colour: string }> = {
   production: { icon: ImageIcon, colour: "" },
   videos: { icon: Eye, colour: "" },
   post: { icon: Send, colour: "" },
+  publish: { icon: Globe, colour: "" },
 };
 // The selected stage and tab, the same in all four stages (10 Nov 2026): the app's pink accent (as on the play button),
 // never green or yellow (those mean ready / needs attention). Tabs: a pink underline and bold text; the others grey.

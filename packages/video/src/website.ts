@@ -1,0 +1,226 @@
+// Publish (8 Dec 2026): how a Lyric Studio song becomes its page on the artist's website (lifelyricsmusic.com,
+// GitHub laipaul/life-lyrics-website: content/songs/<slug>.json + public/media/). Pure: no files, no network
+// (node/website.ts does those).
+//
+// What goes where (the site's fields):
+//   title, release (the EP), lyrics ("*" hook stanzas become [Chorus]), links.spotify / links.apple / links.youtube
+//   (Song Details → Links), story and behindTheScenes (written in Publish), cover, youtubeThumb, motion (the Canvas
+//   loop: the page's moving background) and the first Reel's cover.
+// The rules, per field (Paul, 8 Dec 2026: "never lose what I typed on the website"):
+//   - empty in the app: the site keeps its own value;
+//   - empty on the site, or still what the app sent last time: the app's value goes up;
+//   - changed on the website since (or set there before the app ever sent it): a CONFLICT. Nothing is replaced
+//     until Paul picks, per field, "Keep the website's" or "Use the app's".
+// Media files go up only when they are new or the app's file changed since it was last sent.
+
+export type SiteLinks = { spotify?: string; apple?: string; youtube?: string; [k: string]: unknown };
+export type SiteSong = {
+  title: string;
+  slug: string;
+  published?: boolean;
+  release?: string;
+  lyrics?: string;
+  story?: string;
+  storyStatus?: string;
+  behindTheScenes?: string;
+  cover?: string;
+  motion?: string;
+  youtubeThumb?: string;
+  links?: SiteLinks;
+  reels?: { url?: string; cover?: string; caption?: string }[];
+  source?: Record<string, unknown>;
+  [k: string]: unknown;
+};
+
+export type MediaFile = { path: string; hash: string }; // a local file and a hash of its content
+export type SongForSite = {
+  title: string;
+  artist: string;
+  instrumental?: boolean;
+  ep?: string;
+  lyrics?: string | null; // the lyrics file's text
+  links?: { service: string; url: string }[];
+  story?: string;
+  behindTheScenes?: string;
+  cover?: MediaFile | null;
+  youtubeThumb?: MediaFile | null;
+  reelCover?: MediaFile | null;
+  canvas?: MediaFile | null;
+  hasYoutubeVideo?: boolean; // a kept YouTube video in the app (its thumbnail may be missing)
+  hasReelsVideo?: boolean;
+};
+
+// What the app sent last time (kept in the song's .studio\website.json): per field a hash of the site's value the
+// app wrote, and per media field a hash of the app's file it was made from.
+export type LastSent = { text: Record<string, string>; media: Record<string, string> };
+export const noLastSent = (): LastSent => ({ text: {}, media: {} });
+
+export type MediaJob = { kind: "image" | "loop"; src: string; dest: string; width: number }; // dest: path in the site repo
+export type Conflict = { field: string; label: string; site: string; app: string };
+export type SitePlan = { slug: string; file: string; song: SiteSong; changes: string[]; media: MediaJob[]; conflicts: Conflict[]; isNew: boolean; sent: LastSent };
+
+export const slugify = (s: string) =>
+  s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
+    .replace(/&/g, " and ").replace(/['’]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+// Lyric Studio marks hook lines with a leading "*". The site labels those stanzas [Chorus], and every later stanza
+// that starts with the same line. (The same as the website's tools/import-lyric-studio.mjs.)
+export function convertLyrics(raw: string): string {
+  const stanzas = raw.replace(/\r/g, "").split(/\n\s*\n/)
+    .map((s) => s.split("\n").map((l) => l.trim()).filter(Boolean))
+    .filter((s) => s.length);
+  const hookStarts = new Set<string>();
+  const out: string[] = [];
+  for (const st of stanzas) {
+    if (/^\[.*\]$/.test(st[0])) { out.push(st.join("\n")); continue; }
+    const starred = st[0].startsWith("*");
+    const lines = st.map((l) => l.replace(/^\*\s*/, ""));
+    const first = lines[0].toLowerCase();
+    if (starred) hookStarts.add(first);
+    const chorus = starred || hookStarts.has(first);
+    out.push((chorus ? "[Chorus]\n" : "") + lines.join("\n"));
+  }
+  return out.join("\n\n");
+}
+
+// A short, stable hash of a text (FNV-1a, 2 x 32 bits): enough to tell "still what the app sent".
+export function textHash(s: string): string {
+  let a = 0x811c9dc5;
+  let b = 0x01000193;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    a = Math.imul(a ^ c, 0x01000193) >>> 0;
+    b = Math.imul(b ^ c, 0x5bd1e995) >>> 0;
+  }
+  return a.toString(16).padStart(8, "0") + b.toString(16).padStart(8, "0");
+}
+
+const LINK_SERVICES: Record<"spotify" | "apple" | "youtube", string[]> = {
+  spotify: ["spotify"],
+  apple: ["applemusic", "apple", "itunes"],
+  youtube: ["youtube"],
+};
+export function songLink(links: SongForSite["links"], key: keyof typeof LINK_SERVICES): string {
+  return (links ?? []).find((l) => LINK_SERVICES[key].includes(String(l.service).toLowerCase()))?.url ?? "";
+}
+
+// ---- the checklist ----------------------------------------------------------------------------------------------
+
+export type CheckLevel = "required" | "recommended" | "optional";
+export type CheckItem = { id: string; label: string; done: boolean; level: CheckLevel; hint: string; tab: string | null }; // tab: where to fix it (null: here)
+
+// What a song needs before it can be published (Paul, 8 Dec 2026): a cover, the lyrics, a Spotify link and at least
+// one video (Canvas, Reels or YouTube); Apple Music and YouTube links are recommended; the story and behind the
+// scenes are optional.
+export function publishChecklist(s: SongForSite): CheckItem[] {
+  const video = !!(s.canvas || s.hasReelsVideo || s.reelCover || s.hasYoutubeVideo || s.youtubeThumb || songLink(s.links, "youtube"));
+  const items: CheckItem[] = [
+    { id: "cover", label: "Cover", done: !!s.cover, level: "required", hint: "Add the cover in Prepare → Assets.", tab: "assets" },
+    ...(s.instrumental ? [] : [{ id: "lyrics", label: "Lyrics", done: !!s.lyrics?.trim(), level: "required" as const, hint: "Add the lyrics in Prepare → Assets.", tab: "assets" }]),
+    { id: "spotify", label: "Spotify link", done: !!songLink(s.links, "spotify"), level: "required", hint: "Paste it in Prepare → Song Details → Links.", tab: "details" },
+    { id: "video", label: "A Canvas, Reels or YouTube video", done: video, level: "required", hint: "Make one in Make (the Canvas loop becomes the page's moving background).", tab: "generate" },
+    { id: "apple", label: "Apple Music link", done: !!songLink(s.links, "apple"), level: "recommended", hint: "Paste it in Prepare → Song Details → Links.", tab: "details" },
+    { id: "youtube", label: "YouTube link", done: !!songLink(s.links, "youtube"), level: "recommended", hint: "Paste the posted video's link in Prepare → Song Details → Links.", tab: "details" },
+    { id: "story", label: "The story", done: !!s.story?.trim(), level: "optional", hint: "What the song is about, what inspired it.", tab: null },
+    { id: "behindTheScenes", label: "Behind the scenes", done: !!s.behindTheScenes?.trim(), level: "optional", hint: "How it was written, recorded or filmed.", tab: null },
+  ];
+  return items;
+}
+export const missingRequired = (items: CheckItem[]) => items.filter((i) => i.level === "required" && !i.done);
+
+// ---- the site's page --------------------------------------------------------------------------------------------
+
+export function newSiteSong(title: string, slug: string, artist: string): SiteSong {
+  return {
+    title, slug, published: true, release: "", releaseDate: "", language: "en", tagline: "",
+    cover: "", motion: "", story: "", storyStatus: "draft", lyrics: "",
+    links: { spotify: "", apple: "", youtube: "" }, youtubeThumb: "", reels: [], related: [],
+    credits: `Music and lyrics: ${artist}`,
+  };
+}
+
+const FIELD_LABEL: Record<string, string> = {
+  release: "release", lyrics: "lyrics", story: "story", behindTheScenes: "behind the scenes",
+  "links.spotify": "Spotify link", "links.apple": "Apple Music link", "links.youtube": "YouTube link",
+  cover: "cover", youtubeThumb: "YouTube thumbnail", motion: "Canvas loop", reel: "Reel cover",
+};
+export const fieldLabel = (f: string) => FIELD_LABEL[f] ?? f;
+
+// The site's page after this song is published. `onSite(path)`: whether a file is in the site repo; `last`: what the
+// app sent before; `replace`: the conflicting fields Paul chose to replace with the app's value.
+export function planSiteSong(input: SongForSite, existing: SiteSong | null, onSite: (repoPath: string) => boolean, last: LastSent = noLastSent(), replace: ReadonlySet<string> = new Set()): SitePlan {
+  const slug = existing?.slug || slugify(input.title);
+  const song: SiteSong = existing ? structuredClone(existing) : newSiteSong(input.title, slug, input.artist);
+  song.links = { ...(song.links ?? {}) };
+  const changes: string[] = [];
+  const conflicts: Conflict[] = [];
+  const media: MediaJob[] = [];
+  const sent: LastSent = { text: { ...last.text }, media: { ...last.media } };
+
+  const get = (f: string): string => String((f.startsWith("links.") ? song.links![f.slice(6)] : song[f]) ?? "");
+  const put = (f: string, v: string) => {
+    if (f.startsWith("links.")) song.links![f.slice(6)] = v;
+    else song[f] = v;
+  };
+  // One text field: see the rules at the top.
+  const text = (f: string, app: string | undefined | null): boolean => {
+    if (!app?.trim()) return false;
+    const site = get(f);
+    if (site === app) { sent.text[f] = textHash(app); return false; }
+    if (!site.trim() || last.text[f] === textHash(site) || replace.has(f)) {
+      put(f, app);
+      sent.text[f] = textHash(app);
+      changes.push(fieldLabel(f));
+      return true;
+    }
+    conflicts.push({ field: f, label: fieldLabel(f), site, app });
+    return false;
+  };
+  // One media field: the site's value is the file's address; ours is always /media/<folder>/<slug><suffix>.
+  const file = (f: string, m: MediaFile | null | undefined, dest: string, kind: MediaJob["kind"], width: number, siteValue: string, set: (v: string) => void) => {
+    if (!m) return;
+    const ours = "/" + dest.replace(/^public\//, "");
+    if (siteValue && siteValue !== ours && !replace.has(f)) {
+      conflicts.push({ field: f, label: fieldLabel(f), site: siteValue, app: `the app's ${fieldLabel(f)} (${ours})` });
+      return;
+    }
+    const known = last.media[f];
+    // Already on the site at our address: sent again only when the app's file changed since (never sent by the app
+    // before: the website's importer made it from the same file).
+    const send = !onSite(dest) || (known !== undefined && known !== m.hash);
+    if (send) media.push({ kind, src: m.path, dest, width });
+    if (siteValue !== ours) set(ours);
+    if (send || siteValue !== ours) changes.push(siteValue === ours ? `new ${fieldLabel(f)}` : fieldLabel(f));
+    sent.media[f] = m.hash;
+  };
+
+  text("release", input.ep);
+  if (!input.instrumental && input.lyrics?.trim()) text("lyrics", convertLyrics(input.lyrics));
+  for (const k of ["spotify", "apple", "youtube"] as const) text(`links.${k}`, songLink(input.links, k));
+  if (text("story", input.story?.trim())) song.storyStatus = "final"; // written by Paul in the app
+  text("behindTheScenes", input.behindTheScenes?.trim());
+  file("cover", input.cover, `public/media/covers/${slug}.jpg`, "image", 1000, song.cover ?? "", (v) => (song.cover = v));
+  file("youtubeThumb", input.youtubeThumb, `public/media/video/${slug}-youtube.jpg`, "image", 1280, song.youtubeThumb ?? "", (v) => (song.youtubeThumb = v));
+  file("motion", input.canvas, `public/media/video/${slug}-loop.mp4`, "loop", 540, song.motion ?? "", (v) => (song.motion = v));
+  // The Reels list is the website's (the posted Reels' links are typed there): the app only gives the first Reel its cover.
+  if (input.reelCover) {
+    const reels = song.reels ?? [];
+    if (!reels.length) song.reels = [{ url: "", cover: "", caption: "" }];
+    const first = song.reels![0];
+    if (!first.cover || first.cover === `/media/reels/${slug}-1.jpg`)
+      file("reel", input.reelCover, `public/media/reels/${slug}-1.jpg`, "image", 720, first.cover ?? "", (v) => (first.cover = v));
+  }
+  const source = { lyricStudio: `${input.artist}/${input.title}` };
+  if (JSON.stringify(song.source) !== JSON.stringify(source)) song.source = source;
+  return { slug, file: `content/songs/${slug}.json`, song, changes, media, conflicts, isNew: !existing, sent };
+}
+
+// The site's JSON as the website keeps it (2-space indent, newline at the end).
+export const siteJson = (song: SiteSong) => JSON.stringify(song, null, 2) + "\n";
+
+// Plain words for what a publish did.
+export function describeChanges(changes: string[], isNew: boolean): string {
+  if (!changes.length) return isNew ? "a new page" : "nothing new";
+  const list = changes.length === 1 ? changes[0] : `${changes.slice(0, -1).join(", ")} and ${changes.at(-1)}`;
+  return isNew ? `a new page with ${list}` : list;
+}

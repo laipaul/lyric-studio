@@ -314,9 +314,9 @@ async function main() {
     check(((await page.textContent("[data-song-header] h1")) ?? "").length > 0, "the slim header keeps the song title");
     const railBox = await (await page.$("[data-rail]"))!.boundingBox();
     const stageIds = await page.$$eval("[data-rail] [data-stage]", (e: Element[]) => e.map((x) => x.getAttribute("data-stage")));
-    check(JSON.stringify(stageIds) === JSON.stringify(["prepare", "shape", "make", "review"]) && !!railBox && railBox.x < 5 && railBox.width < 100, `the stages sit in the rail on the left (${stageIds.join(", ")})`);
+    check(JSON.stringify(stageIds) === JSON.stringify(["prepare", "shape", "make", "review", "publish"]) && !!railBox && railBox.x < 5 && railBox.width < 100, `the stages sit in the rail on the left (${stageIds.join(", ")})`);
     const numbers = await page.$$eval("[data-rail] [data-stage-number]", (e: Element[]) => e.map((x) => x.textContent));
-    check(JSON.stringify(numbers) === JSON.stringify(["1", "2", "3", "4"]) && (await page.$$("[data-rail-item]")).length === 0 && !(await page.$("[data-rail-group]")), `N1: the rail holds the four stages only, numbered 1-4 (${numbers.join(", ")})`);
+    check(JSON.stringify(numbers) === JSON.stringify(["1", "2", "3", "4", "5"]) && (await page.$$("[data-rail-item]")).length === 0 && !(await page.$("[data-rail-group]")), `N1: the rail holds the five stages only (Publish since 8 Dec 2026), numbered 1-5 (${numbers.join(", ")})`);
     check((await page.isVisible("[data-shape-tools]")) && (await page.getAttribute("[data-shape-tab=settings]", "aria-selected")) === "true", "N1 polish: one tab always selected (Settings, the first) and its panel shows");
     check(!(await page.$("[data-shape-panel=settings] h2")), "no title repeating the tab's name in the panel");
     await page.waitForSelector("[data-settings-section=pace]");

@@ -1,0 +1,306 @@
+// Publish to website (8 Dec 2026): Publish (the song page's 5th stage) sends one song to the artist's website.
+// It reads the song (title, EP, lyrics, links, cover, the chosen YouTube thumbnail / Reels cover / Canvas), reads
+// the site's own copy of that song from GitHub, fills only the site's EMPTY fields (src/website.ts planSiteSong),
+// makes the web-sized media with FFmpeg and commits it all to the site's repo in ONE commit through the GitHub API.
+// Netlify then rebuilds the site by itself (about a minute).
+// Publish is the song page's 5th stage: a checklist (cover, lyrics, Spotify link, a video; recommended Apple Music and
+// YouTube links; optional story and behind the scenes) and the button.
+// Settings (D:\videomaker\.env, never sent anywhere but GitHub, never committed):
+//   WEBSITE_GITHUB_TOKEN  a fine-grained GitHub token: only the website repo, Contents read and write
+//   WEBSITE_REPO          default laipaul/life-lyrics-website
+//   WEBSITE_BRANCH        default main
+//   WEBSITE_URL           default https://lifelyricsmusic.com
+//   WEBSITE_ARTIST        default Life Lyrics (songs of another artist are not sent)
+// Nothing else in the song folder is changed; the story texts, what was sent and the last publish: .studio\website.json.
+import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { promisify } from "node:util";
+
+import { absPath, ffmpegBin, project as projectTable, type Workspace } from "@lyric/db";
+import { eq } from "drizzle-orm";
+
+import { describeChanges, missingRequired, noLastSent, planSiteSong, publishChecklist, siteJson, slugify, type CheckItem, type Conflict, type LastSent, type MediaFile, type MediaJob, type SiteSong, type SongForSite } from "../website";
+import { songRuns, type VideoInfo } from "./exports";
+import { readRecipe } from "./recipe";
+import { songPathsById } from "./song-folder";
+
+const run = promisify(execFile);
+
+export type WebsiteConfig = { token: string | null; repo: string; branch: string; url: string; artist: string };
+
+export function websiteConfig(env: NodeJS.ProcessEnv = process.env): WebsiteConfig {
+  const v = (k: string) => env[k]?.trim() || "";
+  return {
+    token: v("WEBSITE_GITHUB_TOKEN") || null,
+    repo: v("WEBSITE_REPO") || "laipaul/life-lyrics-website",
+    branch: v("WEBSITE_BRANCH") || "main",
+    url: (v("WEBSITE_URL") || "https://lifelyricsmusic.com").replace(/\/+$/, ""),
+    artist: v("WEBSITE_ARTIST") || "Life Lyrics",
+  };
+}
+
+// The video to take a picture or loop from: the newest approved one of the platform, else the newest kept one
+// (not discarded, not a try of another look).
+export function chosenVideo(videos: readonly VideoInfo[]): VideoInfo | null {
+  const own = videos.filter((v) => !v.try && v.mark.status !== "discarded").sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return own.find((v) => v.mark.status === "approved") ?? own[0] ?? null;
+}
+
+// The song's website file (.studio\website.json): the story and behind the scenes written in Publish, what the app
+// sent last time (to tell its own values from what was changed on the website) and the last publish.
+export type WebsiteFile = {
+  story?: string;
+  behindTheScenes?: string;
+  sent?: LastSent;
+  last?: { at: string; summary: string; commitUrl: string | null; pageUrl: string };
+};
+const NOTE_FILE = "website.json";
+
+function websiteFilePath(ws: Workspace, projectId: string): string | null {
+  const paths = songPathsById(ws, projectId);
+  return paths.legacy ? null : path.join(paths.root, ".studio", NOTE_FILE);
+}
+export function readWebsiteFile(ws: Workspace, projectId: string): WebsiteFile {
+  const f = websiteFilePath(ws, projectId);
+  try {
+    return f && existsSync(f) ? (JSON.parse(readFileSync(f, "utf8")) as WebsiteFile) : {};
+  } catch {
+    return {};
+  }
+}
+function writeWebsiteFile(ws: Workspace, projectId: string, change: Partial<WebsiteFile>): WebsiteFile {
+  const f = websiteFilePath(ws, projectId);
+  if (!f) throw new Error("This song has no folder yet: run the migration first (pnpm songs:migrate).");
+  const next = { ...readWebsiteFile(ws, projectId), ...change };
+  mkdirSync(path.dirname(f), { recursive: true });
+  writeFileSync(f, JSON.stringify(next, null, 2) + "\n");
+  return next;
+}
+
+// Publish → The story / Behind the scenes: saved as they are typed (at most 20,000 characters each).
+export function setWebsiteTexts(ws: Workspace, projectId: string, raw: { story?: unknown; behindTheScenes?: unknown }): { story: string; behindTheScenes: string } {
+  const clean = (v: unknown) => (typeof v === "string" ? v.replace(/\r/g, "").slice(0, 20000) : undefined);
+  const change: Partial<WebsiteFile> = {};
+  if (clean(raw.story) !== undefined) change.story = clean(raw.story);
+  if (clean(raw.behindTheScenes) !== undefined) change.behindTheScenes = clean(raw.behindTheScenes);
+  const f = writeWebsiteFile(ws, projectId, change);
+  return { story: f.story ?? "", behindTheScenes: f.behindTheScenes ?? "" };
+}
+
+const fileHash = (file: string) => createHash("sha1").update(readFileSync(file)).digest("hex").slice(0, 16);
+const media = (file: string | null | undefined): MediaFile | null => (file && existsSync(file) ? { path: file, hash: fileHash(file) } : null);
+
+// What the app has for the song (local files).
+export function songForSite(ws: Workspace, projectId: string): SongForSite & { slug: string } {
+  const p = ws.db.select().from(projectTable).where(eq(projectTable.id, projectId)).get();
+  if (!p) throw new Error(`Song not found: ${projectId}`);
+  const paths = songPathsById(ws, projectId);
+  const recipe = paths.recipe ? readRecipe(paths.recipe) : {};
+  const lyrics = !paths.instrumental && existsSync(paths.lyricsTxt) ? readFileSync(paths.lyricsTxt, "utf8") : null;
+  const byPlatform = new Map<string, VideoInfo[]>();
+  try {
+    for (const r of songRuns(ws, projectId)) for (const pl of r.platforms) byPlatform.set(pl.name, [...(byPlatform.get(pl.name) ?? []), ...pl.videos]);
+  } catch {
+    // no videos yet
+  }
+  const rel = (r: string | null | undefined) => (r ? absPath(ws, r) : null);
+  const yt = chosenVideo(byPlatform.get("youtube") ?? []);
+  const reel = chosenVideo(byPlatform.get("reels") ?? []);
+  const canvas = chosenVideo(byPlatform.get("canvas") ?? []);
+  const texts = readWebsiteFile(ws, projectId);
+  return {
+    title: p.title,
+    artist: p.artist,
+    slug: slugify(p.title),
+    instrumental: paths.instrumental,
+    ep: recipe.ep || undefined,
+    lyrics,
+    links: recipe.links ?? [],
+    story: texts.story ?? "",
+    behindTheScenes: texts.behindTheScenes ?? "",
+    cover: media(paths.cover),
+    youtubeThumb: media(rel(yt?.thumbnail)),
+    reelCover: media(rel(reel?.cover)),
+    canvas: media(rel(canvas?.mp4)),
+    hasYoutubeVideo: !!yt,
+    hasReelsVideo: !!reel,
+  };
+}
+
+// ---- GitHub (REST, the token from .env) ------------------------------------------------------------------------
+
+type Fetch = typeof fetch;
+
+export function github(token: string, repo: string, f: Fetch = (...a) => globalThis.fetch(...a)) {
+  const call = async <T>(method: string, route: string, body?: unknown): Promise<T> => {
+    const r = await f(`https://api.github.com/repos/${repo}${route}`, {
+      method,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "lyric-studio",
+        ...(body ? { "Content-Type": "application/json" } : {}),
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    if (!r.ok) {
+      const text = await r.text().catch(() => "");
+      const err = new Error(githubProblem(r.status, repo, text)) as Error & { status?: number };
+      err.status = r.status;
+      throw err;
+    }
+    return (await r.json()) as T;
+  };
+  return { call };
+}
+
+export function githubProblem(status: number, repo: string, text = ""): string {
+  if (status === 401) return "GitHub refused the token: it is wrong or has expired. Make a new one (see the steps under the button) and put it in D:\\videomaker\\.env as WEBSITE_GITHUB_TOKEN, then restart Lyric Studio.";
+  if (status === 403 || status === 404) return `The token cannot write to ${repo}: give it access to that repository with Contents "Read and write" (GitHub → Settings → Developer settings → Fine-grained tokens), then try again.`;
+  return `GitHub answered ${status}${text ? `: ${text.slice(0, 200)}` : ""}`;
+}
+
+// ---- media ----------------------------------------------------------------------------------------------------
+
+// Web-sized copies (the same settings as the website's importer). A failed image is sent as it is.
+export async function makeMedia(job: MediaJob, dir: string): Promise<Buffer> {
+  const out = path.join(dir, path.basename(job.dest));
+  if (job.kind === "image") {
+    try {
+      await run(ffmpegBin(), ["-v", "error", "-y", "-i", job.src, "-vf", `scale='min(${job.width},iw)':-2`, "-q:v", "3", out], { windowsHide: true });
+      return readFileSync(out);
+    } catch {
+      return readFileSync(job.src);
+    }
+  }
+  await run(ffmpegBin(), ["-v", "error", "-y", "-i", job.src, "-an", "-vf", `scale=${job.width}:-2`, "-c:v", "libx264", "-crf", "27", "-preset", "slow", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out], { windowsHide: true });
+  return readFileSync(out);
+}
+
+// ---- publish ----------------------------------------------------------------------------------------------------
+
+export type PublishResult =
+  | { status: "published" | "up-to-date"; slug: string; changes: string[]; summary: string; pageUrl: string; commitUrl: string | null; kept: string[] }
+  | { status: "needs-choice"; slug: string; conflicts: Conflict[]; pageUrl: string }
+  | { status: "not-ready"; missing: string[] };
+
+type Ref = { object: { sha: string } };
+type Commit = { sha: string; tree: { sha: string }; html_url?: string };
+type Tree = { tree: { path: string; type: string; sha: string }[]; truncated?: boolean };
+
+export type PublishDeps = { fetch?: Fetch; media?: (job: MediaJob, dir: string) => Promise<Buffer>; env?: NodeJS.ProcessEnv; now?: () => Date };
+// decided: Paul has seen the conflicts; `replace` lists the ones to replace with the app's value (the others keep the website's).
+export type PublishChoice = { decided?: boolean; replace?: string[] };
+
+export async function publishToWebsite(ws: Workspace, projectId: string, choice: PublishChoice = {}, deps: PublishDeps = {}): Promise<PublishResult> {
+  const cfg = websiteConfig(deps.env);
+  if (!cfg.token) throw new Error("No WEBSITE_GITHUB_TOKEN in D:\\videomaker\\.env yet: nothing was sent. Add it (see the steps in Publish), then restart Lyric Studio.");
+  const song = songForSite(ws, projectId);
+  if (song.artist !== cfg.artist) throw new Error(`This song is by ${song.artist}: the website is ${cfg.artist}'s, so it is not sent.`);
+  const missing = missingRequired(publishChecklist(song)).map((i) => i.label);
+  if (missing.length) return { status: "not-ready", missing };
+  const gh = github(cfg.token, cfg.repo, deps.fetch);
+  const makeFile = deps.media ?? makeMedia;
+  const replace = new Set(choice.replace ?? []);
+  const lastSent = readWebsiteFile(ws, projectId).sent ?? noLastSent();
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "lyric-website-"));
+  try {
+    // Twice at most: if the site changed while we were sending (a save in the website's admin), start again from it.
+    for (let attempt = 1; ; attempt++) {
+      const head = await gh.call<Ref>("GET", `/git/ref/heads/${encodeURIComponent(cfg.branch)}`);
+      const base = await gh.call<Commit>("GET", `/git/commits/${head.object.sha}`);
+      const tree = await gh.call<Tree>("GET", `/git/trees/${base.tree.sha}?recursive=1`);
+      const onSite = new Set(tree.tree.filter((t) => t.type === "blob").map((t) => t.path));
+      const file = `content/songs/${song.slug}.json`;
+      const entry = tree.tree.find((t) => t.path === file);
+      let existing: SiteSong | null = null;
+      let existingText = "";
+      if (entry) {
+        const blob = await gh.call<{ content: string; encoding: string }>("GET", `/git/blobs/${entry.sha}`);
+        existingText = Buffer.from(blob.content, blob.encoding === "base64" ? "base64" : "utf8").toString("utf8");
+        existing = JSON.parse(existingText) as SiteSong;
+      }
+      const plan = planSiteSong(song, existing, (p) => onSite.has(p), lastSent, replace);
+      const pageUrl = `${cfg.url}/songs/${plan.slug}/`;
+      if (plan.conflicts.length && !choice.decided) return { status: "needs-choice", slug: plan.slug, conflicts: plan.conflicts, pageUrl };
+      const kept = plan.conflicts.map((c) => c.label);
+      const text = siteJson(plan.song);
+      if (existing && text === existingText && !plan.media.length) {
+        writeWebsiteFile(ws, projectId, { sent: plan.sent });
+        return { status: "up-to-date", slug: plan.slug, changes: [], kept, summary: `Already up to date: the site has everything this song has here${kept.length ? ` (the website's own ${kept.join(", ")} kept)` : ""}.`, pageUrl, commitUrl: null };
+      }
+      const entries: { path: string; mode: "100644"; type: "blob"; sha: string }[] = [];
+      for (const job of plan.media) {
+        const data = await makeFile(job, tmp);
+        const b = await gh.call<{ sha: string }>("POST", "/git/blobs", { content: data.toString("base64"), encoding: "base64" });
+        entries.push({ path: job.dest, mode: "100644", type: "blob", sha: b.sha });
+      }
+      const jb = await gh.call<{ sha: string }>("POST", "/git/blobs", { content: Buffer.from(text, "utf8").toString("base64"), encoding: "base64" });
+      entries.push({ path: plan.file, mode: "100644", type: "blob", sha: jb.sha });
+      const newTree = await gh.call<{ sha: string }>("POST", "/git/trees", { base_tree: base.tree.sha, tree: entries });
+      const what = describeChanges(plan.changes, plan.isNew);
+      const commit = await gh.call<Commit>("POST", "/git/commits", { message: `Lyric Studio: publish ${song.title} (${what})`, tree: newTree.sha, parents: [head.object.sha] });
+      try {
+        await gh.call("PATCH", `/git/refs/heads/${encodeURIComponent(cfg.branch)}`, { sha: commit.sha, force: false });
+      } catch (e) {
+        if ((e as { status?: number }).status === 422 && attempt < 2) continue; // the site moved on meanwhile: redo on top of it
+        throw e;
+      }
+      const commitUrl = commit.html_url ?? `https://github.com/${cfg.repo}/commit/${commit.sha}`;
+      const summary = `Sent ${what}${kept.length ? `; kept the website's own ${kept.join(", ")}` : ""}. The page is live in about a minute.`;
+      writeWebsiteFile(ws, projectId, { sent: plan.sent, last: { at: (deps.now?.() ?? new Date()).toISOString(), summary, commitUrl, pageUrl } });
+      return { status: "published", slug: plan.slug, changes: plan.changes, kept, summary, pageUrl, commitUrl };
+    }
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+// ---- what Publish shows (local only: no network) --------------------------------------------------------------
+
+export type WebsiteView = {
+  ready: boolean; // a token is set
+  forThisArtist: boolean;
+  artist: string;
+  siteUrl: string;
+  pageUrl: string;
+  repo: string;
+  checklist: CheckItem[];
+  canPublish: boolean; // every required item is done
+  story: string;
+  behindTheScenes: string;
+  last: { at: string; summary: string; commitUrl: string | null } | null;
+};
+
+export function websiteView(ws: Workspace, projectId: string, env: NodeJS.ProcessEnv = process.env): WebsiteView {
+  const cfg = websiteConfig(env);
+  const s = songForSite(ws, projectId);
+  const checklist = publishChecklist(s);
+  const f = readWebsiteFile(ws, projectId);
+  return {
+    ready: !!cfg.token,
+    forThisArtist: s.artist === cfg.artist,
+    artist: cfg.artist,
+    siteUrl: cfg.url,
+    pageUrl: `${cfg.url}/songs/${s.slug}/`,
+    repo: cfg.repo,
+    checklist,
+    canPublish: !missingRequired(checklist).length,
+    story: f.story ?? "",
+    behindTheScenes: f.behindTheScenes ?? "",
+    last: f.last ? { at: f.last.at, summary: f.last.summary, commitUrl: f.last.commitUrl ?? null } : null,
+  };
+}
+
+// The Publish stage's line on the rail.
+export function publishStatus(view: Pick<WebsiteView, "forThisArtist" | "checklist" | "last" | "artist">): { text: string; tone: "done" | "todo" | "muted" } {
+  if (!view.forThisArtist) return { text: `The website is ${view.artist}'s`, tone: "muted" };
+  const missing = missingRequired(view.checklist).length;
+  if (missing) return { text: `${missing} to do`, tone: "todo" };
+  if (view.last) return { text: `Published ${new Date(view.last.at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`, tone: "done" };
+  return { text: "Ready to publish", tone: "todo" };
+}

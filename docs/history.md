@@ -4,6 +4,19 @@ _Moved from PROGRESS.md on 30 Oct 2026 (tidy-up), word for word. PROGRESS.md kee
 
 ## Steps done
 
+### Feeling per section (realism plan step 3) ✅ (to verify on the PC)
+- Lyrics Sync (Mini film songs): each section row gets **Feeling**: none, tender, longing, hope, joy, pride, defiance,
+  grief, calm, or your own word. Saved with the sections in song.json; the chips show it.
+- Prepare → Creation: each picture gets the same **Feeling** choice above its mood words (Paul, 25 Nov 2026: "what about
+  my workflow"): loose Midjourney pictures get a feeling too. On a shot it shows its section's until you choose another.
+- The app turns the word into small true-to-life face changes (eyes, brows, breath, chin), sent after the realism rules
+  with every Animate take (the picture's own feeling, else its shot's section) and singing clip (its lines' section). A
+  singing run that crosses into a section with another feeling turns halfway ("starts longing, then turns to hope").
+- Each take records `feeling` / `feelingTo` and shows it in its facts ("5 s · longing → hope · about $0.54"); a later
+  change remakes nothing; "none" sends exactly what was sent before.
+- Tests: packages/video/test/feelings.test.ts (10), sections.e2e.ts and pictures.e2e.ts (feeling checks).
+- Next (when Paul says): step 4, Scenes with automatic continuity references.
+
 ### Draft takes and Make final ✅ (to verify on the PC)
 - Paul's draft test (25 Nov 2026, BridetestUpscale.png): the draft upscaled with Video Upscaler Pro was "very close" to a
   full-quality take, and sharper in the face and lace, at $0.74 instead of $1.62 for 5 s. Paul picked it.

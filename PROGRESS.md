@@ -4,6 +4,37 @@
 
 _The most recent steps (keep about 5). Everything earlier, in full: docs/history.md._
 
+### Publish: the 5th stage sends a song to the website ✅ (to verify on the PC; needs the token once)
+Paul, 8 Dec 2026: "if i load once in videomaker and you can get the website to read these assets it is optimizing my
+time ... then we need a button to release to website too from the app"; then "a new button called Publish and inside
+to be publishable we'll need a checklist of social links, min a canva or reel or YT available, add optional a story
+about the song, inspiration etc."
+- The song page's rail has a 5th stage, **5 Publish** (globe), after Review. Its line: "N to do" / "Ready to publish"
+  / "Published 8 Dec". Only songs of WEBSITE_ARTIST (default Life Lyrics) can be published.
+- **The checklist**: needed: cover, lyrics (not for an instrumental), Spotify link, a Canvas, Reels or YouTube video
+  (a kept video in the app, or a YouTube link); recommended: Apple Music and YouTube links; optional: **The story**
+  and **Behind the scenes**, written right there (saved when the box is left, in .studio\website.json). Each missing
+  item has **Open** to the tab where it is fixed. **Publish** stays off until the needed ones are done.
+- **Publish** sends the song to the website's GitHub repo (laipaul/life-lyrics-website) in ONE commit: the page
+  content/songs/<slug>.json and its web-sized media in public/media/ (cover 1000 px, YouTube thumbnail 1280, Reels
+  cover 720, Canvas loop 540 px wide, silent H.264, made with FFmpeg). Netlify rebuilds the site by itself (about a
+  minute). The thumbnail, Reels cover and Canvas come from the newest APPROVED video of each platform, else the
+  newest kept one (never a try or a discarded one). Lyrics: "*" hook stanzas become [Chorus] (as the website's
+  importer). A story from the app sets storyStatus "final".
+- **Never lose a website edit** (per field): empty in the app = the site keeps its own; empty on the site, or still
+  what the app sent last time = the app's value goes up; changed in the website's admin since = Publish lists it
+  ("Changed on the website since the app last sent it") with **Keep the website's** / **Use the app's**, and sends
+  nothing until Paul picks. Media go up only when new or when the app's file changed. If the admin saved while the
+  app was sending, it starts again on top of it (the branch only moves forward). A click with nothing new: "Already
+  up to date".
+- Setup once: a fine-grained GitHub token (only the website repo, Contents read and write) as WEBSITE_GITHUB_TOKEN in
+  D:\videomaker\.env (Publish shows the steps). Optional WEBSITE_REPO, WEBSITE_BRANCH, WEBSITE_URL, WEBSITE_ARTIST.
+- Code: src/website.ts (pure: publishChecklist, planSiteSong, convertLyrics, slugify), src/node/website.ts
+  (songForSite, chosenVideo, publishToWebsite via the GitHub git data API, websiteView, publishStatus,
+  setWebsiteTexts), /api/songs/<id>/website (GET, PUT texts, POST publish), components/publish-stage.tsx, the stage
+  in song-stages.tsx. Tests: vitest website (11, with a stand-in GitHub), e2e website.e2e.ts (8 checks),
+  song-stages e2e updated (5 stages; 209 checks pass). Build passes.
+
 ### Timing script: the video model is told when the words land ✅ (to verify on the PC; Paul's test first)
 Paul, 6 Dec 2026 (from the TopView tutorial: "AI cannot hear the music, so hand it the timing"): option 1 only.
 - A video model gets the voice (singing) or nothing (Animate), so it guesses when words land and where the music
@@ -832,18 +863,6 @@ locked cards can't be edited").
   with Jennifer's face" and the cost uses its price (about $1.62 for 5 s; no Draft for this route yet). Nobody: as before.
   picture-character.ts; pictures.json "who" (the card id); test/picture-character.test.ts.
 
-### Feeling per section (realism plan step 3) ✅ (to verify on the PC)
-- Lyrics Sync (Mini film songs): each section row gets **Feeling**: none, tender, longing, hope, joy, pride, defiance,
-  grief, calm, or your own word. Saved with the sections in song.json; the chips show it.
-- Prepare → Creation: each picture gets the same **Feeling** choice above its mood words (Paul, 25 Nov 2026: "what about
-  my workflow"): loose Midjourney pictures get a feeling too. On a shot it shows its section's until you choose another.
-- The app turns the word into small true-to-life face changes (eyes, brows, breath, chin), sent after the realism rules
-  with every Animate take (the picture's own feeling, else its shot's section) and singing clip (its lines' section). A
-  singing run that crosses into a section with another feeling turns halfway ("starts longing, then turns to hope").
-- Each take records `feeling` / `feelingTo` and shows it in its facts ("5 s · longing → hope · about $0.54"); a later
-  change remakes nothing; "none" sends exactly what was sent before.
-- Tests: packages/video/test/feelings.test.ts (10), sections.e2e.ts and pictures.e2e.ts (feeling checks).
-- Next (when Paul says): step 4, Scenes with automatic continuity references.
 
 ## Nextgen sprint, step 2: Lip-sync readiness ✅ (to verify on the PC; thresholds to calibrate on your clips)
 - Sprint order: 1 Cast Library ✅ → **2 Lip-sync readiness ✅** → next: **LatentSync spike**, then **Take history**, then

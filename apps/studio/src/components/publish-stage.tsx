@@ -1,0 +1,263 @@
+"use client";
+
+// Publish (the song page's 5th stage, 8 Dec 2026, Paul's design): the song's page on the artist's website.
+// A checklist decides when the song can go up (required: cover, lyrics, Spotify link, a Canvas / Reels / YouTube
+// video; recommended: Apple Music and YouTube links; optional: the story and behind the scenes, written here), then
+// one button sends it (packages/video/src/node/website.ts). What was changed on the website's admin is never replaced
+// without asking: such fields are listed with "Keep the website's" / "Use the app's".
+import { Check, ChevronRight, Circle, ExternalLink, Globe, Loader2, Upload } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import type { CheckItem, Conflict } from "@lyric/video/website";
+
+import { useGoToTab } from "@/components/song-stages";
+import { Button } from "@/components/ui/button";
+import { api } from "@/lib/api";
+import { cn } from "@/lib/utils";
+
+type View = {
+  ready: boolean;
+  forThisArtist: boolean;
+  artist: string;
+  siteUrl: string;
+  pageUrl: string;
+  repo: string;
+  checklist: CheckItem[];
+  canPublish: boolean;
+  story: string;
+  behindTheScenes: string;
+  last: { at: string; summary: string; commitUrl: string | null } | null;
+};
+type Result =
+  | { status: "published" | "up-to-date"; summary: string; pageUrl: string; commitUrl: string | null }
+  | { status: "needs-choice"; conflicts: Conflict[]; pageUrl: string }
+  | { status: "not-ready"; missing: string[] };
+
+const host = (url: string) => url.replace(/^https?:\/\//, "");
+const when = (iso: string) => new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const short = (s: string, n = 160) => (s.length > n ? `${s.slice(0, n).trimEnd()}…` : s);
+const LEVELS = [
+  { level: "required", title: "Needed to publish" },
+  { level: "recommended", title: "Recommended" },
+  { level: "optional", title: "Optional" },
+] as const;
+
+export function PublishStage({ projectId }: { projectId: string }) {
+  const router = useRouter();
+  const goTo = useGoToTab();
+  const [view, setView] = useState<View | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<{ ok: boolean; text: string; pageUrl?: string } | null>(null);
+  const [conflicts, setConflicts] = useState<Conflict[] | null>(null);
+  const [useApp, setUseApp] = useState<Set<string>>(new Set());
+
+  const load = useCallback(async () => {
+    try {
+      const r = await api(`/api/songs/${projectId}/website`);
+      const d = (await r.json()) as View & { error?: string };
+      if (!r.ok || d.error) throw new Error(d.error ?? `The studio answered ${r.status}`);
+      setView(d);
+    } catch (e) {
+      setNote({ ok: false, text: (e as Error).message });
+    }
+  }, [projectId]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the song's Publish view, read once it is shown
+    void load();
+  }, [load]);
+
+  async function publish(decided = false) {
+    setBusy(true);
+    setNote(null);
+    try {
+      const r = await api(`/api/songs/${projectId}/website`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(decided ? { decided: true, replace: [...useApp] } : {}),
+      });
+      const d = (await r.json()) as Result & { error?: string };
+      if (!r.ok || d.error) throw new Error(d.error ?? `The studio answered ${r.status}`);
+      if (d.status === "needs-choice") {
+        setConflicts(d.conflicts);
+        setUseApp(new Set());
+        return;
+      }
+      setConflicts(null);
+      if (d.status === "not-ready") setNote({ ok: false, text: `Still needed: ${d.missing.join(", ")}.` });
+      else setNote({ ok: true, text: d.summary, pageUrl: d.pageUrl });
+      void load();
+      router.refresh(); // the rail's Publish status
+    } catch (e) {
+      setNote({ ok: false, text: (e as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!view) return note ? <p className="text-xs text-red-300">{note.text}</p> : null;
+  if (!view.forThisArtist) {
+    return (
+      <div data-publish-other-artist className="text-muted-foreground flex h-40 items-center justify-center rounded-xl border border-dashed text-sm">
+        The website ({host(view.siteUrl)}) is {view.artist}&apos;s: songs of other artists are not published there.
+      </div>
+    );
+  }
+
+  const missing = view.checklist.filter((i) => i.level === "required" && !i.done).length;
+  return (
+    <div data-publish className="flex max-w-4xl flex-col gap-5 pb-24">
+      <section className="bg-card flex flex-wrap items-center gap-3 rounded-xl border p-4">
+        <Globe className="text-brand size-5 shrink-0" />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <h2 className="font-display text-brand text-sm tracking-[0.14em] uppercase">
+            Website <span className="text-muted-foreground tracking-normal normal-case">· {host(view.siteUrl)}</span>
+          </h2>
+          <p className="text-muted-foreground text-xs">
+            {missing ? `${missing} thing${missing === 1 ? "" : "s"} still needed before this song can go on the website.` : "Ready: one click puts this song's page on your website (live in about a minute)."} What you change in the website&apos;s admin is never replaced without asking.
+          </p>
+        </div>
+        <a href={view.pageUrl} target="_blank" rel="noreferrer" className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-xs underline" data-publish-page>
+          The page <ExternalLink className="size-3" />
+        </a>
+        <Button onClick={() => publish(false)} disabled={busy || !view.ready || !view.canPublish} data-publish-button>
+          {busy ? <Loader2 className="animate-spin" /> : <Upload />} {busy ? "Publishing…" : "Publish"}
+        </Button>
+      </section>
+
+      {note ? (
+        <p data-publish-result={note.ok ? "ok" : "error"} className={note.ok ? "rounded-md border border-emerald-400/25 bg-emerald-400/5 p-3 text-sm text-emerald-200" : "rounded-md border border-red-400/30 bg-red-400/10 p-3 text-sm text-red-200"}>
+          {note.text}{" "}
+          {note.pageUrl ? (
+            <a href={note.pageUrl} target="_blank" rel="noreferrer" className="text-brand inline-flex items-center gap-1 underline">
+              Open the page <ExternalLink className="size-3" />
+            </a>
+          ) : null}
+        </p>
+      ) : view.last ? (
+        <p data-publish-last className="text-muted-foreground text-xs">
+          Last published {when(view.last.at)}: {view.last.summary}
+        </p>
+      ) : null}
+
+      {conflicts ? (
+        <section data-publish-conflicts className="flex flex-col gap-3 rounded-xl border border-amber-400/30 bg-amber-400/5 p-4">
+          <div>
+            <h3 className="text-sm font-medium text-amber-100">Changed on the website since the app last sent it</h3>
+            <p className="text-muted-foreground text-xs">Pick, for each one, which to keep. Nothing has been sent yet.</p>
+          </div>
+          <ul className="flex flex-col gap-3">
+            {conflicts.map((c) => {
+              const app = useApp.has(c.field);
+              const pick = (v: boolean) => setUseApp((s) => { const n = new Set(s); if (v) n.add(c.field); else n.delete(c.field); return n; });
+              return (
+                <li key={c.field} data-conflict={c.field} className="bg-card flex flex-col gap-2 rounded-lg border p-3 text-sm">
+                  <span className="font-medium capitalize">{c.label}</span>
+                  <div className="grid gap-2 md:grid-cols-2">
+                    {[{ v: false, title: "Keep the website's", text: c.site }, { v: true, title: "Use the app's", text: c.app }].map((o) => (
+                      <button key={o.title} type="button" onClick={() => pick(o.v)} data-conflict-pick={o.v ? "app" : "site"} aria-pressed={app === o.v} className={cn("flex flex-col gap-1 rounded-md border p-2 text-left text-xs", app === o.v ? "border-brand bg-brand/10" : "hover:bg-accent")}>
+                        <span className="font-medium">{o.title}</span>
+                        <span className="text-muted-foreground whitespace-pre-line">{short(o.text)}</span>
+                      </button>
+                    ))}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="flex gap-2">
+            <Button onClick={() => publish(true)} disabled={busy} data-publish-decided>
+              {busy ? <Loader2 className="animate-spin" /> : <Upload />} Publish with these choices
+            </Button>
+            <Button variant="ghost" onClick={() => setConflicts(null)} disabled={busy}>
+              Cancel
+            </Button>
+          </div>
+        </section>
+      ) : null}
+
+      {!view.ready ? (
+        <div data-publish-setup className="text-muted-foreground rounded-md border border-dashed p-3 text-xs leading-relaxed">
+          <p className="text-foreground mb-1 font-medium">One-time setup: let the app write to your website</p>
+          <ol className="list-decimal space-y-0.5 pl-4">
+            <li>
+              On GitHub: Settings → Developer settings → Fine-grained tokens → Generate new token. Repository access: only <code>{view.repo}</code>. Permissions: Contents → Read and write.
+            </li>
+            <li>
+              Add a line <code>WEBSITE_GITHUB_TOKEN=…</code> with that token to the file <code>D:\videomaker\.env</code> (not .env.example, which comes from GitHub).
+            </li>
+            <li>Restart Lyric Studio. The Publish button turns on once the checklist is done.</li>
+          </ol>
+        </div>
+      ) : null}
+
+      <section data-publish-checklist className="grid gap-4 md:grid-cols-3">
+        {LEVELS.map(({ level, title }) => (
+          <div key={level} className="bg-card flex flex-col gap-2 rounded-xl border p-3">
+            <h3 className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">{title}</h3>
+            <ul className="flex flex-col gap-2">
+              {view.checklist.filter((i) => i.level === level).map((i) => (
+                <li key={i.id} data-check={i.id} data-done={i.done} className="flex items-start gap-2 text-sm">
+                  {i.done ? <Check className="mt-0.5 size-4 shrink-0 text-emerald-300" /> : <Circle className={cn("mt-0.5 size-4 shrink-0", level === "required" ? "text-amber-300" : "text-muted-foreground")} />}
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className={cn(!i.done && level === "required" && "text-amber-100")}>{i.label}</span>
+                    {!i.done ? <span className="text-muted-foreground text-xs">{i.hint}</span> : null}
+                  </span>
+                  {!i.done && i.tab ? (
+                    <Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => goTo(i.tab!)} data-check-fix={i.id}>
+                      Open <ChevronRight />
+                    </Button>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </section>
+
+      <StoryBox projectId={projectId} field="story" title="The story" hint="What the song is about, what inspired it. Shown on the song's page." initial={view.story} onSaved={load} />
+      <StoryBox projectId={projectId} field="behindTheScenes" title="Behind the scenes" hint="How it was written, recorded or filmed." initial={view.behindTheScenes} onSaved={load} />
+    </div>
+  );
+}
+
+// A text for the website, saved when the box is left (like every setting of the song).
+function StoryBox({ projectId, field, title, hint, initial, onSaved }: { projectId: string; field: "story" | "behindTheScenes"; title: string; hint: string; initial: string; onSaved: () => void }) {
+  const [text, setText] = useState(initial);
+  const saved = useRef(initial);
+  const [note, setNote] = useState<string | null>(null);
+  async function save() {
+    if (text === saved.current) return;
+    try {
+      const r = await api(`/api/songs/${projectId}/website`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ [field]: text }) });
+      const d = (await r.json()) as { error?: string };
+      if (!r.ok || d.error) throw new Error(d.error ?? `The studio answered ${r.status}`);
+      saved.current = text;
+      setNote("Saved. It goes to the website with the next Publish.");
+      onSaved();
+    } catch (e) {
+      setNote((e as Error).message);
+    }
+  }
+  return (
+    <section className="flex flex-col gap-1.5" data-story-box={field}>
+      <label className="flex flex-col gap-0.5">
+        <span className="text-sm font-medium">
+          {title} <span className="text-muted-foreground text-xs font-normal">· optional</span>
+        </span>
+        <span className="text-muted-foreground text-xs">{hint}</span>
+      </label>
+      <textarea
+        value={text}
+        onChange={(e) => (setText(e.target.value), setNote(null))}
+        onBlur={save}
+        rows={field === "story" ? 6 : 4}
+        maxLength={20000}
+        data-story-input={field}
+        className="bg-background border-input focus-visible:ring-brand/40 rounded-md border px-3 py-2 text-sm leading-relaxed outline-none focus-visible:ring-2"
+        placeholder={field === "story" ? "It began with a coffee cup turned toward her…" : "Written at the piano in one evening…"}
+      />
+      {note ? <span className="text-muted-foreground text-xs" data-story-note={field}>{note}</span> : null}
+    </section>
+  );
+}

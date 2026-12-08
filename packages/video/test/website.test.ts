@@ -1,0 +1,233 @@
+// Publish to website (8 Dec 2026): a song goes to the artist's website repo in one commit, filling only empty fields.
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+import { openWorkspace, project as projectTable, storedPath, type Workspace } from "@lyric/db";
+import { eq } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+import { findOrCreateSongProject, readRecipe, songPathsById, writeRecipe } from "../src/node";
+import { publishToWebsite, publishStatus, setWebsiteTexts, websiteView } from "../src/node/website";
+import { convertLyrics, describeChanges, missingRequired, noLastSent, planSiteSong, publishChecklist, slugify, type SiteSong } from "../src/website";
+import { makeSong } from "./media-helpers";
+
+const M = (path: string, hash = "h1") => ({ path, hash });
+
+describe("the site's song (pure)", () => {
+  it("slugs like the website", () => {
+    expect(slugify("We're Beautiful")).toBe("were-beautiful");
+    expect(slugify("Café & Moi")).toBe("cafe-and-moi");
+  });
+  it("turns hook lines into [Chorus] stanzas, and later stanzas starting the same way", () => {
+    const raw = "I walk in\nthe light\n\n* Today is yours\nand mine\n\nverse two\n\nToday is yours\nagain";
+    expect(convertLyrics(raw)).toBe("I walk in\nthe light\n\n[Chorus]\nToday is yours\nand mine\n\nverse two\n\n[Chorus]\nToday is yours\nagain");
+  });
+  it("the checklist: cover, lyrics, Spotify and a video are required", () => {
+    const empty = publishChecklist({ title: "A", artist: "Life Lyrics" });
+    expect(missingRequired(empty).map((i) => i.id)).toEqual(["cover", "lyrics", "spotify", "video"]);
+    const full = publishChecklist({ title: "A", artist: "Life Lyrics", cover: M("/c.jpg"), lyrics: "la", links: [{ service: "spotify", url: "s" }], canvas: M("/v1.mp4") });
+    expect(missingRequired(full)).toEqual([]);
+    expect(full.filter((i) => !i.done).map((i) => `${i.id}:${i.level}`)).toEqual(["apple:recommended", "youtube:recommended", "story:optional", "behindTheScenes:optional"]);
+    const withLink = publishChecklist({ title: "A", artist: "Life Lyrics", links: [{ service: "youtube", url: "y" }] });
+    expect(withLink.find((i) => i.id === "video")!.done).toBe(true); // a posted YouTube video counts
+    expect(publishChecklist({ title: "A", artist: "Life Lyrics", instrumental: true }).some((i) => i.id === "lyrics")).toBe(false);
+  });
+  it("fills empty fields, keeps what was changed on the website and asks about it", () => {
+    const existing: SiteSong = { title: "Wedding Day", slug: "wedding-day", story: "Typed in the admin", lyrics: "", cover: "/media/covers/wedding-day.jpg", links: { spotify: "https://open.spotify.com/track/mine", apple: "" }, reels: [] };
+    const plan = planSiteSong(
+      { title: "Wedding Day", artist: "Life Lyrics", ep: "Perfect Day", lyrics: "* Hello\nworld", story: "From the app", links: [{ service: "spotify", url: "https://open.spotify.com/track/app" }, { service: "appleMusic", url: "https://music.apple.com/x" }], cover: M("/c.jpg"), canvas: M("/v1.mp4") },
+      existing,
+      (p) => p === "public/media/video/wedding-day-loop.mp4" || p === "public/media/covers/wedding-day.jpg",
+    );
+    expect(plan.song.story).toBe("Typed in the admin");
+    expect(plan.song.links?.spotify).toBe("https://open.spotify.com/track/mine");
+    expect(plan.conflicts.map((c) => c.field)).toEqual(["links.spotify", "story"]);
+    expect(plan.song.links?.apple).toBe("https://music.apple.com/x");
+    expect(plan.song.lyrics).toBe("[Chorus]\nHello\nworld");
+    expect(plan.song.motion).toBe("/media/video/wedding-day-loop.mp4");
+    expect(plan.media).toEqual([]); // the cover and the loop are on the site already
+    expect(plan.changes).toEqual(["release", "lyrics", "Apple Music link", "Canvas loop"]);
+    expect(describeChanges(plan.changes, false)).toBe("release, lyrics, Apple Music link and Canvas loop");
+
+    const replaced = planSiteSong({ title: "Wedding Day", artist: "Life Lyrics", story: "From the app" }, existing, () => true, noLastSent(), new Set(["story"]));
+    expect(replaced.song).toMatchObject({ story: "From the app", storyStatus: "final" });
+    expect(replaced.conflicts).toEqual([]);
+  });
+  it("updates what the app sent before, unless it was changed on the website since", () => {
+    const first = planSiteSong({ title: "A", artist: "Life Lyrics", story: "v1" }, null, () => false);
+    const site = first.song;
+    const second = planSiteSong({ title: "A", artist: "Life Lyrics", story: "v2" }, site, () => true, first.sent);
+    expect(second.song.story).toBe("v2");
+    expect(second.conflicts).toEqual([]);
+    const edited = planSiteSong({ title: "A", artist: "Life Lyrics", story: "v2" }, { ...site, story: "v1, edited on the site" }, () => true, first.sent);
+    expect(edited.conflicts.map((c) => c.field)).toEqual(["story"]);
+    expect(edited.song.story).toBe("v1, edited on the site");
+  });
+  it("media: new files go up, a changed file goes up again, another file on the site is asked about", () => {
+    const first = planSiteSong({ title: "Just Your Hand", artist: "Life Lyrics", cover: M("/c.jpg", "aaa") }, null, () => false);
+    expect(first.isNew).toBe(true);
+    expect(first.file).toBe("content/songs/just-your-hand.json");
+    expect(first.song).toMatchObject({ published: true, storyStatus: "draft", cover: "/media/covers/just-your-hand.jpg", credits: "Music and lyrics: Life Lyrics" });
+    expect(first.media).toEqual([{ kind: "image", src: "/c.jpg", dest: "public/media/covers/just-your-hand.jpg", width: 1000 }]);
+    const same = planSiteSong({ title: "Just Your Hand", artist: "Life Lyrics", cover: M("/c.jpg", "aaa") }, first.song, () => true, first.sent);
+    expect(same.media).toEqual([]);
+    const changed = planSiteSong({ title: "Just Your Hand", artist: "Life Lyrics", cover: M("/c.jpg", "bbb") }, first.song, () => true, first.sent);
+    expect(changed.media.map((m) => m.dest)).toEqual(["public/media/covers/just-your-hand.jpg"]);
+    expect(changed.changes).toEqual(["new cover"]);
+    const other = planSiteSong({ title: "Just Your Hand", artist: "Life Lyrics", cover: M("/c.jpg", "bbb") }, { ...first.song, cover: "/media/uploads/admin.jpg" }, () => true, first.sent);
+    expect(other.conflicts.map((c) => c.field)).toEqual(["cover"]);
+    expect(other.song.cover).toBe("/media/uploads/admin.jpg");
+  });
+});
+
+// A small stand-in for GitHub's git data API.
+function fakeGitHub(files: Record<string, string>) {
+  let n = 0;
+  const sha = () => `sha${++n}`;
+  const blobs = new Map<string, string>(); // sha -> base64
+  const trees = new Map<string, Map<string, string>>(); // tree sha -> path -> blob sha
+  const commits = new Map<string, { tree: string; parents: string[]; message: string }>();
+  const t0 = new Map<string, string>();
+  for (const [p, text] of Object.entries(files)) { const s = sha(); blobs.set(s, Buffer.from(text).toString("base64")); t0.set(p, s); }
+  const tree0 = sha(); trees.set(tree0, t0);
+  let head = sha(); commits.set(head, { tree: tree0, parents: [], message: "start" });
+  const state = { calls: [] as string[], moveHeadOnce: false, get head() { return head; }, commits, blobs, trees,
+    file(p: string) { const s = trees.get(commits.get(head)!.tree)!.get(p); return s ? Buffer.from(blobs.get(s)!, "base64").toString("utf8") : null; },
+    edit(p: string, text: string) { // someone edits on the website's admin
+      const t = new Map(trees.get(commits.get(head)!.tree)!); const b = sha(); blobs.set(b, Buffer.from(text).toString("base64")); t.set(p, b);
+      const ts = sha(); trees.set(ts, t); const c = sha(); commits.set(c, { tree: ts, parents: [head], message: "admin" }); head = c;
+    } };
+  const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+  const fetch = (async (url: string, init?: RequestInit) => {
+    const route = url.replace("https://api.github.com/repos/laipaul/life-lyrics-website", "");
+    const method = init?.method ?? "GET";
+    state.calls.push(`${method} ${route}`);
+    const body = init?.body ? JSON.parse(String(init.body)) : null;
+    if ((init?.headers as Record<string, string>).Authorization !== "Bearer tok") return json({ message: "Bad credentials" }, 401);
+    if (method === "GET" && route === "/git/ref/heads/main") return json({ object: { sha: head } });
+    let m = /^\/git\/commits\/(\w+)$/.exec(route);
+    if (method === "GET" && m) return json({ sha: m[1], tree: { sha: commits.get(m[1])!.tree } });
+    m = /^\/git\/trees\/(\w+)\?recursive=1$/.exec(route);
+    if (method === "GET" && m) return json({ tree: [...trees.get(m[1])!].map(([p, s]) => ({ path: p, type: "blob", sha: s })) });
+    m = /^\/git\/blobs\/(\w+)$/.exec(route);
+    if (method === "GET" && m) return json({ content: blobs.get(m[1]), encoding: "base64" });
+    if (method === "POST" && route === "/git/blobs") { const s = sha(); blobs.set(s, body.content); return json({ sha: s }); }
+    if (method === "POST" && route === "/git/trees") {
+      const t = new Map(trees.get(body.base_tree)!); for (const e of body.tree) t.set(e.path, e.sha);
+      const s = sha(); trees.set(s, t); return json({ sha: s });
+    }
+    if (method === "POST" && route === "/git/commits") { const s = sha(); commits.set(s, { tree: body.tree, parents: body.parents, message: body.message }); return json({ sha: s, tree: { sha: body.tree } }); }
+    if (method === "PATCH" && route === "/git/refs/heads/main") {
+      if (state.moveHeadOnce) { state.moveHeadOnce = false; state.edit("content/site.json", "{\"changed\":true}\n"); }
+      if (commits.get(body.sha)!.parents[0] !== head) return json({ message: "Update is not a fast forward" }, 422);
+      head = body.sha; return json({ object: { sha: head } });
+    }
+    return json({ message: "Not Found" }, 404);
+  }) as typeof globalThis.fetch;
+  return { fetch, state };
+}
+
+const root = mkdtempSync(path.join(os.tmpdir(), "lyric-website-"));
+const previous = process.env.WORKSPACE_DIR;
+let ws: Workspace;
+let id = "";
+const env = { WEBSITE_GITHUB_TOKEN: "tok" };
+const media = async () => Buffer.from("JPEGDATA");
+
+beforeAll(async () => {
+  const wsDir = path.join(root, "workspace");
+  process.env.WORKSPACE_DIR = wsDir;
+  ws = openWorkspace(wsDir);
+  const file = path.join(root, "Wedding Day.wav");
+  makeSong(file, 4);
+  id = (await findOrCreateSongProject(ws, file)).project.id;
+  const paths = songPathsById(ws, id);
+  writeFileSync(paths.lyricsTxt, "Morning light\non your face\n\n* And today is yours\ntoo\n");
+  const cover = path.join(paths.root, "cover.jpg");
+  execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "color=c=pink:s=64x64", "-frames:v", "1", cover]);
+  ws.db.update(projectTable).set({ cover_path: storedPath(ws, cover) }).where(eq(projectTable.id, id)).run();
+  writeRecipe(paths.recipe!, { ...readRecipe(paths.recipe!), ep: "Perfect Day", links: [{ service: "spotify", url: "https://open.spotify.com/track/abc" }] });
+});
+afterAll(() => {
+  ws?.close();
+  if (previous === undefined) delete process.env.WORKSPACE_DIR;
+  else process.env.WORKSPACE_DIR = previous;
+  rmSync(root, { recursive: true, force: true });
+});
+
+describe("publishToWebsite", () => {
+  const go = (gh: ReturnType<typeof fakeGitHub>, choice = {}, e: Record<string, string> = env) => publishToWebsite(ws, id, choice, { env: e, fetch: gh.fetch, media });
+
+  it("the checklist says what is missing, and the button waits for it", async () => {
+    const v = websiteView(ws, id, {});
+    expect(v.ready).toBe(false);
+    expect(v.forThisArtist).toBe(true);
+    expect(v.pageUrl).toBe("https://lifelyricsmusic.com/songs/wedding-day/");
+    expect(missingRequired(v.checklist).map((i) => i.id)).toEqual(["video"]);
+    expect(v.canPublish).toBe(false);
+    expect(publishStatus(v)).toEqual({ text: "1 to do", tone: "todo" });
+    expect(await go(fakeGitHub({}))).toEqual({ status: "not-ready", missing: ["A Canvas, Reels or YouTube video"] });
+    // A posted YouTube video counts as the song's video.
+    const paths = songPathsById(ws, id);
+    const r = readRecipe(paths.recipe!);
+    writeRecipe(paths.recipe!, { ...r, links: [...(r.links ?? []), { service: "youtube", url: "https://youtu.be/abc" }] });
+    expect(websiteView(ws, id, env).canPublish).toBe(true);
+    expect(publishStatus(websiteView(ws, id, env)).text).toBe("Ready to publish");
+  });
+
+  it("sends nothing without a token, and names a refused token in plain words", async () => {
+    await expect(go(fakeGitHub({}), {}, {})).rejects.toThrow(/WEBSITE_GITHUB_TOKEN/);
+    await expect(go(fakeGitHub({}), {}, { WEBSITE_GITHUB_TOKEN: "wrong" })).rejects.toThrow(/refused the token/);
+  });
+
+  it("a new song: one commit with the page and its cover; the next click has nothing to send", async () => {
+    const gh = fakeGitHub({ "content/site.json": "{}\n" });
+    const r = await go(gh);
+    expect(r.status).toBe("published");
+    if (r.status !== "published") return;
+    expect(r.changes).toEqual(["release", "lyrics", "Spotify link", "YouTube link", "cover"]);
+    const page = JSON.parse(gh.state.file("content/songs/wedding-day.json")!);
+    expect(page).toMatchObject({ title: "Wedding Day", release: "Perfect Day", cover: "/media/covers/wedding-day.jpg", links: { spotify: "https://open.spotify.com/track/abc", youtube: "https://youtu.be/abc" }, source: { lyricStudio: "Life Lyrics/Wedding Day" } });
+    expect(page.lyrics).toBe("Morning light\non your face\n\n[Chorus]\nAnd today is yours\ntoo");
+    expect(gh.state.file("public/media/covers/wedding-day.jpg")).toBe("JPEGDATA");
+    expect(gh.state.commits.get(gh.state.head)!.message).toBe("Lyric Studio: publish Wedding Day (a new page with release, lyrics, Spotify link, YouTube link and cover)");
+    expect(publishStatus(websiteView(ws, id, env)).text).toMatch(/^Published /);
+    expect((await go(gh)).status).toBe("up-to-date");
+
+    // The story written in Publish goes up; written again, it replaces the one the app sent.
+    setWebsiteTexts(ws, id, { story: "It began with a coffee cup." });
+    await go(gh);
+    expect(JSON.parse(gh.state.file("content/songs/wedding-day.json")!)).toMatchObject({ story: "It began with a coffee cup.", storyStatus: "final" });
+    setWebsiteTexts(ws, id, { story: "It began with a coffee cup, turned toward her." });
+    const again = await go(gh);
+    expect(again.status === "published" && again.changes).toEqual(["story"]);
+
+    // Changed in the website's admin since: Paul picks.
+    const page2 = JSON.parse(gh.state.file("content/songs/wedding-day.json")!);
+    gh.state.edit("content/songs/wedding-day.json", JSON.stringify({ ...page2, story: "Edited in the admin" }, null, 2) + "\n");
+    setWebsiteTexts(ws, id, { story: "A third version", behindTheScenes: "Recorded at night." });
+    const ask = await go(gh);
+    expect(ask.status).toBe("needs-choice");
+    expect(ask.status === "needs-choice" && ask.conflicts.map((c) => [c.field, c.site, c.app])).toEqual([["story", "Edited in the admin", "A third version"]]);
+    const keep = await go(gh, { decided: true, replace: [] });
+    expect(keep.status === "published" && keep.kept).toEqual(["story"]);
+    expect(JSON.parse(gh.state.file("content/songs/wedding-day.json")!)).toMatchObject({ story: "Edited in the admin", behindTheScenes: "Recorded at night." });
+    await go(gh, { decided: true, replace: ["story"] });
+    expect(JSON.parse(gh.state.file("content/songs/wedding-day.json")!).story).toBe("A third version");
+  });
+
+  it("an admin save while sending: starts again on top of it, losing nothing", async () => {
+    const gh = fakeGitHub({ "content/site.json": "{}\n" });
+    gh.state.moveHeadOnce = true;
+    const r = await go(gh, { decided: true });
+    expect(r.status).toBe("published");
+    expect(gh.state.file("content/site.json")).toBe("{\"changed\":true}\n");
+    expect(gh.state.file("content/songs/wedding-day.json")).toContain("Perfect Day");
+  });
+
+  it("a song of another artist is not sent", async () => {
+    await expect(go(fakeGitHub({}), {}, { ...env, WEBSITE_ARTIST: "Pômé" })).rejects.toThrow(/website is Pômé's/);
+  });
+});
