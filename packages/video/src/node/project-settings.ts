@@ -164,6 +164,26 @@ export function setSongEp(ws: Workspace, projectId: string, ep: string | undefin
   writeRecipe(paths.recipe, next);
 }
 
+// The song's release date (song.json "released", YYYY-MM-DD; Song Details), or undefined.
+export function songReleased(ws: Workspace, projectId: string): string | undefined {
+  const paths = songPathsById(ws, projectId);
+  try {
+    return (paths.recipe ? readRecipe(paths.recipe).released : undefined) || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function setSongReleased(ws: Workspace, projectId: string, date: string | undefined): void {
+  const paths = songPathsById(ws, projectId);
+  if (!paths.recipe) throw new Error("This song has no folder yet: run the migration first (pnpm songs:migrate).");
+  if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error(`The release date must look like 2025-07-25 (got ${date}).`);
+  const next = { ...readRecipe(paths.recipe) };
+  if (date) next.released = date;
+  else delete next.released;
+  writeRecipe(paths.recipe, next);
+}
+
 // The shared collections a song uses: song.json, else the one it used last time.
 export function songCollections(ws: Workspace, projectId: string): string[] {
   const paths = songPathsById(ws, projectId);

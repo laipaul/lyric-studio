@@ -22,7 +22,7 @@ import { activeLyricLine, applyTextCase, layoutLyric } from "./lyrics";
 import { kenBurnsAt } from "./photo";
 import { loopBlendOpacity, photoLoopProgress } from "./canvas";
 import { dipOpacity, endDimOpacity } from "./transitions";
-import { beatPulse, coverMotionAt, endScreenAreaAt, logoOpacity, moodAt, stillOpacity, type Rgba } from "./youtube";
+import { beatPulse, bokehAt, coverMotionAt, endScreenAreaAt, logoOpacity, moodAt, stillOpacity, type Rgba } from "./youtube";
 import { COVER_CENTRE_X, coverSide } from "./youtube-layout";
 
 const LOGO_FADE_FRAMES = 15; // 0.5 s
@@ -294,6 +294,39 @@ function CoverLayout({ cover, mediaBaseUrl, format, mood }: { cover: NonNullable
       >
         <Img src={src} style={cover_} />
       </div>
+      {cover.lights ? <BokehLights lights={cover.lights} height={format.height} /> : null}
+    </AbsoluteFill>
+  );
+}
+
+// Floating bokeh lights over the cover side: soft radial gradients (no CSS blur, so rendering stays
+// fast), screen-blended, a little brighter on each beat.
+function BokehLights({ lights, height }: { lights: NonNullable<NonNullable<LyricVideoProps["cover"]>["lights"]>; height: number }) {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const pulse = beatPulse(frame, lights.beatFrames);
+  return (
+    <AbsoluteFill data-bokeh style={{ pointerEvents: "none", mixBlendMode: "screen" }}>
+      {lights.list.map((l, i) => {
+        const p = bokehAt(l, frame / fps, height, pulse);
+        if (p.opacity <= 0.003) return null;
+        const c = l.colour.join(",");
+        return (
+          <div
+            key={i}
+            style={{
+              position: "absolute",
+              left: p.x - l.r,
+              top: p.y - l.r,
+              width: l.r * 2,
+              height: l.r * 2,
+              borderRadius: "50%",
+              opacity: p.opacity,
+              background: `radial-gradient(circle, rgba(${c},1) 0%, rgba(${c},0.75) 38%, rgba(${c},0.25) 68%, rgba(${c},0) 100%)`,
+            }}
+          />
+        );
+      })}
     </AbsoluteFill>
   );
 }

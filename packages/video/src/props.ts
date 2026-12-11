@@ -3,7 +3,7 @@ import type { BreatheProps } from "./effects/breathe";
 import type { FontFileRef } from "./font-files";
 import type { KenBurns } from "./photo";
 import type { EffectChoice } from "./effects/types";
-import type { CoverDrift, MoodSegment } from "./youtube";
+import type { BokehLight, CoverDrift, MoodSegment } from "./youtube";
 import type { Format, LyricArea, SafeZone } from "./platform";
 import type { PictureProps } from "./picture";
 
@@ -159,7 +159,8 @@ export type LyricVideoProps = {
   layout?: "vertical" | "cover" | "stills" | "clips" | "background"; // background: no clips, no cover (the theme's background)
   // Cover layout: the square cover on the left; backgroundSrc = the cover blurred and darkened in
   // advance; drift = its slow movement (px), the background moving the opposite way (parallax).
-  cover?: { src: string; zoomFrom: number; zoomTo: number; backgroundSrc?: string; drift?: CoverDrift; parallax?: number } | null;
+  // lights = soft bokeh lights floating over the cover side (never behind the lyrics), brighter on the beats.
+  cover?: { src: string; zoomFrom: number; zoomTo: number; backgroundSrc?: string; drift?: CoverDrift; parallax?: number; lights?: { list: BokehLight[]; beatFrames: number[] } } | null;
   stills?: StillProps[]; // stills layout: one picture per lyric section, crossfaded on downbeats
   titleOverlay?: TitleOverlayProps | null; // song title + artist over the opening seconds (manifests before the textboard)
   textCards?: TextCardProps[]; // the textboard's title / byline / tagline cards

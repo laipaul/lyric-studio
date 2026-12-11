@@ -70,4 +70,13 @@ describe("sorting", () => {
     expect(sortSongs(songs, "title").map((s) => s.title)).toEqual(["A Heart For Two", "Love Is A Good Thing", "these empty roads"]);
     expect(sortSongs(songs, "added").map((s) => s.title)).toEqual(["A Heart For Two", "these empty roads", "Love Is A Good Thing"]);
   });
+  it("release date: newest first, songs without a date last (by title)", () => {
+    const dated = [
+      { title: "Zed", createdAt: "2026-10-01T00:00:00Z", lastRun: null, released: null },
+      { title: "Old", createdAt: "2026-10-01T00:00:00Z", lastRun: null, released: "2024-12-30" },
+      { title: "Alpha", createdAt: "2026-10-01T00:00:00Z", lastRun: null, released: null },
+      { title: "New", createdAt: "2026-10-01T00:00:00Z", lastRun: null, released: "2026-06-19" },
+    ];
+    expect(sortSongs(dated, "released").map((s) => s.title)).toEqual(["New", "Old", "Alpha", "Zed"]);
+  });
 });

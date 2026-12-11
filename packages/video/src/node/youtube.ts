@@ -22,6 +22,7 @@ import type { LyricVideoProps, StillProps } from "../props";
 import { COVER_DRIFT, COVER_LYRICS_LEFT, COVER_NEXT_LINE_SCALE, COVER_TEXT_SCALE, coverSide, PARALLAX } from "../youtube-layout";
 import {
   assignStills,
+  bokehLights,
   coverDrift,
   endScreenLayout,
   logoPlacement,
@@ -185,6 +186,7 @@ export function youtubeExtras(o: {
             ...(o.coverBackground ? { backgroundSrc: o.coverBackground } : {}),
             drift: coverDrift(mulberry32((o.seed * 7919 + 977) >>> 0), coverSide(format), COVER_DRIFT),
             parallax: PARALLAX,
+            lights: { list: bokehLights(mulberry32((o.seed * 6007 + 4241) >>> 0), format, Math.round(format.width * COVER_LYRICS_LEFT)), beatFrames },
           }
         : null,
     // Cover layout: active line +18%, next line +10% (compared with Step 5g.2).

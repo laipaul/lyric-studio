@@ -26,7 +26,7 @@ import { choiceText, DEFAULT_HOOK_EFFECT, DEFAULT_VERSE_EFFECT, parseEffectChoic
 import { DEFAULT_BRAND, type Brand } from "./brand";
 import { checkPerPlatform, isPlatformField, isWeight, SHOT_LENGTH_VALUES, PLATFORM_FIELDS, type PerPlatform, type PlatformField } from "./per-platform";
 
-export const RECIPE_FIELDS = ["verseEffect", "hookEffect", "verseFont", "hookFont", "verseWeight", "hookWeight", "verseItalic", "hookItalic", "accentColour", "shotLength", "tempo", "collections", "platforms", "variations", "section", "length", "ending", "transitions", "paceShift", "readability", "breathe", "heldGlow", "chorusLift", "shine", "emphasis", "titleOpening", "tagline", "ep", "youtubeLayout", "textColour", "grade", "vignette", "grain", "textBacking", "fallback", "fallbackColour", "gradeCanvas", "titleStyle", "titleWarp", "hookCard", "hookCardStyle", "endCard", "endCardStyle", "hookText", "endText", "textLayout", "lineShape", "lineBuild", "finalHook"] as const;
+export const RECIPE_FIELDS = ["verseEffect", "hookEffect", "verseFont", "hookFont", "verseWeight", "hookWeight", "verseItalic", "hookItalic", "accentColour", "shotLength", "tempo", "collections", "platforms", "variations", "section", "length", "ending", "transitions", "paceShift", "readability", "breathe", "heldGlow", "chorusLift", "shine", "emphasis", "titleOpening", "tagline", "ep", "released", "youtubeLayout", "textColour", "grade", "vignette", "grain", "textBacking", "fallback", "fallbackColour", "gradeCanvas", "titleStyle", "titleWarp", "hookCard", "hookCardStyle", "endCard", "endCardStyle", "hookText", "endText", "textLayout", "lineShape", "lineBuild", "finalHook"] as const;
 export type RecipeField = (typeof RECIPE_FIELDS)[number];
 
 export type RecipeValues = {
@@ -58,6 +58,7 @@ export type RecipeValues = {
   transitions: TransitionStyle; // between shots: "auto" (the app chooses cuts, dissolves and dips from the music), "crisp" (cuts), "flowing" (dissolves)
   ending: EndingChoice; // Reels / TikTok / Shorts: "auto" (the app chooses: tight loop, soft fade or ring-out), or one of them
   ep: string;
+  released: string; // the release date (YYYY-MM-DD), part of the song's identity (Song Details); empty: not released / unknown
   youtubeLayout: "cover" | "stills" | "clips";
   // The theme's picture (src/picture.ts): drawn over the clips and around the words, never changing a clip.
   textColour: string; // #RRGGBB: the lyrics' colour (the accent stays for highlights, glow, the hook's touches)
@@ -107,7 +108,7 @@ export const RECIPE_HELP =
   "(a brand change does not reach them, and Generate cannot change them for one run). Fields: verseEffect, hookEffect " +
   '("glide", "soft-blur:subtle", ...), verseFont, hookFont, verseWeight / hookWeight (400 = regular, 600 = semibold, 700 = bold), verseItalic / hookItalic (true / false), accentColour ("#E8A3B5"), shotLength ("auto" = the app chooses from the song and your clips; or "1", "2", "4", "8" bars per shot, "story": 2 bars on hooks, 4 on verses, never under 3 s, or "rate": the cut rate), tempo (the real BPM of this song when the detected one is wrong, e.g. 92), collections (shared collections used ' +
   'with the clips in clips\\), platforms (["reels", "youtube"]), variations ({ "reels": 3 }), section ("auto", "full", ' +
-  '"0:11-1:10"), length (seconds an "auto" section aims for, e.g. 90; empty = Automatic: the app picks a finished phrase within the platform range), transitions ("auto" = the app chooses cuts, dissolves and dips from the music; "crisp" = cuts; "flowing" = dissolves), paceShift (bars added to the automatic pacing, e.g. 1 = calmer; set by the reactions), readability ("auto" = the app adds a soft dark band behind the lyrics when the clips are bright behind them; "strong" = always; "normal" = never), titleOpening ("on" = the title, byline and tagline before the first hook on Reels, TikTok and Shorts), tagline (a short line under the title; empty = none), ending ("auto" = the app chooses how a Reel / TikTok / Short ends: a tight loop, a soft fade or a ring-out; or "loop", "fade", "ring-out"), ep, youtubeLayout ("cover", "stills", "clips"). perPlatform: values for one platform only, e.g. ' +
+  '"0:11-1:10"), length (seconds an "auto" section aims for, e.g. 90; empty = Automatic: the app picks a finished phrase within the platform range), transitions ("auto" = the app chooses cuts, dissolves and dips from the music; "crisp" = cuts; "flowing" = dissolves), paceShift (bars added to the automatic pacing, e.g. 1 = calmer; set by the reactions), readability ("auto" = the app adds a soft dark band behind the lyrics when the clips are bright behind them; "strong" = always; "normal" = never), titleOpening ("on" = the title, byline and tagline before the first hook on Reels, TikTok and Shorts), tagline (a short line under the title; empty = none), ending ("auto" = the app chooses how a Reel / TikTok / Short ends: a tight loop, a soft fade or a ring-out; or "loop", "fade", "ring-out"), ep, released (the release date, "2025-07-25"), youtubeLayout ("cover", "stills", "clips"). perPlatform: values for one platform only, e.g. ' +
   '{ "youtube": { "verseEffect": "cinematic-fade" } } (verseEffect, hookEffect, verseFont, hookFont, accentColour, section, length), e.g. { "reels": { "length": 90 }, "tiktok": { "length": 30 } }. ' +
   'Story anchors (the Lyrics tab sets them): anchors [{ "line": 9, "clip": "hands.mp4", "clipIn": 1.5, "transition": "dissolve" }] = that clip lands on lyrics.txt line 9 ' +
   '(cut in on the downbeat before the line, held until it ends); gapOrder "story" (default with anchors: the other clips in file-name order in every video) or "shuffle". ' +
@@ -135,6 +136,11 @@ export function checkRecipe(raw: unknown): { recipe: SongRecipe; problems: strin
     }
   }
   if (r.ep === "") recipe.ep = "";
+  if (r.released !== undefined && r.released !== "") {
+    const d = typeof r.released === "string" ? r.released.trim() : "";
+    if (/^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(`${d}T00:00:00Z`))) recipe.released = d;
+    else problems.push("released must be a date like 2025-07-25");
+  }
   if (r.shotLength !== undefined && r.shotLength !== null) {
     if ((SHOT_LENGTH_VALUES as readonly string[]).includes(String(r.shotLength))) recipe.shotLength = String(r.shotLength);
     else problems.push(`shotLength must be ${SHOT_LENGTH_VALUES.join(", ")} (auto = the app chooses; bars per shot; "story": 2 bars on hooks, 4 on verses; "rate": the cut rate)`);
@@ -469,6 +475,7 @@ export const LIBRARY_RECIPE: RecipeValues = {
   titleOpening: "off",
   tagline: "",
   ep: "",
+  released: "",
   youtubeLayout: "cover",
   textColour: "#FFFFFF",
   grade: "natural",
@@ -585,7 +592,7 @@ export function recipeText(v: unknown): string {
 // "verse glide (artist), hook karaoke-highlight (artist), collections wedding (song, locked), ..."
 export function recipeSummary(r: ResolvedRecipe): string {
   const show: RecipeField[] = ["verseEffect", "hookEffect", "verseFont", "hookFont", "verseWeight", "hookWeight", "verseItalic", "hookItalic", "accentColour", "shotLength", "collections", "section"];
-  for (const k of ["platforms", "variations", "ep", "youtubeLayout", "tempo", "ending", "transitions", "paceShift", "readability", "breathe", "heldGlow", "chorusLift", "shine", "emphasis", "titleOpening", "tagline"] as const) if (r.sources[k] !== "library") show.push(k);
+  for (const k of ["platforms", "variations", "ep", "youtubeLayout", "tempo", "ending", "transitions", "paceShift", "readability", "breathe", "heldGlow", "chorusLift", "shine", "emphasis", "titleOpening", "tagline", "released"] as const) if (r.sources[k] !== "library") show.push(k);
   return show.map((k) => `${k} ${recipeText(r.values[k])} (${r.sources[k]}${r.locked.includes(k) ? ", locked" : ""})`).join(", ");
 }
 

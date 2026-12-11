@@ -641,6 +641,25 @@ export function ShapeTools({ projectId, onLook, onSaved, planned, only }: { proj
         </select>
       );
     }
+    // Release date (9 Dec 2026): part of the song's identity, next to the EP; the Library sorts by it.
+    if (f.field === "released") {
+      return (
+        <input
+          type="date"
+          aria-label={f.label}
+          data-edit={key}
+          className={select}
+          defaultValue={String(value ?? "")}
+          key={`${key}-${String(value)}`}
+          onBlur={(e) => {
+            const v = e.target.value;
+            if (v === String(value ?? "")) return;
+            if (!v) void act({ action: "reset", field: f.field });
+            else void set(v);
+          }}
+        />
+      );
+    }
     // Card texts and EP (11 Nov 2026): full width, growing to a second line; the card texts with their fit hint.
     if ((CARD_TEXT_FIELDS as readonly string[]).includes(f.field) || f.field === "ep") {
       const card = f.field === "ep" ? null : data.cardFit?.cards[f.field as "tagline" | "hookText" | "endText"];
@@ -1231,7 +1250,7 @@ export function ShapeTools({ projectId, onLook, onSaved, planned, only }: { proj
             />
             {rows(pick(CARD_TEXT_FIELDS))}
           </div>
-          {rows(pick(["ep"]))}
+          {rows(pick(["ep", "released"]))}
         </Block>
       ) : null}
 

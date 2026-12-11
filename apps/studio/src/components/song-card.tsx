@@ -10,6 +10,7 @@ import { CHIP_TITLE, chipCount, chipState, songSummary, type ChipState } from "@
 import { SongStyleBadge } from "@/components/song-style";
 import { StatusBadge } from "@/components/status-badge";
 import { api } from "@/lib/api";
+import { releasedLabel } from "@/lib/released";
 import { FeatureIcon, PlatformMark } from "@/lib/feature-icons";
 import { cn } from "@/lib/utils";
 
@@ -95,10 +96,18 @@ export function SongCard({ song }: { song: Song }) {
           <h2 className="line-clamp-2 text-base leading-snug" title={song.title}>
             {song.title}
           </h2>
-          <p className="text-muted-foreground truncate text-xs">
-            {song.artist}
-            {song.ep ? ` · ${song.ep}` : ""}
-            {length ? ` · ${length}` : ""}
+          {/* 9 Dec 2026 (Paul): artist · EP (when the song has one) · length on one line (other artists will come); the
+              release date always on its own line, so every card reads the same. */}
+          {(() => {
+            const line = [song.artist, song.ep, length].filter(Boolean).join(" · ");
+            return (
+              <p className="text-muted-foreground truncate text-xs" title={line}>
+                {line}
+              </p>
+            );
+          })()}
+          <p data-card-released className="text-muted-foreground truncate text-xs">
+            {song.released ? `Released ${releasedLabel(song.released)}` : "No release date"}
           </p>
           {/* Song style (song-style.ts), always named: Paul's three levels; then the theme and Film look. */}
           {song.songStyle ? (

@@ -24,6 +24,7 @@ import { SongStyleField } from "@/components/song-style";
 import { StatusBadge } from "@/components/status-badge";
 import { ShapePage } from "@/components/shape-page";
 import { SongTitle } from "@/components/song-title";
+import { releasedLabel } from "@/lib/released";
 import { SongView, type MakingView, type RunView } from "@/components/song-view";
 import { SongStages, type ReviewPlatform, type MakePart, type ShapePanelId, type StageId, type StageStatus } from "@/components/song-stages";
 import { SongSettings } from "@/components/shape-tools";
@@ -175,6 +176,7 @@ async function Song({ params, searchParams }: { params: Promise<{ id: string }>;
           <p className="text-muted-foreground truncate text-xs">
             {song.artist}
             {song.ep ? ` · ${song.ep}` : ""}
+            {song.released ? ` · Released ${releasedLabel(song.released)}` : ""}
           </p>
         </div>
         <ul className="flex flex-wrap gap-1.5">

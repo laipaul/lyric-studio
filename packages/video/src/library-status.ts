@@ -86,15 +86,19 @@ export function songSummary(states: ChipState[]): SongSummary {
   return { total: states.length, ready, review, errors, rendering, made, action, text: made === 0 && !rendering ? "No videos yet" : parts.join(" · "), filters };
 }
 
-export type SongSort = "last" | "title" | "added";
+export type SongSort = "last" | "title" | "added" | "released";
 export const SONG_SORTS: { id: SongSort; label: string }[] = [
   { id: "last", label: "Last made" },
   { id: "title", label: "Title" },
   { id: "added", label: "Date added" },
+  { id: "released", label: "Release date" },
 ];
 
-export function sortSongs<T extends { title: string; createdAt: string; lastRun: string | null }>(songs: readonly T[], by: SongSort): T[] {
+export function sortSongs<T extends { title: string; createdAt: string; lastRun: string | null; released?: string | null }>(songs: readonly T[], by: SongSort): T[] {
   const list = [...songs];
+  // Release date (9 Dec 2026): newest release first; songs without a date after them, by title.
+  if (by === "released")
+    return list.sort((a, b) => (b.released ?? "").localeCompare(a.released ?? "") || a.title.localeCompare(b.title, undefined, { sensitivity: "base", numeric: true }));
   if (by === "title") return list.sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: "base", numeric: true }));
   if (by === "added") return list.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   return list.sort((a, b) => (b.lastRun ?? b.createdAt).localeCompare(a.lastRun ?? a.createdAt));

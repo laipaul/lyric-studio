@@ -237,6 +237,55 @@ export function coverDrift(random: () => number, side: number, share: number): C
   return { fromX: -dx, fromY: -dy, toX: dx, toY: dy };
 }
 
+// ---- floating bokeh lights (cover layout) ------------------------------------------------------
+
+// A soft round light that floats slowly upward with a gentle sway, fading in and out (like an
+// animated album-cover clip). Positions in px of the frame; speed in px per second.
+export type BokehLight = {
+  x: number; y: number; r: number; colour: [number, number, number]; alpha: number;
+  speed: number; sway: number; swaySeconds: number; twinkleSeconds: number; phase: number;
+};
+export const BOKEH_COUNT = 22;
+const BOKEH_COLOURS: [number, number, number][] = [[255, 214, 150], [255, 236, 204], [255, 192, 124], [255, 226, 176]];
+
+// Seeded lights, kept left of `rightEdge` (px: where the lyrics start) at every moment, so they
+// float over the cover and the background but never behind the words.
+export function bokehLights(random: () => number, format: Format, rightEdge: number, count = BOKEH_COUNT): BokehLight[] {
+  const unit = format.height / 1080;
+  const lights: BokehLight[] = [];
+  for (let i = 0; i < count; i++) {
+    // A few large, very faint lights and many small, brighter ones.
+    const big = random() < 0.3;
+    const r = Math.round((big ? 38 + random() * 34 : 8 + random() * 22) * unit);
+    const sway = Math.round((6 + random() * 18) * unit);
+    const margin = r + sway + 12 * unit;
+    const x = Math.round(margin + random() * Math.max(0, rightEdge - 2 * margin));
+    lights.push({
+      x, y: Math.round(random() * format.height), r,
+      colour: BOKEH_COLOURS[Math.floor(random() * BOKEH_COLOURS.length) % BOKEH_COLOURS.length],
+      alpha: Number((big ? 0.1 + random() * 0.1 : 0.2 + random() * 0.2).toFixed(3)),
+      speed: Number(((big ? 4 + random() * 6 : 8 + random() * 14) * unit).toFixed(2)),
+      sway, swaySeconds: Number((7 + random() * 9).toFixed(2)), twinkleSeconds: Number((4 + random() * 6).toFixed(2)), phase: Number(random().toFixed(4)),
+    });
+  }
+  return lights;
+}
+
+// Where a light is at `seconds` and how bright: it rises, wraps from the top back to the bottom
+// (unseen: it is off-frame then), sways sideways and twinkles; `pulse` (0-1, on the beat) adds a
+// little brightness. Same inputs = same picture.
+export function bokehAt(light: BokehLight, seconds: number, frameHeight: number, pulse = 0): { x: number; y: number; opacity: number } {
+  const span = frameHeight + 2 * light.r;
+  const travelled = light.y + light.r - light.speed * seconds;
+  const y = (((travelled % span) + span) % span) - light.r;
+  const x = light.x + light.sway * Math.sin(2 * Math.PI * (seconds / light.swaySeconds + light.phase));
+  const twinkle = 0.65 + 0.35 * Math.sin(2 * Math.PI * (seconds / light.twinkleSeconds + light.phase * 1.7));
+  // A soft fade-in over the first 2 s so the video does not open on a field of lights.
+  const intro = Math.min(1, Math.max(0, seconds / 2));
+  const opacity = Math.min(1, light.alpha * twinkle * (1 + 0.35 * Math.min(1, Math.max(0, pulse))) * intro);
+  return { x, y, opacity };
+}
+
 // The cover's zoom and offset at progress t (0 = first frame, 1 = last), eased in and out; the
 // background moves `parallax` as much, the opposite way.
 export function coverMotionAt(
