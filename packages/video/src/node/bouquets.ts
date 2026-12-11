@@ -125,6 +125,11 @@ export type BouquetSummary = Pick<BouquetFile, "slug" | "name" | "meaning" | "fl
   webReady: boolean; // the three website pictures are there (it can be sent and put in a week)
   running: boolean;
   songs: { id: string; title: string }[];
+  // What the newest version has beyond the website's three pictures, for the tile's badges and the filters.
+  has: { opening: boolean; loop: boolean; heldClip: boolean; closeup: boolean; held: boolean };
+  // The website: "on" (it has the version in use), "unsent" (locked here, not sent yet, or changed since),
+  // "not-ready" (no locked version with the three pictures yet).
+  website: "on" | "unsent" | "not-ready";
 };
 export type RemovedBouquet = { folder: string; name: string; at: string };
 
@@ -160,6 +165,14 @@ export function listBouquets(ws: Workspace): { bouquets: BouquetSummary[]; remov
       slug: b.slug, name: b.name, meaning: b.meaning, flowers: b.flowers, petal: b.petal, featured: b.featured, favourite: b.favourite, active: b.active, season: b.season, source: b.source, stats: b.stats,
       status: status(b), version: u.n, draft: l !== u ? l.n : null, thumb: thumbOf(ws.dir, b), stamp: statSync(path.join(dir, name, "bouquet.json")).mtimeMs,
       webReady: !lockProblems(u, hasCut(ws.dir, b.slug, u)).length, running: b.job?.status === "running", songs: songs.get(b.slug) ?? [],
+      has: {
+        opening: (l.clips ?? []).some((c) => c.kind === "opening"),
+        loop: (l.clips ?? []).some((c) => c.kind === "loop"),
+        heldClip: (l.clips ?? []).some((c) => c.kind === "held"),
+        closeup: !!viewFile(ws.dir, b.slug, l, "closeup"),
+        held: !!viewFile(ws.dir, b.slug, l, "held"),
+      },
+      website: u.status !== "locked" || lockProblems(u, hasCut(ws.dir, b.slug, u)).length ? "not-ready" : (b.sentVersion ?? (b.source === "website" ? 1 : 0)) === u.n ? "on" : "unsent",
     });
   }
   bouquets.sort((a, b) => Number(b.featured) - Number(a.featured) || a.name.localeCompare(b.name));
@@ -889,7 +902,7 @@ export async function importFromWebsite(ws: Workspace, reader: SiteReader): Prom
     const b = checkBouquet(
       {
         slug, name, meaning: j.meaning, flowers: j.flowers, petal: j.petal, active: j.active === true, featured: j.featured === true || leads.has(slug), favourite: favs.has(slug),
-        season: guessSeason(name, slug), source: "website", site: keep, created_at: now,
+        season: guessSeason(name, slug), source: "website", site: keep, created_at: now, ...(complete ? { sentVersion: 1 } : {}),
         versions: [{ n: 1, status: complete ? "locked" : "draft", created_at: now, ...(complete ? { locked_at: now } : {}), tries, chosen }],
       },
       slug,
@@ -1026,7 +1039,13 @@ export async function sendToWebsite(ws: Workspace, o: { preview?: boolean } = {}
     plan.weeks.length ? `${plan.weeks.length} week${plan.weeks.length > 1 ? "s" : ""}` : "",
     plan.songs.length ? `${plan.songs.length} song${plan.songs.length > 1 ? "s" : ""}' bouquets` : "",
   ].filter(Boolean).join(", ");
-  if (!files.length) return { ...plan, status: "up-to-date", summary: "The website already has everything: nothing to send.", commitUrl: null };
+  const markSent = () => {
+    for (const slug of sent) change(ws.dir, slug, (x) => (x.sentVersion = usable(x).n));
+  };
+  if (!files.length) {
+    if (!o.preview) markSent();
+    return { ...plan, status: "up-to-date", summary: "The website already has everything: nothing to send.", commitUrl: null };
+  }
   if (o.preview) return { ...plan, status: "preview", summary: `Would send ${what}.`, commitUrl: null };
   const tree: { path: string; mode: "100644"; type: "blob"; sha: string }[] = [];
   for (const f of files) {
@@ -1039,6 +1058,7 @@ export async function sendToWebsite(ws: Workspace, o: { preview?: boolean } = {}
   const commitUrl = commit.html_url ?? `https://github.com/${cfg.repo}/commit/${commit.sha}`;
   const summary = `Sent ${what}. The site is live with it in about a minute.`;
   writeLibrary(ws.dir, { ...readLibrary(ws.dir), lastSend: { at: new Date().toISOString(), summary, commitUrl } });
+  markSent();
   return { ...plan, status: "sent", summary, commitUrl };
 }
 

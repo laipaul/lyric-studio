@@ -192,6 +192,14 @@ async function main() {
     await page.click("[data-bouquet-lock]");
     await page.waitForSelector("[data-bouquet-status=locked]");
     check(true, "Lock v1");
+    await page.goto(`${base}/bouquets`);
+    await page.waitForSelector("[data-bouquet=winter-blue]");
+    const tile = page.locator("li:has([data-bouquet=winter-blue])");
+    check((await tile.locator("[data-has='Opening video'], [data-has='Loop video']").count()) === 2, "the tile shows its Opening and Loop videos");
+    check((await tile.locator("[data-website=unsent]").count()) === 1, "and Not on website yet");
+    await page.click("[data-bouquet-filter=video]");
+    check((await page.locator("[data-bouquet]").count()) === 1, "the With videos filter shows only it");
+    await shot("7 Bouquets - badges and filters");
 
     // The song's bouquets (imported from the site's page) on Prepare → Assets.
     await page.goto(`${base}/songs/${id}?tab=assets`);

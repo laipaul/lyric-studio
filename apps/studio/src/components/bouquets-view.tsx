@@ -4,7 +4,7 @@
 // A card per bouquet: one picture (or the flowers in words) in, a locked pack out: the love card's three states
 // (wrapped, half-open, open, cut out for the website) and a close-up and "held by the bride" for Reels. The weekly
 // collections are made here too, and Send to website puts it all on lifelyricsmusic.com in one commit.
-import { ArrowDown, ArrowLeft, ArrowUp, Clapperboard, Columns2, Expand, Eye, Film, Globe, Heart, ImagePlus, Lock, Plus, RefreshCw, RotateCcw, Sparkles, Star, Trash2, Upload, Wand2, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, Clapperboard, Columns2, Expand, Eye, Film, Repeat, ScanSearch, UserRound, Globe, Heart, ImagePlus, Lock, Plus, RefreshCw, RotateCcw, Sparkles, Star, Trash2, Upload, Wand2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -81,10 +81,11 @@ export function BouquetsList() {
     }
   };
 
+  const [filter, setFilter] = useState<Filter>("all");
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return (data?.bouquets ?? []).filter((b) => !q || [b.name, b.meaning, b.flowers, b.slug].some((x) => x.toLowerCase().includes(q)));
-  }, [data, query]);
+    return (data?.bouquets ?? []).filter((b) => (!q || [b.name, b.meaning, b.flowers, b.slug].some((x) => x.toLowerCase().includes(q))) && FILTERS[filter].test(b));
+  }, [data, query, filter]);
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-6 p-6" data-bouquets-page>
@@ -133,7 +134,19 @@ export function BouquetsList() {
             {t === "bouquets" ? `Bouquets${data ? ` (${data.bouquets.length})` : ""}` : `Weekly collections${data ? ` (${data.weeks.length})` : ""}`}
           </button>
         ))}
-        {tab === "bouquets" ? <input aria-label="Find a bouquet" placeholder="Find (name, meaning, flowers)" className={cn(field, "ml-auto max-w-64")} value={query} onChange={(e) => setQuery(e.target.value)} /> : null}
+        {tab === "bouquets" && data ? (
+          <span className="ml-auto flex flex-wrap gap-1" data-bouquet-filters>
+            {(Object.keys(FILTERS) as Filter[]).map((f) => {
+              const n = data.bouquets.filter(FILTERS[f].test).length;
+              return (
+                <button key={f} type="button" onClick={() => setFilter(f)} data-bouquet-filter={f} className={cn("rounded-full border px-2 py-0.5 text-[11px]", filter === f ? "border-brand text-foreground bg-brand/15" : "text-muted-foreground hover:text-foreground")}>
+                  {FILTERS[f].label} {n}
+                </button>
+              );
+            })}
+          </span>
+        ) : null}
+        {tab === "bouquets" ? <input aria-label="Find a bouquet" placeholder="Find (name, meaning, flowers)" className={cn(field, "max-w-56")} value={query} onChange={(e) => setQuery(e.target.value)} /> : null}
       </div>
 
       {!data ? <p className="text-muted-foreground text-sm">Loading…</p> : null}
@@ -245,6 +258,48 @@ export function BouquetsList() {
   );
 }
 
+// The list's filters, with how many bouquets each holds (11 Dec 2026, Paul: "how do i know which one are created ?").
+type Filter = "all" | "video" | "novideo" | "unsent" | "draft";
+const hasVideo = (b: BouquetSummary) => b.has.opening || b.has.loop || b.has.heldClip;
+const FILTERS: Record<Filter, { label: string; test: (b: BouquetSummary) => boolean }> = {
+  all: { label: "All", test: () => true },
+  video: { label: "With videos", test: hasVideo },
+  novideo: { label: "No video yet", test: (b) => !hasVideo(b) },
+  unsent: { label: "Not on the website yet", test: (b) => b.website === "unsent" },
+  draft: { label: "Drafts", test: (b) => b.website === "not-ready" || !!b.draft },
+};
+
+// What a bouquet has beyond the website's three pictures, and whether the website has it.
+function Badges({ b }: { b: BouquetSummary }) {
+  const items = [
+    { on: b.has.opening, icon: Film, label: "Opening video" },
+    { on: b.has.loop, icon: Repeat, label: "Loop video" },
+    { on: b.has.closeup, icon: ScanSearch, label: "Close-up picture" },
+    { on: b.has.held, icon: UserRound, label: "Held by the bride (picture)" },
+    { on: b.has.heldClip, icon: Clapperboard, label: "Held by the bride (video)" },
+  ];
+  return (
+    <div className="flex items-center gap-1" data-bouquet-badges>
+      {items.map(({ on, icon: Icon, label }) => (
+        <span key={label} title={`${label}: ${on ? "made" : "not made yet"}`} className={cn("rounded p-0.5", on ? "bg-sky-400/15 text-sky-300" : "text-white/15")} data-has={on ? label : undefined}>
+          <Icon className="size-3.5" />
+        </span>
+      ))}
+      <span className="ml-auto">
+        {b.website === "unsent" ? (
+          <span className="rounded-full border border-amber-400/40 px-1.5 py-0.5 text-[10px] whitespace-nowrap text-amber-200" title="Locked here, not on the website yet: Send to website" data-website="unsent">
+            Not on site
+          </span>
+        ) : b.website === "on" ? (
+          <span className="text-muted-foreground flex items-center gap-0.5 text-[10px] whitespace-nowrap" title="The website has this version" data-website="on">
+            <Globe className="size-3" /> On site
+          </span>
+        ) : null}
+      </span>
+    </div>
+  );
+}
+
 // The big picture of a bouquet on the list: its open bouquet (the thumb's version folder), else the thumb.
 const bigOf = (b: BouquetSummary) => (b.thumb && /(^|\/)thumb\.webp$/.test(b.thumb) ? b.thumb.replace(/thumb\.webp$/, "open_cut.webp") : b.thumb);
 
@@ -283,6 +338,7 @@ function BouquetTile({ b, onView }: { b: BouquetSummary; onView: () => void }) {
             <span className="truncate text-sm font-medium">{b.name}</span>
             <StatusChip status={b.status} version={b.version} />
           </div>
+          <Badges b={b} />
           <div className="text-muted-foreground flex items-center justify-between gap-2 text-[11px]">
             <span className="truncate">{b.meaning || "—"}</span>
             <span className="flex shrink-0 items-center gap-1">

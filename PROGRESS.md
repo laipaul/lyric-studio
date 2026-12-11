@@ -4,6 +4,12 @@
 
 _The most recent steps (keep about 5). Everything earlier, in full: docs/history.md._
 
+### Bouquets: see at a glance what each bouquet has ✅ (to verify on the PC)
+Paul, 11 Dec 2026: "how do i know which one are created ?" Each tile shows small badges (Opening video, Loop video,
+Close-up, Held by the bride picture and video; lit when made) and "Not on site" when a locked version has not been
+sent yet ("On site" when the website has it). Filters with counts: All, With videos, No video yet, Not on the website
+yet, Drafts. bouquet.json sentVersion is set by Import and Send to website.
+
 ### Bouquets: videos, and the real love card and flowers picker inside Lyric Studio ✅ (to verify on the PC)
 Paul, 11 Dec 2026: "i need video too not static images"; "i can't judge by pictures only i need to see the full user
 experience".

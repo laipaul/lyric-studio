@@ -112,6 +112,7 @@ export type BouquetFile = {
   source: "studio" | "website";
   site: Record<string, unknown>; // the website's own fields that Lyric Studio does not manage (week, order), kept as they are
   stats?: Stats;
+  sentVersion?: number; // the version the website has (set by Import and Send to website)
   created_at: string;
   versions: Version[];
   job?: Job;
@@ -142,6 +143,7 @@ export function checkBouquet(raw: unknown, fallbackSlug = ""): BouquetFile {
     source: r.source === "website" ? "website" : "studio",
     site: r.site && typeof r.site === "object" && !Array.isArray(r.site) ? (r.site as Record<string, unknown>) : {},
     ...(r.stats && typeof r.stats === "object" ? { stats: r.stats as Stats } : {}),
+    ...(Number.isInteger(r.sentVersion) ? { sentVersion: r.sentVersion as number } : {}),
     created_at: typeof r.created_at === "string" ? r.created_at : "",
     versions: versions.length ? versions : [{ n: 1, status: "draft", created_at: typeof r.created_at === "string" ? r.created_at : "", tries: [], chosen: {} }],
     ...(r.job && typeof r.job === "object" ? { job: r.job as Job } : {}),
