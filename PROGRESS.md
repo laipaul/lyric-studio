@@ -4,6 +4,30 @@
 
 _The most recent steps (keep about 5). Everything earlier, in full: docs/history.md._
 
+### Bouquets: a card per bouquet, the weekly collections, Send to website ✅ (to verify on the PC; needs WAVESPEED_API_KEY to paint, WEBSITE_GITHUB_TOKEN to send)
+Paul, 11 Dec 2026: "add that in videomaker as Bouquets like characters"; "I like everything in one place to manage";
+"build everything there and exportable to my website"; "keep the website lean"; "like characters same principle, a
+card, generation tools etc"; "think of all what we designed today what will help build it automatically in the app".
+- Top menu **Bouquets** (flower, pink; /bouquets, /bouquets/<slug>; components/bouquets-view.tsx; node/bouquets.ts,
+  bouquets.ts). A card per bouquet: name, meaning (shown under the name), the flowers in words (the prompt), petal
+  colour, season, Featured, Returning favourite, In the website's default set, House style reference.
+- **The pack**: Open (painted first, from your picture if any and the two house style references), Half-open and
+  Wrapped (from the open one), cut out (WaveSpeed background remover) and fitted to the website's 810 x 910 WebP with a
+  240 x 270 thumb; Close-up and Held by the bride (one of your locked characters) for Reels. Featured bouquets use Nano
+  Banana Pro (2K, $0.126), the others Nano Banana 2 (1K, $0.063); "Compare both" paints each picture with both, pick
+  under it. The cost shows on every button, a cap stops a make above it. Every try kept; Lock / New version like Characters.
+- **Weekly collections** tab: every Monday's ten bouquets; "Plan <next Monday>" suggests a week by Paul's rules (the
+  featured first and in season, not featured in the last 4 weeks; 2nd and 3rd clearly different colours; 2-3 returning
+  favourites, best sellers first once the site counts sends; friendship, tenderness and joy covered; 5+ changes).
+- **Import from website** (once): the 43 bouquets with their pictures as locked v1, the 13 weeks and each song's lead
+  bouquets (GitHub with the token, else the folder D:\videomaker\life-lyrics-website). Nothing here is replaced.
+- **Send to website**: shows what would go, then one commit: bouquets (the site's own fields and file names kept),
+  pictures that changed, weeks, and each song's giftBouquet / leadBouquets. Never removes a bouquet from the site.
+- **Prepare → Assets → Bouquets on the love card**: the song's bouquets, the first is its signature one (song.json "bouquets").
+- Check on the PC: `cd D:\videomaker` → Get Latest Lyric Studio.cmd → Bouquets → Import from website (43 bouquets,
+  13 weeks) → open a bouquet, New version, Make pack (cost first) → Lock → Send to website (shows what would go first).
+- Tests: packages/video/test/bouquets.test.ts; browser: apps/studio/e2e/bouquets.e2e.ts.
+
 ### Publish: the 5th stage sends a song to the website ✅ (to verify on the PC; needs the token once)
 Paul, 8 Dec 2026: "if i load once in videomaker and you can get the website to read these assets it is optimizing my
 time ... then we need a button to release to website too from the app"; then "a new button called Publish and inside

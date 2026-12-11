@@ -15,6 +15,7 @@ const NAV: { href: string; label: string; feature: Feature }[] = [
   { href: "/film-looks", label: "Film looks", feature: "filmLook" },
   { href: "/collections", label: "Collections", feature: "collection" },
   { href: "/characters", label: "Characters", feature: "character" },
+  { href: "/bouquets", label: "Bouquets", feature: "bouquet" },
   { href: "/releases", label: "Releases", feature: "post" },
 ];
 

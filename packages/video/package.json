@@ -151,6 +151,8 @@
     "./storyboard-edit": "./src/node/storyboard-edit.ts",
     "./textboard": "./src/node/textboard.ts",
     "./reactions": "./src/node/reactions.ts",
-    "./characters": "./src/node/characters/index.ts"
+    "./characters": "./src/node/characters/index.ts",
+    "./bouquets": "./src/bouquets.ts",
+    "./bouquets-node": "./src/node/bouquets.ts"
   }
 }

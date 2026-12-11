@@ -28,6 +28,7 @@ import { SongView, type MakingView, type RunView } from "@/components/song-view"
 import { SongStages, type ReviewPlatform, type MakePart, type ShapePanelId, type StageId, type StageStatus } from "@/components/song-stages";
 import { SongSettings } from "@/components/shape-tools";
 import { LinksField } from "@/components/song-links";
+import { SongBouquetsField } from "@/components/song-bouquets";
 import { TagsField } from "@/components/song-tags";
 
 // ?panel= (Shape's tabs; SHAPE_PANELS in song-stages.tsx, a client module) and the panels from before N1: where
@@ -196,7 +197,10 @@ async function Song({ params, searchParams }: { params: Promise<{ id: string }>;
             cover) and the one Replaced files list; Lyrics Sync = tempo, Time the lyrics again, the summary and the lyric lines; Song Details = title and card texts, EP, links;
             Storyboard = the clips and photos in story order. */}
         <TabsContent value="assets">
-          <AssetsTab projectId={song.id} part="files" />
+          <div className="flex flex-col gap-4">
+            <AssetsTab projectId={song.id} part="files" />
+            <SongBouquetsField projectId={song.id} />
+          </div>
         </TabsContent>
         <TabsContent value="lyrics">
           <div className="flex flex-col gap-4">

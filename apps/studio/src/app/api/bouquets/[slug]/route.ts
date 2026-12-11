@@ -1,0 +1,82 @@
+// One bouquet card (node/bouquets.ts). GET (?v=n: an older, read-only version): the card, the shown version's pictures,
+// what Lock still needs, the songs that use it, the locked characters (Held by the bride), the costs.
+// PATCH { name?, meaning?, flowers?, petal?, featured?, favourite?, active?, season? }.
+// POST (JSON) { action }: "make" { views, model: auto | pro | flash | both, heldBy?, cap } (runs in the studio's process;
+//   the page polls) · "choose" { view, k } (another try; a website picture is cut out again) · "lock" · "new-version" ·
+//   "remove" (to _removed, with Restore; answers { removed: true }). Multipart "file": the picture it is made from.
+import { bouquetDetail, characterFor, lockBouquet, newVersion, removeBouquet, runMake, setReference, startChoose, startMake, updateBouquet } from "@lyric/video/bouquets-node";
+import type { ViewId } from "@lyric/video/bouquets";
+
+import { withWorkspace } from "@/lib/workspace";
+
+type Params = { params: Promise<{ slug: string }> };
+const fail = (error: unknown) => Response.json({ error: (error as Error).message }, { status: 400 });
+const detail = (slug: string, n: number | null = null) => withWorkspace((ws) => bouquetDetail(ws, slug, n));
+export type BouquetDetailData = ReturnType<typeof detail>;
+
+export async function GET(request: Request, { params }: Params) {
+  const { slug } = await params;
+  try {
+    const v = Number(new URL(request.url).searchParams.get("v"));
+    return Response.json(detail(slug, Number.isInteger(v) && v > 0 ? v : null));
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+export async function PATCH(request: Request, { params }: Params) {
+  const { slug } = await params;
+  try {
+    const body = ((await request.json().catch(() => null)) ?? {}) as Record<string, unknown>;
+    withWorkspace((ws) => updateBouquet(ws.dir, slug, body));
+    return Response.json(detail(slug));
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+type Body = { action?: string; views?: ViewId[]; model?: "auto" | "pro" | "flash" | "both"; heldBy?: string | null; cap?: number; view?: string; k?: number };
+
+export async function POST(request: Request, { params }: Params) {
+  const { slug } = await params;
+  try {
+    if ((request.headers.get("content-type") ?? "").startsWith("multipart/form-data")) {
+      const form = await request.formData();
+      const file = form.get("file");
+      if (!(file instanceof File) || !file.size) throw new Error("Choose a picture.");
+      const data = Buffer.from(await file.arrayBuffer());
+      withWorkspace((ws) => setReference(ws.dir, slug, data, file.name));
+      return Response.json(detail(slug));
+    }
+    const body = ((await request.json().catch(() => null)) ?? {}) as Body;
+    switch (body.action) {
+      case "make": {
+        const o = { views: Array.isArray(body.views) ? body.views : [], model: body.model ?? "auto", heldBy: body.heldBy ?? null, capUsd: Number(body.cap ?? 3) };
+        const { started, character, wsDir } = withWorkspace((ws) => {
+          const character = o.heldBy ? characterFor(ws, o.heldBy) : null;
+          if (o.views.includes("held") && !character) throw new Error("That character is not there any more.");
+          return { started: startMake(ws, slug, o), character, wsDir: ws.dir };
+        });
+        void runMake(wsDir, slug, { ...o, views: started.views }, { character });
+        break;
+      }
+      case "choose":
+        withWorkspace((ws) => void startChoose(ws, slug, body.view, body.k));
+        break;
+      case "lock":
+        withWorkspace((ws) => lockBouquet(ws.dir, slug));
+        break;
+      case "new-version":
+        withWorkspace((ws) => newVersion(ws.dir, slug));
+        break;
+      case "remove":
+        withWorkspace((ws) => removeBouquet(ws.dir, slug));
+        return Response.json({ removed: true });
+      default:
+        throw new Error("Unknown action.");
+    }
+    return Response.json(detail(slug));
+  } catch (error) {
+    return fail(error);
+  }
+}

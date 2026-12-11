@@ -1,0 +1,903 @@
+// Bouquets (11 Dec 2026): the folders, the generation (WaveSpeed, Paul's key), the weekly collections and the website
+// (import once, then "Send to website"). The pure part (shapes, prompts, cost, week builder): ../bouquets.ts.
+//   WORKSPACE_DIR\bouquets\library.json            the house style references, the last import and send
+//   WORKSPACE_DIR\bouquets\<slug>\bouquet.json     one card: name, meaning, flowers, colour, versions, tries
+//   WORKSPACE_DIR\bouquets\<slug>\reference.<ext>  the picture it was made from (optional; a replaced one: _replaced\)
+//   WORKSPACE_DIR\bouquets\<slug>\v<n>\            a version: every try <view>_t<k>.png, the chosen <view>.png, the
+//                                                  website's cutouts <view>_cut.webp (810 x 910) and thumb.webp
+//   WORKSPACE_DIR\bouquets\weeks\<monday>.json     a weekly collection
+//   WORKSPACE_DIR\bouquets\_removed\               removed cards, with Restore (nothing is ever deleted)
+// A locked version is read-only; New version copies the chosen pictures into the next one as a draft.
+import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { promisify } from "node:util";
+
+import { ffmpegBin, ffprobeBin, project as projectTable, type Workspace } from "@lyric/db";
+
+import {
+  addDays, ASPECT, BOUQUET_VERSION, nextMonday, CUT_SIZE, CUTOUT, checkBouquet, checkWeek, estimate, isView, isWebView, latest, lockProblems, mediaNames, MODELS, modelsFor, PACK, promptFor, SEASONS, siteBouquet, siteSongBouquets, siteText, SITE_BOUQUETS, SITE_MEDIA, SITE_SONGS, SITE_WEEKS, slugify, status, suggestWeek, THUMB_SIZE, usable, VIEWS, WEB_VIEWS,
+  type BouquetFile, type Job, type ModelChoice, type ModelId, type Season, type Try, type Version, type ViewId, type WebView, type Week,
+} from "../bouquets";
+import { download } from "./characters/fal";
+import { cardRoot, listCards, readCardFile, songPicture } from "./characters/cards";
+import { data as wsData, json as wsJson, keyFor, WAVESPEED, waveSpeedUpload } from "./animate";
+import { processAlive } from "./jobs";
+import { readRecipe, writeRecipe } from "./recipe";
+import { songPathsById } from "./song-folder";
+import { github, websiteConfig } from "./website";
+
+const run = promisify(execFile);
+export const BOUQUETS_DIR = "bouquets";
+const REMOVED = "_removed";
+const WEEKS = "weeks";
+const BACKGROUND = "0x1c1a1c"; // the dark charcoal the pictures are painted on (and transparent ones are shown on)
+
+export const bouquetsDir = (wsDir: string) => path.join(wsDir, BOUQUETS_DIR);
+export const bouquetDir = (wsDir: string, slug: string) => path.join(bouquetsDir(wsDir), slug);
+const versionDir = (wsDir: string, slug: string, n: number) => path.join(bouquetDir(wsDir, slug), `v${n}`);
+const goodSlug = (slug: string) => /^[a-z0-9][a-z0-9-]{0,79}$/.test(slug) && !slug.startsWith("_");
+
+// ---- files ------------------------------------------------------------------------------------------------------
+
+export function readBouquet(wsDir: string, slug: string): BouquetFile {
+  if (!goodSlug(slug)) throw new Error(`No bouquet "${slug}".`);
+  const f = path.join(bouquetDir(wsDir, slug), "bouquet.json");
+  if (!existsSync(f)) throw new Error(`No bouquet "${slug}".`);
+  const b = checkBouquet(JSON.parse(readFileSync(f, "utf8")), slug);
+  // A make whose process is gone (Lyric Studio was closed or restarted) is not running any more.
+  if (b.job?.status === "running" && b.job.pid !== process.pid && !processAlive(b.job.pid)) b.job = { ...b.job, status: "interrupted", error: "Lyric Studio was closed while this ran: press the button again." };
+  if (b.job?.status === "running" && b.job.pid === process.pid && !running.has(slug)) b.job = { ...b.job, status: "interrupted", error: "This make stopped: press the button again." };
+  return b;
+}
+
+function writeBouquet(wsDir: string, b: BouquetFile): void {
+  const dir = bouquetDir(wsDir, b.slug);
+  mkdirSync(dir, { recursive: true });
+  const f = path.join(dir, "bouquet.json");
+  writeFileSync(`${f}.tmp`, `${JSON.stringify({ ...b, version: BOUQUET_VERSION }, null, 2)}\n`);
+  renameSync(`${f}.tmp`, f);
+}
+// Read, change, write: always from the file as it is now (a make writes while the page saves fields).
+function change(wsDir: string, slug: string, fn: (b: BouquetFile) => void): BouquetFile {
+  const b = readBouquet(wsDir, slug);
+  fn(b);
+  writeBouquet(wsDir, b);
+  return b;
+}
+
+export type Library = { styleRefs: string[]; lastImport?: { at: string; from: string; summary: string }; lastSend?: { at: string; summary: string; commitUrl: string | null } };
+export function readLibrary(wsDir: string): Library {
+  try {
+    const r = JSON.parse(readFileSync(path.join(bouquetsDir(wsDir), "library.json"), "utf8")) as Partial<Library>;
+    return { ...r, styleRefs: Array.isArray(r.styleRefs) ? r.styleRefs.filter((s) => typeof s === "string") : [] };
+  } catch {
+    return { styleRefs: [] };
+  }
+}
+function writeLibrary(wsDir: string, lib: Library): void {
+  mkdirSync(bouquetsDir(wsDir), { recursive: true });
+  writeFileSync(path.join(bouquetsDir(wsDir), "library.json"), `${JSON.stringify(lib, null, 2)}\n`);
+}
+export function setStyleRefs(wsDir: string, slugs: unknown): Library {
+  const list = Array.isArray(slugs) ? slugs.filter((s): s is string => typeof s === "string" && goodSlug(s) && existsSync(bouquetDir(wsDir, s))).slice(0, 3) : [];
+  const lib = { ...readLibrary(wsDir), styleRefs: list };
+  writeLibrary(wsDir, lib);
+  return lib;
+}
+
+// The picture of a view in a version: the website cutout when there is one, else the chosen picture.
+export function viewFile(wsDir: string, slug: string, v: Version, view: ViewId): { rel: string; cut: boolean } | null {
+  const dir = versionDir(wsDir, slug, v.n);
+  if (isWebView(view) && existsSync(path.join(dir, `${view}_cut.webp`))) return { rel: `v${v.n}/${view}_cut.webp`, cut: true };
+  if (existsSync(path.join(dir, `${view}.png`))) return { rel: `v${v.n}/${view}.png`, cut: false };
+  return null;
+}
+const hasCut = (wsDir: string, slug: string, v: Version) => (view: WebView) => existsSync(path.join(versionDir(wsDir, slug, v.n), `${view}_cut.webp`));
+export const thumbOf = (wsDir: string, b: BouquetFile): string | null => {
+  for (const v of [usable(b), latest(b)]) {
+    const f = viewFile(wsDir, b.slug, v, "open");
+    if (f) return f.rel;
+  }
+  return b.reference;
+};
+
+// A path inside a bouquet's folder (the page's pictures), never outside it.
+export function bouquetFilePath(wsDir: string, slug: string, rel: string): string | null {
+  if (!goodSlug(slug)) return null;
+  const root = bouquetDir(wsDir, slug);
+  const full = path.resolve(root, rel);
+  const inside = path.relative(root, full);
+  if (!inside || inside.startsWith("..") || path.isAbsolute(inside) || !/\.(png|jpe?g|webp)$/i.test(full)) return null;
+  return existsSync(full) ? full : null;
+}
+
+// ---- the page's data --------------------------------------------------------------------------------------------
+
+export type BouquetSummary = Pick<BouquetFile, "slug" | "name" | "meaning" | "flowers" | "petal" | "featured" | "favourite" | "active" | "season" | "source" | "stats"> & {
+  status: "locked" | "draft";
+  version: number; // the version in use
+  draft: number | null; // a newer draft
+  thumb: string | null; // relative to the bouquet's folder
+  stamp: number;
+  webReady: boolean; // the three website pictures are there (it can be sent and put in a week)
+  running: boolean;
+  songs: { id: string; title: string }[];
+};
+export type RemovedBouquet = { folder: string; name: string; at: string };
+
+function songsByBouquet(ws: Workspace): Map<string, { id: string; title: string }[]> {
+  const map = new Map<string, { id: string; title: string }[]>();
+  for (const p of ws.db.select({ id: projectTable.id, title: projectTable.title }).from(projectTable).all()) {
+    let list: string[] = [];
+    try {
+      list = readRecipe(songPathsById(ws, p.id).recipe).bouquets ?? [];
+    } catch {
+      continue;
+    }
+    for (const s of list) map.set(s, [...(map.get(s) ?? []), p]);
+  }
+  return map;
+}
+
+export function listBouquets(ws: Workspace): { bouquets: BouquetSummary[]; removed: RemovedBouquet[] } {
+  const dir = bouquetsDir(ws.dir);
+  const songs = songsByBouquet(ws);
+  const bouquets: BouquetSummary[] = [];
+  for (const name of existsSync(dir) ? readdirSync(dir) : []) {
+    if (!goodSlug(name) || !existsSync(path.join(dir, name, "bouquet.json"))) continue;
+    let b: BouquetFile;
+    try {
+      b = readBouquet(ws.dir, name);
+    } catch {
+      continue;
+    }
+    const u = usable(b);
+    const l = latest(b);
+    bouquets.push({
+      slug: b.slug, name: b.name, meaning: b.meaning, flowers: b.flowers, petal: b.petal, featured: b.featured, favourite: b.favourite, active: b.active, season: b.season, source: b.source, stats: b.stats,
+      status: status(b), version: u.n, draft: l !== u ? l.n : null, thumb: thumbOf(ws.dir, b), stamp: statSync(path.join(dir, name, "bouquet.json")).mtimeMs,
+      webReady: !lockProblems(u, hasCut(ws.dir, b.slug, u)).length, running: b.job?.status === "running", songs: songs.get(b.slug) ?? [],
+    });
+  }
+  bouquets.sort((a, b) => Number(b.featured) - Number(a.featured) || a.name.localeCompare(b.name));
+  const rdir = path.join(dir, REMOVED);
+  const removed: RemovedBouquet[] = existsSync(rdir)
+    ? readdirSync(rdir).flatMap((f) => {
+        try {
+          const b = JSON.parse(readFileSync(path.join(rdir, f, "bouquet.json"), "utf8")) as { name?: string; removed_at?: string };
+          return [{ folder: f, name: b.name ?? f, at: b.removed_at ?? "" }];
+        } catch {
+          return [];
+        }
+      })
+    : [];
+  return { bouquets, removed };
+}
+
+export type BouquetDetail = BouquetFile & {
+  shownVersion: number;
+  viewFiles: Partial<Record<ViewId, { rel: string; cut: boolean }>>;
+  lockProblems: string[];
+  songs: { id: string; title: string }[];
+  characters: { id: string; name: string; picture: string }[]; // locked characters, for "Held by the bride"
+  estimates: { pack: ReturnType<typeof estimate>; one: Record<ModelChoice, number> };
+  keyReady: boolean;
+  styleRefs: string[];
+};
+
+export function bouquetDetail(ws: Workspace, slug: string, n?: number | null, env: NodeJS.ProcessEnv = process.env): BouquetDetail {
+  const b = readBouquet(ws.dir, slug);
+  const v = (n && b.versions.find((x) => x.n === n)) || latest(b);
+  const viewFiles: BouquetDetail["viewFiles"] = {};
+  for (const x of VIEWS) {
+    const f = viewFile(ws.dir, slug, v, x.id);
+    if (f) viewFiles[x.id] = f;
+  }
+  let characters: BouquetDetail["characters"] = [];
+  try {
+    characters = listCards(ws)
+      .filter((c) => c.kind === "character" && c.status === "locked")
+      .map((c) => ({ id: c.id, name: c.name, picture: c.thumbnail }));
+  } catch {
+    // no characters yet
+  }
+  return {
+    ...b,
+    shownVersion: v.n,
+    viewFiles,
+    lockProblems: lockProblems(v, hasCut(ws.dir, slug, v)),
+    songs: songsByBouquet(ws).get(slug) ?? [],
+    characters,
+    estimates: { pack: estimate(PACK, "auto", b.featured), one: { auto: estimate(["open"], "auto", b.featured).usd, pro: estimate(["open"], "pro", b.featured).usd, flash: estimate(["open"], "flash", b.featured).usd, both: estimate(["open"], "both", b.featured).usd } },
+    keyReady: !!env.LYRIC_GENERATE_STUB || !!keyFor("wavespeed", env),
+    styleRefs: readLibrary(ws.dir).styleRefs,
+  };
+}
+
+// ---- create, change, remove -------------------------------------------------------------------------------------
+
+const PICTURE = /\.(jpe?g|png|webp)$/i;
+
+export function createBouquet(wsDir: string, o: { name: unknown; meaning?: unknown; flowers?: unknown; petal?: unknown; picture?: Buffer | null; fileName?: string }): BouquetFile {
+  const name = String(o.name ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
+  if (!name) throw new Error("Give the bouquet a name.");
+  let slug = slugify(name) || "bouquet";
+  for (let i = 2; existsSync(bouquetDir(wsDir, slug)) || existsSync(path.join(bouquetsDir(wsDir), REMOVED, slug)); i++) slug = `${slugify(name)}-${i}`;
+  const now = new Date().toISOString();
+  const b = checkBouquet({ slug, name, meaning: o.meaning, flowers: o.flowers, petal: o.petal, created_at: now, versions: [{ n: 1, status: "draft", created_at: now, tries: [], chosen: {} }] }, slug);
+  mkdirSync(versionDir(wsDir, slug, 1), { recursive: true });
+  if (o.picture?.length) {
+    const ext = (path.extname(o.fileName ?? "").toLowerCase().match(PICTURE)?.[0] ?? ".jpg").replace(".jpeg", ".jpg");
+    writeFileSync(path.join(bouquetDir(wsDir, slug), `reference${ext}`), o.picture);
+    b.reference = `reference${ext}`;
+  }
+  if (!b.flowers && !b.reference) b.flowers = name;
+  writeBouquet(wsDir, b);
+  return b;
+}
+
+export type BouquetPatch = { name?: unknown; meaning?: unknown; flowers?: unknown; petal?: unknown; featured?: unknown; favourite?: unknown; active?: unknown; season?: unknown };
+export function updateBouquet(wsDir: string, slug: string, p: BouquetPatch): BouquetFile {
+  return change(wsDir, slug, (b) => {
+    const next = checkBouquet({ ...b, ...Object.fromEntries(Object.entries(p).filter(([, v]) => v !== undefined)) }, slug);
+    if (p.name !== undefined && !next.name.trim()) throw new Error("A bouquet needs a name.");
+    if (p.season !== undefined && !SEASONS.includes(p.season as Season)) throw new Error("Unknown season.");
+    Object.assign(b, { name: next.name, meaning: next.meaning, flowers: next.flowers, petal: next.petal, featured: next.featured, favourite: next.favourite, active: next.active, season: next.season });
+  });
+}
+
+export function setReference(wsDir: string, slug: string, picture: Buffer, fileName: string): BouquetFile {
+  if (!PICTURE.test(fileName) || !picture.length) throw new Error("Choose a picture (JPG, PNG or WebP).");
+  return change(wsDir, slug, (b) => {
+    const dir = bouquetDir(wsDir, slug);
+    if (b.reference && existsSync(path.join(dir, b.reference))) {
+      const keep = path.join(dir, "_replaced", new Date().toISOString().replace(/[:.]/g, "-"));
+      mkdirSync(keep, { recursive: true });
+      renameSync(path.join(dir, b.reference), path.join(keep, b.reference));
+    }
+    const ext = (path.extname(fileName).toLowerCase()).replace(".jpeg", ".jpg");
+    writeFileSync(path.join(dir, `reference${ext}`), picture);
+    b.reference = `reference${ext}`;
+  });
+}
+
+export function removeBouquet(wsDir: string, slug: string): void {
+  const b = readBouquet(wsDir, slug);
+  if (b.job?.status === "running") throw new Error("Wait until the make has finished.");
+  const to = path.join(bouquetsDir(wsDir), REMOVED, `${slug} ${new Date().toISOString().replace(/[:.]/g, "-")}`);
+  mkdirSync(path.dirname(to), { recursive: true });
+  writeBouquet(wsDir, { ...b, removed_at: new Date().toISOString() } as BouquetFile);
+  renameSync(bouquetDir(wsDir, slug), to);
+}
+export function restoreBouquet(wsDir: string, folder: string): string {
+  const from = path.join(bouquetsDir(wsDir), REMOVED, path.basename(folder));
+  if (!existsSync(path.join(from, "bouquet.json"))) throw new Error("That removed bouquet is not there any more.");
+  const slug = checkBouquet(JSON.parse(readFileSync(path.join(from, "bouquet.json"), "utf8"))).slug;
+  if (existsSync(bouquetDir(wsDir, slug))) throw new Error(`A bouquet "${slug}" is already there.`);
+  renameSync(from, bouquetDir(wsDir, slug));
+  return slug;
+}
+
+// ---- versions ---------------------------------------------------------------------------------------------------
+
+export function lockBouquet(wsDir: string, slug: string): BouquetFile {
+  return change(wsDir, slug, (b) => {
+    const v = latest(b);
+    if (v.status === "locked") throw new Error(`v${v.n} is already locked.`);
+    const problems = lockProblems(v, hasCut(wsDir, slug, v));
+    if (problems.length) throw new Error(`Not yet: ${problems.join(", ")}.`);
+    v.status = "locked";
+    v.locked_at = new Date().toISOString();
+  });
+}
+
+// A new draft: the chosen pictures of the newest version are copied in, so only what is made again changes.
+export function newVersion(wsDir: string, slug: string): BouquetFile {
+  return change(wsDir, slug, (b) => {
+    const from = latest(b);
+    if (from.status !== "locked") throw new Error(`v${from.n} is still a draft: change it, or lock it first.`);
+    const n = from.n + 1;
+    const src = versionDir(wsDir, slug, from.n);
+    const dst = versionDir(wsDir, slug, n);
+    mkdirSync(dst, { recursive: true });
+    const tries: Try[] = [];
+    const chosen: Version["chosen"] = {};
+    for (const view of VIEWS.map((x) => x.id)) {
+      const k = from.chosen[view];
+      const t = from.tries.find((x) => x.view === view && x.k === k);
+      if (!t) continue;
+      for (const f of [t.file, `${view}.png`, `${view}_cut.webp`]) if (existsSync(path.join(src, f))) copyFileSync(path.join(src, f), path.join(dst, f));
+      tries.push({ ...t, k: 1 });
+      chosen[view] = 1;
+    }
+    if (existsSync(path.join(src, "thumb.webp"))) copyFileSync(path.join(src, "thumb.webp"), path.join(dst, "thumb.webp"));
+    b.versions.push({ n, status: "draft", created_at: new Date().toISOString(), tries, chosen });
+  });
+}
+
+// ---- pictures (FFmpeg) ------------------------------------------------------------------------------------------
+
+// A picture as the models get it: on the dark charcoal (a transparent cutout would read as black or white), JPEG.
+async function onCharcoal(src: string, dest: string): Promise<string> {
+  await run(ffmpegBin(), ["-v", "error", "-y", "-f", "lavfi", "-i", `color=c=${BACKGROUND}:s=16x16`, "-i", src, "-filter_complex", "[0][1]scale2ref=w=iw:h=ih[bg][img];[bg][img]overlay=format=auto,format=yuv420p", "-frames:v", "1", "-q:v", "2", dest], { windowsHide: true });
+  return dest;
+}
+
+// The bounding box of what is not transparent (alpha > 16), found on a small copy.
+async function alphaBox(src: string): Promise<{ x: number; y: number; w: number; h: number; iw: number; ih: number }> {
+  const { stdout } = await run(ffmpegBin(), ["-v", "error", "-i", src, "-vf", "scale=200:-2:flags=area,format=rgba", "-f", "rawvideo", "-"], { encoding: "buffer", maxBuffer: 64 * 1024 * 1024, windowsHide: true });
+  const probe = await run(ffprobeBin(), ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", src], { windowsHide: true }).catch(() => null);
+  const buf = stdout as unknown as Buffer;
+  const sw = 200;
+  const sh = Math.floor(buf.length / 4 / sw);
+  let [x0, y0, x1, y1] = [sw, sh, -1, -1];
+  for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) if (buf[(y * sw + x) * 4 + 3] > 16) [x0, y0, x1, y1] = [Math.min(x0, x), Math.min(y0, y), Math.max(x1, x), Math.max(y1, y)];
+  const [iw, ih] = probe ? String(probe.stdout).trim().split(",").map(Number) : [sw, sh];
+  if (x1 < 0) return { x: 0, y: 0, w: iw, h: ih, iw, ih };
+  const k = iw / sw;
+  const x = Math.max(0, Math.floor(x0 * k) - 4);
+  const y = Math.max(0, Math.floor(y0 * (ih / sh)) - 4);
+  return { x, y, w: Math.min(iw - x, Math.ceil((x1 - x0 + 1) * k) + 8), h: Math.min(ih - y, Math.ceil((y1 - y0 + 1) * (ih / sh)) + 8), iw, ih };
+}
+
+// The website's picture: the cutout cropped to the bouquet, fitted into 810 x 910 (a small margin), centred, WebP
+// with transparency; and for the open bouquet its 240 x 270 thumb.
+export async function webCut(cutoutPng: string, dest: string, size = CUT_SIZE): Promise<void> {
+  const b = await alphaBox(cutoutPng);
+  const m = Math.round(size.width * 0.03);
+  const vf = `crop=${b.w}:${b.h}:${b.x}:${b.y},scale=${size.width - 2 * m}:${size.height - 2 * m}:force_original_aspect_ratio=decrease:flags=lanczos,format=rgba,pad=${size.width}:${size.height}:(ow-iw)/2:(oh-ih)/2:color=0x00000000`;
+  await run(ffmpegBin(), ["-v", "error", "-y", "-i", cutoutPng, "-vf", vf, "-c:v", "libwebp", "-quality", "86", "-pix_fmt", "yuva420p", dest], { windowsHide: true });
+}
+async function thumb(cutWebp: string, dest: string): Promise<void> {
+  await run(ffmpegBin(), ["-v", "error", "-y", "-i", cutWebp, "-vf", `scale=${THUMB_SIZE.width}:${THUMB_SIZE.height}:flags=lanczos,format=rgba`, "-c:v", "libwebp", "-quality", "84", "-pix_fmt", "yuva420p", dest], { windowsHide: true });
+}
+
+// ---- generation -------------------------------------------------------------------------------------------------
+
+// Who paints and cuts out: WaveSpeed (Paul's key), or the stand-in for tests and the cloud (LYRIC_GENERATE_STUB).
+export type Painter = {
+  paint: (model: ModelId, prompt: string, images: string[], aspect: string, dest: string) => Promise<{ requestId?: string }>;
+  cutout: (src: string, dest: string) => Promise<void>;
+};
+
+export function waveSpeedPainter(key: string, f: typeof fetch = (...a) => globalThis.fetch(...a), sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))): Painter {
+  const auth = { Authorization: `Bearer ${key}` };
+  const submitAndWait = async (model: string, body: Record<string, unknown>, dest: string) => {
+    const b = wsData(await wsJson(await f(`${WAVESPEED}/${model}`, { method: "POST", headers: { ...auth, "Content-Type": "application/json" }, body: JSON.stringify(body) }), "WaveSpeed"));
+    const id = b.id;
+    if (typeof id !== "string") throw new Error("WaveSpeed: no request id in the answer");
+    const t0 = Date.now();
+    for (;;) {
+      await sleep(2000);
+      if (Date.now() - t0 > 6 * 60_000) throw new Error("WaveSpeed: no answer within 6 minutes");
+      const r = await f(`${WAVESPEED}/predictions/${encodeURIComponent(id)}/result`, { headers: auth });
+      if (r.status === 429 || r.status >= 500) continue;
+      const p = wsData(await wsJson(r, "WaveSpeed"));
+      const s = String(p.status ?? "");
+      if (s === "completed") {
+        const url = (p.outputs as unknown[] | undefined)?.find((x): x is string => typeof x === "string");
+        if (!url) throw new Error("WaveSpeed finished without a picture");
+        await download(url, dest, writeFileSync, undefined, f);
+        return { requestId: id };
+      }
+      if (["failed", "cancelled", "timeout", "deleted"].includes(s)) throw new Error(`WaveSpeed: ${String(p.error || s)}`);
+    }
+  };
+  return {
+    paint: async (model, prompt, images, aspect, dest) => {
+      const urls: string[] = [];
+      for (const i of images) urls.push(await waveSpeedUpload(key, i, f));
+      const m = MODELS[model];
+      return submitAndWait(m.path, { prompt, images: urls, aspect_ratio: aspect, resolution: m.resolution, output_format: "png" }, dest);
+    },
+    cutout: async (src, dest) => {
+      const url = await waveSpeedUpload(key, src, f);
+      await submitAndWait(CUTOUT.path, { image: url }, dest);
+    },
+  };
+}
+
+// The stand-in: the first picture (or a soft bouquet shape) tinted, on charcoal; the cutout keys the charcoal out.
+export function stubPainter(): Painter {
+  return {
+    paint: async (model, _prompt, images, aspect, dest) => {
+      const [w, h] = aspect === "9:16" ? [576, 1024] : aspect === "1:1" ? [800, 800] : [800, 1000];
+      const tint = model === "pro" ? "0.06" : "-0.06";
+      if (images[0]) await run(ffmpegBin(), ["-v", "error", "-y", "-i", images[0], "-vf", `scale=${w}:${h}:force_original_aspect_ratio=decrease,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2:color=${BACKGROUND},eq=brightness=${tint}`, "-frames:v", "1", dest], { windowsHide: true });
+      else await run(ffmpegBin(), ["-v", "error", "-y", "-f", "lavfi", "-i", `color=c=${BACKGROUND}:s=${w}x${h}`, "-vf", `drawbox=x=${w / 4}:y=${h / 5}:w=${w / 2}:h=${h / 2}:color=0xf0e6d8:t=fill`, "-frames:v", "1", dest], { windowsHide: true });
+      return { requestId: `stub-${Date.now()}` };
+    },
+    cutout: async (src, dest) => {
+      await run(ffmpegBin(), ["-v", "error", "-y", "-i", src, "-vf", `format=rgba,colorkey=${BACKGROUND}:0.12:0.05`, "-frames:v", "1", dest], { windowsHide: true });
+    },
+  };
+}
+
+export function painterFor(env: NodeJS.ProcessEnv = process.env): Painter {
+  if (env.LYRIC_GENERATE_STUB) return stubPainter();
+  const key = keyFor("wavespeed", env);
+  if (!key) throw new Error("No WAVESPEED_API_KEY in .env: add a line WAVESPEED_API_KEY=<your key from wavespeed.ai → API keys> to D:\\videomaker\\.env, then restart Lyric Studio.");
+  return waveSpeedPainter(key);
+}
+
+const running = new Set<string>(); // bouquets with a make in this process
+
+export type MakeOptions = { views: ViewId[]; model?: ModelChoice; heldBy?: string | null; capUsd?: number };
+
+// Checks a press of Make and records the job; returns the estimate (the caller starts runMake without waiting).
+export function startMake(ws: Workspace, slug: string, o: MakeOptions, env: NodeJS.ProcessEnv = process.env): { estimate: ReturnType<typeof estimate>; views: ViewId[] } {
+  const b = readBouquet(ws.dir, slug);
+  if (b.job?.status === "running") throw new Error("A make is already running for this bouquet.");
+  const v = latest(b);
+  if (v.status === "locked") throw new Error(`v${v.n} is locked: press New version to change it.`);
+  const views = VIEWS.map((x) => x.id).filter((id) => o.views.includes(id));
+  if (!views.length) throw new Error("Choose what to make.");
+  if (!views.includes("open") && views.some((x) => x !== "open") && !viewFile(ws.dir, slug, v, "open")) throw new Error("Make the open bouquet first: the other pictures are made from it.");
+  if (views.includes("held") && !o.heldBy) throw new Error("Choose who holds the bouquet (a locked character).");
+  const model = o.model ?? "auto";
+  if (!["auto", "pro", "flash", "both"].includes(model)) throw new Error("Unknown model.");
+  if (!env.LYRIC_GENERATE_STUB) painterFor(env); // no key: the plain-words message, nothing recorded
+  const e = estimate(views, model, b.featured);
+  const cap = Number(o.capUsd ?? 3);
+  if (e.usd > cap) throw new Error(`This costs about $${e.usd.toFixed(2)}, above your cap of $${cap.toFixed(2)}. Nothing was sent.`);
+  running.add(slug);
+  change(ws.dir, slug, (x) => {
+    x.job = { status: "running", label: views.map((id) => VIEWS.find((y) => y.id === id)!.label).join(", "), current: "Starting", started_at: new Date().toISOString(), usd: 0, pid: process.pid };
+    if (o.heldBy) x.heldBy = o.heldBy;
+  });
+  return { estimate: e, views };
+}
+
+// Paints each view (open first, the others from the chosen open), with one or both models, chooses the try made
+// with the bouquet's own model, and cuts out the website's three pictures. Every try is kept.
+export async function runMake(wsDir: string, slug: string, o: MakeOptions & { views: ViewId[] }, deps: { painter?: Painter; character?: { name: string; picture: string } | null; env?: NodeJS.ProcessEnv } = {}): Promise<void> {
+  const env = deps.env ?? process.env;
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "lyric-bouquet-"));
+  let spent = 0;
+  const say = (current: string) => change(wsDir, slug, (b) => b.job && (b.job.current = current, b.job.usd = Math.round(spent * 1000) / 1000));
+  try {
+    const painter = deps.painter ?? painterFor(env);
+    const b0 = readBouquet(wsDir, slug);
+    const n = latest(b0).n;
+    const dir = versionDir(wsDir, slug, n);
+    mkdirSync(dir, { recursive: true });
+    const models = modelsFor(o.model ?? "auto", b0.featured);
+    const own = modelsFor("auto", b0.featured)[0];
+    const lib = readLibrary(wsDir);
+    for (const view of o.views) {
+      const b = readBouquet(wsDir, slug);
+      const v = latest(b);
+      // The pictures sent with the prompt.
+      const images: string[] = [];
+      if (view === "open") {
+        if (b.reference && existsSync(path.join(bouquetDir(wsDir, slug), b.reference))) images.push(await onCharcoal(path.join(bouquetDir(wsDir, slug), b.reference), path.join(tmp, "reference.jpg")));
+        for (const ref of lib.styleRefs.filter((s) => s !== slug).slice(0, 2)) {
+          try {
+            const rb = readBouquet(wsDir, ref);
+            const f = viewFile(wsDir, ref, usable(rb), "open");
+            if (f) images.push(await onCharcoal(path.join(bouquetDir(wsDir, ref), f.rel), path.join(tmp, `style-${ref}.jpg`)));
+          } catch {
+            // a style reference that is gone is skipped
+          }
+        }
+      } else {
+        const f = viewFile(wsDir, slug, v, "open");
+        if (!f) throw new Error("The open bouquet is missing.");
+        const openPng = path.join(dir, "open.png");
+        images.push(existsSync(openPng) ? await onCharcoal(openPng, path.join(tmp, "open.jpg")) : await onCharcoal(path.join(bouquetDir(wsDir, slug), f.rel), path.join(tmp, "open.jpg")));
+        if (view === "held") {
+          if (!deps.character) throw new Error("The character who holds the bouquet is missing.");
+          images.push(await onCharcoal(deps.character.picture, path.join(tmp, "character.jpg")));
+        }
+      }
+      const prompt = promptFor(view, b, { hasReference: !!b.reference, heldByName: deps.character?.name });
+      const made: Try[] = [];
+      for (const model of models) {
+        say(`${VIEWS.find((x) => x.id === view)!.label} · ${MODELS[model].label}`);
+        const k = Math.max(0, ...readBouquet(wsDir, slug).versions.find((x) => x.n === n)!.tries.filter((t) => t.view === view).map((t) => t.k)) + 1;
+        const file = `${view}_t${k}.png`;
+        const r = await painter.paint(model, prompt, images, ASPECT[view], path.join(dir, file));
+        spent += MODELS[model].usd;
+        const t: Try = { view, k, model, file, at: new Date().toISOString(), usd: MODELS[model].usd, requestId: r.requestId, prompt, ...(view === "held" && o.heldBy ? { heldBy: o.heldBy } : {}) };
+        made.push(t);
+        change(wsDir, slug, (x) => latest(x).tries.push(t));
+      }
+      const pick = made.find((t) => t.model === own) ?? made[0];
+      await choose(wsDir, slug, view, pick.k, painter, (usd) => (spent += usd), say);
+    }
+    change(wsDir, slug, (b) => b.job && Object.assign(b.job, { status: "done", current: "Done", finished_at: new Date().toISOString(), usd: Math.round(spent * 1000) / 1000 }));
+  } catch (error) {
+    change(wsDir, slug, (b) => b.job && Object.assign(b.job, { status: "failed", error: (error as Error).message.slice(0, 400), finished_at: new Date().toISOString(), usd: Math.round(spent * 1000) / 1000 }));
+  } finally {
+    running.delete(slug);
+    rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+// Chooses a try: copied to <view>.png; for the website's three it is cut out (and the open one's thumb made).
+async function choose(wsDir: string, slug: string, view: ViewId, k: number, painter: Painter, spend: (usd: number) => void, say: (s: string) => void): Promise<void> {
+  const b = readBouquet(wsDir, slug);
+  const v = latest(b);
+  const t = v.tries.find((x) => x.view === view && x.k === k);
+  if (!t) throw new Error("That picture is not there any more.");
+  const dir = versionDir(wsDir, slug, v.n);
+  if (!t.file.endsWith("_cut.webp")) copyFileSync(path.join(dir, t.file), path.join(dir, `${view}.png`));
+  if (isWebView(view) && !t.file.endsWith("_cut.webp")) {
+    say(`${VIEWS.find((x) => x.id === view)!.label} · cutout`);
+    const cut = path.join(dir, `${view}_cutout.png`);
+    await painter.cutout(path.join(dir, `${view}.png`), cut);
+    spend(CUTOUT.usd);
+    await webCut(cut, path.join(dir, `${view}_cut.webp`));
+    rmSync(cut, { force: true });
+  } else if (isWebView(view)) copyFileSync(path.join(dir, t.file), path.join(dir, `${view}_cut.webp`));
+  if (view === "open" && existsSync(path.join(dir, "open_cut.webp"))) await thumb(path.join(dir, "open_cut.webp"), path.join(dir, "thumb.webp"));
+  change(wsDir, slug, (x) => (latest(x).chosen[view] = k));
+}
+
+// "Use this one" on a try (a website picture is cut out again, $0.004).
+export function startChoose(ws: Workspace, slug: string, view: unknown, k: unknown, env: NodeJS.ProcessEnv = process.env): Promise<void> {
+  if (!isView(view)) throw new Error("Unknown picture.");
+  const b = readBouquet(ws.dir, slug);
+  if (b.job?.status === "running") throw new Error("Wait until the make has finished.");
+  if (latest(b).status === "locked") throw new Error("This version is locked: press New version to change it.");
+  const painter = isWebView(view) ? painterFor(env) : stubPainter();
+  running.add(slug);
+  change(ws.dir, slug, (x) => (x.job = { status: "running", label: `Use another ${VIEWS.find((y) => y.id === view)!.label.toLowerCase()}`, current: "Starting", started_at: new Date().toISOString(), usd: 0, pid: process.pid }));
+  let spent = 0;
+  const say = (current: string) => change(ws.dir, slug, (x) => x.job && (x.job.current = current));
+  return choose(ws.dir, slug, view, Number(k), painter, (u) => (spent += u), say)
+    .then(() => void change(ws.dir, slug, (x) => x.job && Object.assign(x.job, { status: "done", current: "Done", usd: spent, finished_at: new Date().toISOString() })))
+    .catch((e: Error) => void change(ws.dir, slug, (x) => x.job && Object.assign(x.job, { status: "failed", error: e.message, finished_at: new Date().toISOString() })))
+    .finally(() => running.delete(slug));
+}
+
+// The character who holds the bouquet (a locked character card: its close-up).
+export function characterFor(ws: Workspace, id: string): { name: string; picture: string } | null {
+  const c = listCards(ws).find((x) => x.id === id && x.kind === "character");
+  if (!c) return null;
+  const root = cardRoot(ws, c);
+  const pic = songPicture(root, readCardFile(root)).picture;
+  return { name: c.name, picture: path.join(root, pic) };
+}
+
+// ---- weekly collections -----------------------------------------------------------------------------------------
+
+const weeksDir = (wsDir: string) => path.join(bouquetsDir(wsDir), WEEKS);
+export function listWeeks(wsDir: string): Week[] {
+  const dir = weeksDir(wsDir);
+  return (existsSync(dir) ? readdirSync(dir) : [])
+    .filter((f) => /^\d{4}-\d{2}-\d{2}\.json$/.test(f))
+    .map((f) => checkWeek(JSON.parse(readFileSync(path.join(dir, f), "utf8")), f.slice(0, 10)))
+    .sort((a, b) => a.week.localeCompare(b.week));
+}
+export function saveWeek(wsDir: string, raw: unknown): Week {
+  const w = checkWeek(raw);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(w.week) || new Date(`${w.week}T12:00:00Z`).getUTCDay() !== 1) throw new Error("A week starts on a Monday.");
+  if (w.approved && w.bouquets.length < 3) throw new Error("A week needs at least three bouquets to be approved.");
+  mkdirSync(weeksDir(wsDir), { recursive: true });
+  writeFileSync(path.join(weeksDir(wsDir), `${w.week}.json`), siteText(w));
+  return w;
+}
+export function removeWeek(wsDir: string, week: string): void {
+  const f = path.join(weeksDir(wsDir), `${path.basename(week)}.json`);
+  if (!existsSync(f)) return;
+  const keep = path.join(bouquetsDir(wsDir), REMOVED, "weeks");
+  mkdirSync(keep, { recursive: true });
+  renameSync(f, path.join(keep, `${path.basename(week)} ${new Date().toISOString().replace(/[:.]/g, "-")}.json`));
+}
+
+// "Suggest this week": the rules of ../bouquets.ts suggestWeek, from the bouquets that have their pictures.
+export function suggestFor(ws: Workspace, week: string): ReturnType<typeof suggestWeek> {
+  const weeks = listWeeks(ws.dir).filter((w) => w.week < week);
+  const ready = listBouquets(ws).bouquets.filter((b) => b.webReady);
+  // Of two bouquets with the same name, only the one in use (in the default set, else in more weeks) is suggested.
+  const uses = (slug: string) => weeks.filter((w) => w.bouquets.includes(slug)).length;
+  const key = (b: BouquetSummary) => b.name.trim().toLowerCase();
+  const best = new Map<string, BouquetSummary>();
+  for (const b of ready) {
+    const o = best.get(key(b));
+    if (!o || Number(b.active) > Number(o.active) || (b.active === o.active && uses(b.slug) > uses(o.slug))) best.set(key(b), b);
+  }
+  const pool = [...best.values()];
+  return suggestWeek({ week, bouquets: pool, previous: weeks[weeks.length - 1]?.bouquets ?? [], recentFeatured: weeks.slice(-4).map((w) => w.bouquets[0]).filter(Boolean) });
+}
+
+// ---- songs ------------------------------------------------------------------------------------------------------
+
+export function songBouquets(ws: Workspace, projectId: string): string[] {
+  return readRecipe(songPathsById(ws, projectId).recipe).bouquets ?? [];
+}
+export function setSongBouquets(ws: Workspace, projectId: string, list: unknown): string[] {
+  const file = songPathsById(ws, projectId).recipe;
+  if (!file) throw new Error("This song has no folder yet: run the migration first (pnpm songs:migrate).");
+  const slugs = Array.isArray(list) ? [...new Set(list.filter((s): s is string => typeof s === "string" && goodSlug(s)))].slice(0, 10) : [];
+  for (const s of slugs) if (!existsSync(path.join(bouquetDir(ws.dir, s), "bouquet.json"))) throw new Error(`No bouquet "${s}".`);
+  const recipe = readRecipe(file);
+  writeRecipe(file, { ...recipe, bouquets: slugs.length ? slugs : undefined });
+  return slugs;
+}
+
+// ---- the website ------------------------------------------------------------------------------------------------
+
+// Reads the website: its GitHub repository (WEBSITE_GITHUB_TOKEN) or, without a token, its folder next to the app
+// (WEBSITE_DIR, default D:\videomaker\life-lyrics-website).
+export type SiteReader = { from: string; list: (prefix: string) => Promise<string[]>; read: (p: string) => Promise<Buffer | null> };
+
+export function localSite(dir: string): SiteReader {
+  const walk = (rel: string): string[] => {
+    const full = path.join(dir, rel);
+    if (!existsSync(full)) return [];
+    return readdirSync(full, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${rel}/${e.name}`) : [`${rel}/${e.name}`]));
+  };
+  return { from: dir, list: async (prefix) => walk(prefix), read: async (p) => (existsSync(path.join(dir, p)) ? readFileSync(path.join(dir, p)) : null) };
+}
+
+type TreeEntry = { path: string; type: string; sha: string };
+export function githubSite(token: string, repo: string, branch: string, f?: typeof fetch): SiteReader & { tree: () => Promise<{ head: string; base: string; entries: TreeEntry[] }> } {
+  const gh = github(token, repo, f);
+  let cached: Promise<{ head: string; base: string; entries: TreeEntry[] }> | null = null;
+  const tree = () =>
+    (cached ??= (async () => {
+      const head = await gh.call<{ object: { sha: string } }>("GET", `/git/ref/heads/${encodeURIComponent(branch)}`);
+      const commit = await gh.call<{ tree: { sha: string } }>("GET", `/git/commits/${head.object.sha}`);
+      const t = await gh.call<{ tree: TreeEntry[] }>("GET", `/git/trees/${commit.tree.sha}?recursive=1`);
+      return { head: head.object.sha, base: commit.tree.sha, entries: t.tree.filter((e) => e.type === "blob") };
+    })());
+  return {
+    from: `github.com/${repo}`,
+    tree,
+    list: async (prefix) => (await tree()).entries.filter((e) => e.path.startsWith(`${prefix}/`)).map((e) => e.path),
+    read: async (p) => {
+      const e = (await tree()).entries.find((x) => x.path === p);
+      if (!e) return null;
+      const blob = await gh.call<{ content: string; encoding: string }>("GET", `/git/blobs/${e.sha}`);
+      return Buffer.from(blob.content, blob.encoding === "base64" ? "base64" : "utf8");
+    },
+  };
+}
+
+export function siteReader(wsDir: string, env: NodeJS.ProcessEnv = process.env, f?: typeof fetch): SiteReader {
+  const cfg = websiteConfig(env);
+  if (cfg.token) return githubSite(cfg.token, cfg.repo, cfg.branch, f);
+  const dir = env.WEBSITE_DIR?.trim() || path.join(path.dirname(wsDir), "life-lyrics-website");
+  // A copy of the site without the weekly collections is older than the live site (11 Dec 2026): not read.
+  if (existsSync(path.join(dir, SITE_BOUQUETS)) && existsSync(path.join(dir, SITE_WEEKS))) return localSite(dir);
+  if (existsSync(path.join(dir, SITE_BOUQUETS))) throw new Error(`The website folder ${dir} is older than the live site (it has no weekly collections), so it is not read. Add WEBSITE_GITHUB_TOKEN to D:\\videomaker\\.env (the same token as Publish; Send to website needs it too), restart Lyric Studio and import again.`);
+  throw new Error("The website cannot be read: add WEBSITE_GITHUB_TOKEN to D:\\videomaker\\.env (see Publish), or keep the website's folder at D:\\videomaker\\life-lyrics-website.");
+}
+
+const parse = (b: Buffer | null): Record<string, unknown> | null => {
+  try {
+    return b ? (JSON.parse(b.toString("utf8")) as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+};
+const SEASON_WORDS: [RegExp, Season][] = [
+  [/christmas|holly|poinsettia|amaryllis|candlelight/i, "christmas"],
+  [/frost|winter|snow|silver|paperwhite|hellebore/i, "winter"],
+  [/cherry|almond|tulip|blossom|magnolia|lilac|sweet ?pea|freesia|valley|forget|mimosa|anemone|camellia/i, "spring"],
+  [/sunflower|sun\b|hydrangea/i, "summer"],
+  [/heart of roses|red rose|red ranunculus|valentine/i, "valentine"],
+];
+export const guessSeason = (name: string, slug: string): Season => SEASON_WORDS.find(([re]) => re.test(name) || re.test(slug))?.[1] ?? "any";
+const FAVOURITES = [/white peon/i, /red roses?$/i, /sunflower/i, /garden roses?/i]; // Paul's returning favourites (11 Dec 2026)
+
+export type ImportResult = { from: string; bouquets: string[]; skipped: string[]; weeks: string[]; songs: string[]; summary: string };
+
+// Brings the website's bouquets (their three pictures and thumb, as locked v1), its weekly collections and each
+// song's lead bouquets into Lyric Studio. What is already here is never replaced.
+export async function importFromWebsite(ws: Workspace, reader: SiteReader): Promise<ImportResult> {
+  const out: ImportResult = { from: reader.from, bouquets: [], skipped: [], weeks: [], songs: [], summary: "" };
+  const files = (await reader.list(SITE_BOUQUETS)).filter((p) => p.endsWith(".json"));
+  const weekFiles = (await reader.list(SITE_WEEKS)).filter((p) => p.endsWith(".json"));
+  const weeks = (await Promise.all(weekFiles.map(async (p) => checkWeek(parse(await reader.read(p)), path.basename(p, ".json"))))).filter((w) => w.week);
+  const leads = new Set(weeks.map((w) => w.bouquets[0]));
+  const site: Record<string, unknown>[] = [];
+  for (const p of files) {
+    const j = parse(await reader.read(p));
+    if (j) site.push({ ...j, slug: String(j.slug || path.basename(p, ".json")) });
+  }
+  // The returning favourites: the newest bouquet of each favourite name.
+  // The copy in use: the one the weeks show most, then the one switched on (the site keeps older copies, e.g. "peony").
+  const uses = (slug: unknown) => weeks.filter((w) => w.bouquets.includes(String(slug))).length;
+  const inUse = (a: Record<string, unknown>, b: Record<string, unknown>) => uses(b.slug) - uses(a.slug) || Number(b.active === true) - Number(a.active === true) || String(b.slug).localeCompare(String(a.slug));
+  const favs = new Set(FAVOURITES.map((re) => site.filter((j) => re.test(String(j.name ?? ""))).sort(inUse)[0]?.slug).filter(Boolean) as string[]);
+  for (const j of site) {
+    const slug = slugify(String(j.slug));
+    if (!goodSlug(slug)) continue;
+    if (existsSync(bouquetDir(ws.dir, slug))) {
+      out.skipped.push(slug);
+      continue;
+    }
+    const now = new Date().toISOString();
+    const dir = versionDir(ws.dir, slug, 1);
+    mkdirSync(dir, { recursive: true });
+    const tries: Try[] = [];
+    const chosen: Version["chosen"] = {};
+    for (const view of WEB_VIEWS) {
+      const web = typeof j[view] === "string" ? String(j[view]) : "";
+      const data = web.startsWith("/") ? await reader.read(`public${web}`) : null;
+      if (!data) continue;
+      writeFileSync(path.join(dir, `${view}_cut.webp`), data);
+      tries.push({ view, k: 1, model: "website", file: `${view}_cut.webp`, at: now, usd: 0 });
+      chosen[view] = 1;
+    }
+    const thumbData = typeof j.thumb === "string" && j.thumb.startsWith("/") ? await reader.read(`public${j.thumb}`) : null;
+    if (thumbData) writeFileSync(path.join(dir, "thumb.webp"), thumbData);
+    else if (existsSync(path.join(dir, "open_cut.webp"))) await thumb(path.join(dir, "open_cut.webp"), path.join(dir, "thumb.webp")).catch(() => undefined);
+    const complete = WEB_VIEWS.every((v) => chosen[v]);
+    const keep: Record<string, unknown> = {};
+    for (const k of ["week", "order"]) if (j[k] !== undefined) keep[k] = j[k];
+    const name = String(j.name ?? slug);
+    const b = checkBouquet(
+      {
+        slug, name, meaning: j.meaning, flowers: j.flowers, petal: j.petal, active: j.active === true, featured: j.featured === true || leads.has(slug), favourite: favs.has(slug),
+        season: guessSeason(name, slug), source: "website", site: keep, created_at: now,
+        versions: [{ n: 1, status: complete ? "locked" : "draft", created_at: now, ...(complete ? { locked_at: now } : {}), tries, chosen }],
+      },
+      slug,
+    );
+    writeBouquet(ws.dir, b);
+    out.bouquets.push(slug);
+  }
+  // The weekly collections.
+  const have = new Set(listWeeks(ws.dir).map((w) => w.week));
+  for (const w of weeks) {
+    if (have.has(w.week)) continue;
+    mkdirSync(weeksDir(ws.dir), { recursive: true });
+    writeFileSync(path.join(weeksDir(ws.dir), `${w.week}.json`), siteText(w));
+    out.weeks.push(w.week);
+  }
+  // The house style references (the white peony and the hellebore the 28 new bouquets were painted from).
+  const lib = readLibrary(ws.dir);
+  if (!lib.styleRefs.length) lib.styleRefs = ["2026-w50-white-peony", "2026-w50-hellebore"].filter((s) => existsSync(bouquetDir(ws.dir, s)));
+  // Each song's lead bouquets, for the songs of the app that have none yet (matched by the site's source line).
+  const songFiles = (await reader.list(SITE_SONGS)).filter((p) => p.endsWith(".json"));
+  const projects = ws.db.select({ id: projectTable.id, title: projectTable.title, artist: projectTable.artist }).from(projectTable).all();
+  for (const p of songFiles) {
+    const j = parse(await reader.read(p));
+    const list = Array.isArray(j?.leadBouquets) ? (j!.leadBouquets as unknown[]).filter((s): s is string => typeof s === "string") : [];
+    const gift = typeof j?.giftBouquet === "string" ? j.giftBouquet : null;
+    const all = [...new Set([...(gift ? [gift] : []), ...list])].filter((s) => existsSync(bouquetDir(ws.dir, s)));
+    if (!all.length) continue;
+    const proj = projectFor(projects, j!, path.basename(p, ".json"));
+    if (!proj) continue;
+    try {
+      if (songBouquets(ws, proj.id).length) continue;
+      setSongBouquets(ws, proj.id, all);
+      out.songs.push(proj.title);
+    } catch {
+      // a song without a folder is skipped
+    }
+  }
+  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  out.summary = `${plural(out.bouquets.length, "bouquet", "bouquets")}, ${plural(out.weeks.length, "week", "weeks")} and the bouquets of ${plural(out.songs.length, "song", "songs")} brought in from ${reader.from}${out.skipped.length ? ` (${out.skipped.length} already here, kept as they are)` : ""}.`;
+  writeLibrary(ws.dir, { ...lib, lastImport: { at: new Date().toISOString(), from: reader.from, summary: out.summary } });
+  return out;
+}
+
+// The app's song for a site song: its source line ("Life Lyrics/Wedding Day"), else the same slug.
+function projectFor(projects: { id: string; title: string; artist: string }[], site: Record<string, unknown>, slug: string) {
+  const src = (site.source as { lyricStudio?: string } | undefined)?.lyricStudio;
+  return projects.find((p) => src && `${p.artist}/${p.title}`.toLowerCase() === src.toLowerCase()) ?? projects.find((p) => slugify(p.title) === slug) ?? null;
+}
+
+// ---- Send to website --------------------------------------------------------------------------------------------
+
+export type SendPlan = {
+  newBouquets: string[];
+  changedBouquets: string[];
+  pictures: number;
+  weeks: string[];
+  songs: string[];
+  notReady: string[]; // bouquets without their three locked pictures (not sent)
+  problems: string[]; // e.g. a week naming a bouquet the site will not have
+};
+export type SendResult = SendPlan & { status: "sent" | "up-to-date" | "preview"; summary: string; commitUrl: string | null };
+
+const blobSha = (data: Buffer) => createHash("sha1").update(Buffer.concat([Buffer.from(`blob ${data.length}\0`), data])).digest("hex");
+
+// Everything the site gets from Lyric Studio, in ONE commit: each bouquet with its three locked pictures and thumb
+// (only pictures that changed are sent), every weekly collection and each song's lead bouquets. The site's own fields
+// Lyric Studio does not manage are kept; a bouquet removed here is never removed there (sent cards keep their flowers).
+// `preview`: nothing is sent, the answer says what would be.
+export async function sendToWebsite(ws: Workspace, o: { preview?: boolean } = {}, deps: { fetch?: typeof fetch; env?: NodeJS.ProcessEnv } = {}): Promise<SendResult> {
+  const cfg = websiteConfig(deps.env);
+  if (!cfg.token) throw new Error("No WEBSITE_GITHUB_TOKEN in D:\\videomaker\\.env yet: nothing was sent. Add it (the same token as Publish), then restart Lyric Studio.");
+  const site = githubSite(cfg.token, cfg.repo, cfg.branch, deps.fetch);
+  const gh = github(cfg.token, cfg.repo, deps.fetch);
+  const { head, base, entries } = await site.tree();
+  const onSite = new Map(entries.map((e) => [e.path, e.sha]));
+  const plan: SendPlan = { newBouquets: [], changedBouquets: [], pictures: 0, weeks: [], songs: [], notReady: [], problems: [] };
+  const files: { path: string; data: Buffer }[] = [];
+  const put = (p: string, data: Buffer) => {
+    if (onSite.get(p) === blobSha(data)) return false;
+    files.push({ path: p, data });
+    return true;
+  };
+  const sent = new Set<string>();
+  for (const s of listBouquets(ws).bouquets) {
+    const b = readBouquet(ws.dir, s.slug);
+    const v = usable(b);
+    const dir = versionDir(ws.dir, b.slug, v.n);
+    if (v.status !== "locked" || lockProblems(v, hasCut(ws.dir, b.slug, v)).length) {
+      plan.notReady.push(b.name);
+      continue;
+    }
+    const jsonPath = `${SITE_BOUQUETS}/${b.slug}.json`;
+    const existing = onSite.has(jsonPath) ? parse(await site.read(jsonPath)) : null;
+    // Pictures keep the site's own file names when it has them (older ones are "bouquet-peony-open.webp").
+    const names = mediaNames(b.slug);
+    const at = (k: keyof typeof names) => (typeof existing?.[k] === "string" && String(existing[k]).startsWith("/media/card/") ? String(existing[k]) : `/media/card/${names[k]}`);
+    let pics = 0;
+    for (const view of WEB_VIEWS) if (put(`public${at(view)}`, readFileSync(path.join(dir, `${view}_cut.webp`)))) pics++;
+    if (existsSync(path.join(dir, "thumb.webp")) && put(`public${at("thumb")}`, readFileSync(path.join(dir, "thumb.webp")))) pics++;
+    const json = siteBouquet(b, existing);
+    for (const k of [...WEB_VIEWS, "thumb"] as const) json[k] = at(k);
+    const changed = put(jsonPath, Buffer.from(siteText(json)));
+    plan.pictures += pics;
+    if (!existing) plan.newBouquets.push(b.name);
+    else if (changed || pics) plan.changedBouquets.push(b.name);
+    sent.add(b.slug);
+  }
+  const siteHas = (slug: string) => sent.has(slug) || onSite.has(`${SITE_BOUQUETS}/${slug}.json`);
+  for (const w of listWeeks(ws.dir)) {
+    const missing = w.bouquets.filter((s) => !siteHas(s));
+    if (missing.length) plan.problems.push(`${w.week} ${w.name || ""}: ${missing.join(", ")} not on the website yet`);
+    if (put(`${SITE_WEEKS}/${w.week}.json`, Buffer.from(siteText(w)))) plan.weeks.push(w.week);
+  }
+  const projects = ws.db.select({ id: projectTable.id, title: projectTable.title, artist: projectTable.artist }).from(projectTable).all();
+  const songFiles = entries.filter((e) => e.path.startsWith(`${SITE_SONGS}/`) && e.path.endsWith(".json")).map((e) => e.path);
+  for (const p of songFiles) {
+    const j = parse(await site.read(p));
+    if (!j) continue;
+    const proj = projectFor(projects, j, path.basename(p, ".json"));
+    if (!proj) continue;
+    let list: string[] = [];
+    try {
+      list = songBouquets(ws, proj.id).filter(siteHas);
+    } catch {
+      continue;
+    }
+    const next = siteSongBouquets(j, list);
+    if (next && put(p, Buffer.from(siteText(next)))) plan.songs.push(proj.title);
+  }
+  const what = [
+    plan.newBouquets.length ? `${plan.newBouquets.length} new bouquet${plan.newBouquets.length > 1 ? "s" : ""}` : "",
+    plan.changedBouquets.length ? `${plan.changedBouquets.length} changed` : "",
+    plan.pictures ? `${plan.pictures} picture${plan.pictures > 1 ? "s" : ""}` : "",
+    plan.weeks.length ? `${plan.weeks.length} week${plan.weeks.length > 1 ? "s" : ""}` : "",
+    plan.songs.length ? `${plan.songs.length} song${plan.songs.length > 1 ? "s" : ""}' bouquets` : "",
+  ].filter(Boolean).join(", ");
+  if (!files.length) return { ...plan, status: "up-to-date", summary: "The website already has everything: nothing to send.", commitUrl: null };
+  if (o.preview) return { ...plan, status: "preview", summary: `Would send ${what}.`, commitUrl: null };
+  const tree: { path: string; mode: "100644"; type: "blob"; sha: string }[] = [];
+  for (const f of files) {
+    const b = await gh.call<{ sha: string }>("POST", "/git/blobs", { content: f.data.toString("base64"), encoding: "base64" });
+    tree.push({ path: f.path, mode: "100644", type: "blob", sha: b.sha });
+  }
+  const newTree = await gh.call<{ sha: string }>("POST", "/git/trees", { base_tree: base, tree });
+  const commit = await gh.call<{ sha: string; html_url?: string }>("POST", "/git/commits", { message: `Lyric Studio: bouquets (${what})`, tree: newTree.sha, parents: [head] });
+  await gh.call("PATCH", `/git/refs/heads/${encodeURIComponent(cfg.branch)}`, { sha: commit.sha, force: false });
+  const commitUrl = commit.html_url ?? `https://github.com/${cfg.repo}/commit/${commit.sha}`;
+  const summary = `Sent ${what}. The site is live with it in about a minute.`;
+  writeLibrary(ws.dir, { ...readLibrary(ws.dir), lastSend: { at: new Date().toISOString(), summary, commitUrl } });
+  return { ...plan, status: "sent", summary, commitUrl };
+}
+
+export type BouquetsPage = { bouquets: BouquetSummary[]; removed: RemovedBouquet[]; weeks: (Week & { changes: number })[]; library: Library; siteReady: boolean; nextWeek: string };
+export function bouquetsPage(ws: Workspace, env: NodeJS.ProcessEnv = process.env): BouquetsPage {
+  const { bouquets, removed } = listBouquets(ws);
+  const weeks = listWeeks(ws.dir);
+  const last = weeks[weeks.length - 1]?.week;
+  const next = last ? addDays(last, 7) : nextMonday(new Date().toISOString().slice(0, 10));
+  return {
+    bouquets, removed,
+    weeks: weeks.map((w, i) => ({ ...w, changes: i ? w.bouquets.filter((s) => !weeks[i - 1].bouquets.includes(s)).length : w.bouquets.length })),
+    library: readLibrary(ws.dir), siteReady: !!websiteConfig(env).token, nextWeek: next,
+  };
+}

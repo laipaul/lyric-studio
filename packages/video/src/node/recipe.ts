@@ -89,7 +89,7 @@ export { isPlatformField, isWeight, ITALIC_FIELDS, PLATFORM_FIELDS, WEIGHT_FIELD
 // outside Reset / Lock.
 // canvas: the clip (and moment, seconds) chosen for the Spotify Canvas (the clip editor's "Use for Canvas").
 // theme: the song's theme (themes\<name>\theme.json): its fonts, effects, accent colour and add-ons.
-export type SongRecipe = Partial<RecipeValues> & { theme?: string; filmLook?: string; styleCode?: string; songStyle?: SongStyle; sections?: SongSection[]; perPlatform?: PerPlatform; locked?: RecipeField[]; anchors?: AnchorSpec[]; gapOrder?: GapOrder; canvas?: { clip: string; at?: number }; instrumental?: boolean; links?: SongLink[]; postLinks?: Record<string, string[]>; tags?: string[] }; // tags: the song's YouTube tags (Song Details; song-tags.ts)
+export type SongRecipe = Partial<RecipeValues> & { theme?: string; filmLook?: string; styleCode?: string; songStyle?: SongStyle; sections?: SongSection[]; perPlatform?: PerPlatform; locked?: RecipeField[]; anchors?: AnchorSpec[]; gapOrder?: GapOrder; canvas?: { clip: string; at?: number }; instrumental?: boolean; links?: SongLink[]; postLinks?: Record<string, string[]>; tags?: string[]; bouquets?: string[] }; // bouquets: the song's bouquets on the website's love card, the first = its signature bouquet (Assets tab; bouquets.ts) // tags: the song's YouTube tags (Song Details; song-tags.ts)
 // library | artist | artist:<platform> | song | song:<platform> | run
 export type RecipeSource = string;
 
@@ -282,6 +282,11 @@ export function checkRecipe(raw: unknown): { recipe: SongRecipe; problems: strin
     const tags = cleanTags(r.tags);
     if (tags.length) recipe.tags = tags;
   }
+  // The song's bouquets (Assets tab, bouquets.ts): bouquet slugs, the first is the signature one; a wrong value is left out.
+  if (Array.isArray(r.bouquets)) {
+    const list = [...new Set(r.bouquets.filter((x): x is string => typeof x === "string" && /^[a-z0-9-]{1,80}$/.test(x)))].slice(0, 10);
+    if (list.length) recipe.bouquets = list;
+  }
   if (r.postLinks !== undefined && r.postLinks !== null) {
     const pl = r.postLinks as Record<string, unknown>;
     if (typeof pl === "object" && !Array.isArray(pl) && Object.values(pl).every((v) => Array.isArray(v) && v.every((x) => typeof x === "string"))) recipe.postLinks = pl as Record<string, string[]>;
@@ -330,6 +335,7 @@ export function recipeJson(recipe: SongRecipe): string {
   if (recipe.links?.length) ordered.links = recipe.links;
   if (recipe.tags?.length) ordered.tags = recipe.tags;
   if (recipe.postLinks && Object.keys(recipe.postLinks).length) ordered.postLinks = recipe.postLinks;
+  if (recipe.bouquets?.length) ordered.bouquets = recipe.bouquets;
   return `${JSON.stringify(ordered, null, 2)}\n`;
 }
 

@@ -1,0 +1,829 @@
+"use client";
+
+// Bouquets (11 Dec 2026, Paul: "like characters, same principle, a card, generation tools"; "everything in one place").
+// A card per bouquet: one picture (or the flowers in words) in, a locked pack out: the love card's three states
+// (wrapped, half-open, open, cut out for the website) and a close-up and "held by the bride" for Reels. The weekly
+// collections are made here too, and Send to website puts it all on lifelyricsmusic.com in one commit.
+import { ArrowDown, ArrowLeft, ArrowUp, Globe, Heart, Lock, Plus, RefreshCw, RotateCcw, Sparkles, Star, Trash2, Upload, Wand2, X } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+
+import { estimate, SEASON_LABEL, SEASONS, VIEWS, weekChanges, type ModelChoice, type ViewId, type Week } from "@lyric/video/bouquets";
+import type { BouquetsPage, BouquetSummary, SendResult } from "@lyric/video/bouquets-node";
+
+import type { BouquetDetailData } from "@/app/api/bouquets/[slug]/route";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { api } from "@/lib/api";
+import { FeatureIcon } from "@/lib/feature-icons";
+import { cn } from "@/lib/utils";
+
+async function call<T>(url: string, init?: RequestInit): Promise<T> {
+  const r = await api(url, { cache: "no-store", ...init });
+  const d = (await r.json()) as T & { error?: string };
+  if (!r.ok || d.error) throw new Error(d.error ?? `The studio answered ${r.status}`);
+  return d;
+}
+const post = (body: unknown): RequestInit => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+export const bouquetFile = (slug: string, rel: string, stamp?: number | string) => `/api/bouquets/${slug}/file/${rel.split("/").map(encodeURIComponent).join("/")}${stamp ? `?t=${encodeURIComponent(String(stamp))}` : ""}`;
+const field = "bg-input/30 border-input w-full rounded-md border px-2 py-1.5 text-sm";
+const money = (usd: number) => `$${usd.toFixed(2)}`;
+// The pictures sit on the card's own dark background (the website's cutouts are transparent).
+const STAGE = "bg-[#1c1a1c]";
+const dayLabel = (week: string) => new Date(`${week}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+
+function StatusChip({ status, version }: { status: string; version: number }) {
+  return (
+    <span data-bouquet-status={status} className={cn("rounded-full border px-2 py-0.5 text-[11px] whitespace-nowrap", status === "locked" ? "border-emerald-400/40 text-emerald-300" : "text-muted-foreground")}>
+      {status === "locked" ? <Lock className="mr-1 inline size-3" /> : null}
+      {status === "locked" ? "Locked" : "Draft"} v{version}
+    </span>
+  );
+}
+
+// ---------------------------------------------------------------- the page
+
+export function BouquetsList() {
+  const router = useRouter();
+  const [data, setData] = useState<BouquetsPage | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [tab, setTab] = useState<"bouquets" | "weeks">("bouquets");
+  const [query, setQuery] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [dropped, setDropped] = useState<File | null>(null);
+  const [dragOver, setDragOver] = useState(false);
+  const [sending, setSending] = useState<SendResult | null>(null);
+
+  const load = useCallback(() => call<BouquetsPage>("/api/bouquets").then(setData).catch((e: Error) => setError(e.message)), []);
+  useEffect(() => {
+    void load();
+  }, [load]);
+  const act = async (what: string, body: Record<string, unknown>) => {
+    setBusy(what);
+    setError(null);
+    setNote(null);
+    try {
+      const d = await call<BouquetsPage & { result?: { summary: string }; send?: SendResult }>("/api/bouquets", post(body));
+      setData(d);
+      if (d.result) setNote(d.result.summary);
+      if (d.send) setSending(d.send);
+      return d;
+    } catch (e) {
+      setError((e as Error).message);
+      return null;
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return (data?.bouquets ?? []).filter((b) => !q || [b.name, b.meaning, b.flowers, b.slug].some((x) => x.toLowerCase().includes(q)));
+  }, [data, query]);
+
+  return (
+    <div className="mx-auto flex max-w-6xl flex-col gap-6 p-6" data-bouquets-page>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="font-display text-brand flex items-center gap-2 text-xl tracking-[0.14em] uppercase">
+            <FeatureIcon feature="bouquet" className="size-5" /> Bouquets
+          </h1>
+          <p className="text-muted-foreground max-w-3xl text-sm">
+            One picture or a few words in, a locked pack out: the love card&apos;s three pictures (wrapped, half-open, open) for the website, and a close-up and a bride holding it for your Reels. The same bouquet everywhere. The weekly collections are made here too.
+          </p>
+        </div>
+        <div className="flex flex-col items-end gap-1">
+          <div className="flex gap-2">
+            <Button size="sm" variant="secondary" disabled={!!busy} onClick={() => void act("import", { action: "import" })} data-bouquets-import>
+              <RefreshCw className={cn(busy === "import" && "animate-spin")} /> Import from website
+            </Button>
+            <Button size="sm" disabled={!!busy || !data?.siteReady} onClick={() => void act("send", { action: "send", preview: true })} data-bouquets-send title={data?.siteReady ? "" : "Add WEBSITE_GITHUB_TOKEN to D:\\videomaker\\.env (the same token as Publish)"}>
+              <Globe /> Send to website
+            </Button>
+          </div>
+          {data?.library.lastSend ? (
+            <span className="text-muted-foreground text-[11px]">
+              Last sent {new Date(data.library.lastSend.at).toLocaleString()}
+              {data.library.lastSend.commitUrl ? (
+                <>
+                  {" "}
+                  ·{" "}
+                  <a className="underline" href={data.library.lastSend.commitUrl} target="_blank" rel="noreferrer">
+                    the change
+                  </a>
+                </>
+              ) : null}
+            </span>
+          ) : data?.library.lastImport ? (
+            <span className="text-muted-foreground text-[11px]">Imported {new Date(data.library.lastImport.at).toLocaleString()}</span>
+          ) : null}
+        </div>
+      </div>
+      {error ? <p className="rounded-md border border-amber-400/30 bg-amber-400/10 px-4 py-2 text-sm text-amber-100" data-bouquets-error>{error}</p> : null}
+      {note ? <p className="rounded-md border border-emerald-400/30 bg-emerald-400/10 px-4 py-2 text-sm text-emerald-100" data-bouquets-note>{note}</p> : null}
+
+      <div className="flex items-center gap-1 border-b">
+        {(["bouquets", "weeks"] as const).map((t) => (
+          <button key={t} type="button" onClick={() => setTab(t)} data-bouquets-tab={t} className={cn("-mb-px border-b-2 px-3 py-2 text-sm", tab === t ? "border-brand text-foreground" : "text-muted-foreground hover:text-foreground border-transparent")}>
+            {t === "bouquets" ? `Bouquets${data ? ` (${data.bouquets.length})` : ""}` : `Weekly collections${data ? ` (${data.weeks.length})` : ""}`}
+          </button>
+        ))}
+        {tab === "bouquets" ? <input aria-label="Find a bouquet" placeholder="Find (name, meaning, flowers)" className={cn(field, "ml-auto max-w-64")} value={query} onChange={(e) => setQuery(e.target.value)} /> : null}
+      </div>
+
+      {!data ? <p className="text-muted-foreground text-sm">Loading…</p> : null}
+      {data && tab === "bouquets" ? (
+        <>
+          {data.library.styleRefs.length ? (
+            <p className="text-muted-foreground -mt-2 text-xs" data-style-refs>
+              House style: new bouquets are painted in the style of{" "}
+              {data.library.styleRefs.map((s, i) => (
+                <span key={s}>
+                  {i ? " and " : ""}
+                  <Link className="underline" href={`/bouquets/${s}`}>
+                    {data.bouquets.find((b) => b.slug === s)?.name ?? s}
+                  </Link>
+                </span>
+              ))}
+              , with the ivory tissue and silk ribbon on charcoal.
+            </p>
+          ) : null}
+          <ul className="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-4">
+            <li>
+              <button
+                type="button"
+                data-new-bouquet
+                onClick={() => (setDropped(null), setCreating(true))}
+                onDragOver={(e) => (e.preventDefault(), setDragOver(true))}
+                onDragLeave={() => setDragOver(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setDragOver(false);
+                  const f = e.dataTransfer.files?.[0];
+                  if (f) {
+                    setDropped(f);
+                    setCreating(true);
+                  }
+                }}
+                className={cn("hover:border-brand/60 hover:text-foreground text-muted-foreground flex size-full min-h-[260px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed px-4 text-center transition-colors", dragOver && "border-brand bg-brand/10 text-foreground")}
+              >
+                <span className="border-brand/50 text-brand flex size-12 items-center justify-center rounded-full border">
+                  <Plus className="size-6" />
+                </span>
+                <span className="text-sm font-medium">New bouquet</span>
+                <span className="text-xs">Drop a picture of a bouquet here, or click and describe the flowers</span>
+              </button>
+            </li>
+            {shown.map((b) => (
+              <BouquetTile key={b.slug} b={b} />
+            ))}
+          </ul>
+          {data.removed.length ? (
+            <details className="text-xs" data-removed-bouquets>
+              <summary className="text-muted-foreground cursor-pointer">Removed bouquets ({data.removed.length})</summary>
+              <ul className="mt-2 flex flex-col gap-1">
+                {data.removed.map((r) => (
+                  <li key={r.folder} className="flex items-center gap-2">
+                    <span className="font-medium">{r.name}</span>
+                    <span className="text-muted-foreground">removed {r.at ? new Date(r.at).toLocaleString() : ""}</span>
+                    <Button size="sm" variant="ghost" onClick={() => void act("restore", { action: "restore", folder: r.folder })}>
+                      <RotateCcw /> Restore
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ) : null}
+        </>
+      ) : null}
+      {data && tab === "weeks" ? <WeeksPanel data={data} onData={setData} onError={setError} /> : null}
+
+      <NewBouquetDialog open={creating} initialFile={dropped} key={`${creating}-${dropped?.name ?? ""}`} onClose={() => (setCreating(false), setDropped(null))} onCreated={(slug) => router.push(`/bouquets/${slug}`)} />
+      <Dialog open={!!sending} onOpenChange={(o) => !o && setSending(null)}>
+        <DialogContent className="max-w-lg" data-send-dialog>
+          <DialogHeader>
+            <DialogTitle>Send to website</DialogTitle>
+            <DialogDescription>{sending?.summary}</DialogDescription>
+          </DialogHeader>
+          {sending ? (
+            <div className="flex flex-col gap-2 text-sm">
+              {sending.newBouquets.length ? <p><b>New:</b> {sending.newBouquets.join(", ")}</p> : null}
+              {sending.changedBouquets.length ? <p><b>Changed:</b> {sending.changedBouquets.join(", ")}</p> : null}
+              {sending.weeks.length ? <p><b>Weeks:</b> {sending.weeks.map(dayLabel).join(", ")}</p> : null}
+              {sending.songs.length ? <p><b>Songs&apos; bouquets:</b> {sending.songs.join(", ")}</p> : null}
+              {sending.notReady.length ? <p className="text-muted-foreground text-xs">Not sent until their three pictures are locked: {sending.notReady.join(", ")}.</p> : null}
+              {sending.problems.length ? <p className="text-xs text-amber-200">{sending.problems.join("; ")}.</p> : null}
+              {sending.status === "preview" ? (
+                <div className="flex gap-2 pt-2">
+                  <Button disabled={!!busy} onClick={() => void act("send", { action: "send" })} data-send-confirm>
+                    <Globe /> {busy === "send" ? "Sending…" : "Send now"}
+                  </Button>
+                  <Button variant="ghost" onClick={() => setSending(null)}>
+                    Not now
+                  </Button>
+                </div>
+              ) : sending.commitUrl ? (
+                <a className="text-brand underline" href={sending.commitUrl} target="_blank" rel="noreferrer">
+                  See the change on GitHub
+                </a>
+              ) : null}
+            </div>
+          ) : null}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+function BouquetTile({ b }: { b: BouquetSummary }) {
+  return (
+    <li>
+      <Link href={`/bouquets/${b.slug}`} data-bouquet={b.slug} className="hover:border-brand/60 bg-card flex flex-col overflow-hidden rounded-xl border transition-colors">
+        <div className={cn("relative aspect-[810/910] w-full", STAGE)}>
+          {b.thumb ? (
+            // eslint-disable-next-line @next/next/no-img-element -- the bouquet's own picture
+            <img src={bouquetFile(b.slug, b.thumb, b.stamp)} alt="" className="size-full object-contain" />
+          ) : (
+            <span className="text-muted-foreground flex size-full items-center justify-center text-xs">No picture yet</span>
+          )}
+          <span className="absolute top-2 left-2 flex gap-1">
+            {b.featured ? (
+              <span title="Featured: painted with Nano Banana Pro, can lead a week" className="rounded-full bg-black/60 p-1 text-amber-300">
+                <Star className="size-3 fill-current" />
+              </span>
+            ) : null}
+            {b.favourite ? (
+              <span title="A returning favourite" className="rounded-full bg-black/60 p-1 text-pink-300">
+                <Heart className="size-3 fill-current" />
+              </span>
+            ) : null}
+          </span>
+          {b.running ? <span className="absolute right-2 bottom-2 rounded-full bg-black/70 px-2 py-0.5 text-[10px] text-white">Making…</span> : null}
+        </div>
+        <div className="flex flex-col gap-1 p-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="truncate text-sm font-medium">{b.name}</span>
+            <StatusChip status={b.status} version={b.version} />
+          </div>
+          <div className="text-muted-foreground flex items-center justify-between gap-2 text-[11px]">
+            <span className="truncate">{b.meaning || "—"}</span>
+            <span className="flex shrink-0 items-center gap-1">
+              {b.draft ? <span>v{b.draft} draft</span> : null}
+              {b.songs.length ? <span title={b.songs.map((s) => s.title).join(", ")}>♪ {b.songs.length}</span> : null}
+              <span className="size-2.5 rounded-full border border-white/20" style={{ background: b.petal }} title={`Petal colour ${b.petal}`} />
+            </span>
+          </div>
+        </div>
+      </Link>
+    </li>
+  );
+}
+
+function NewBouquetDialog({ open, initialFile, onClose, onCreated }: { open: boolean; initialFile: File | null; onClose: () => void; onCreated: (slug: string) => void }) {
+  const [file, setFile] = useState<File | null>(initialFile);
+  const [name, setName] = useState(initialFile ? initialFile.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ") : "");
+  const [meaning, setMeaning] = useState("");
+  const [flowers, setFlowers] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const preview = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
+  const input = useRef<HTMLInputElement>(null);
+  const create = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const form = new FormData();
+      form.set("name", name);
+      form.set("meaning", meaning);
+      form.set("flowers", flowers);
+      if (file) form.set("file", file);
+      const r = await call<{ created: string }>("/api/bouquets", { method: "POST", body: form });
+      onCreated(r.created);
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-lg" data-new-bouquet-dialog>
+        <DialogHeader>
+          <DialogTitle>New bouquet</DialogTitle>
+          <DialogDescription>A picture of a real bouquet you love, or just the flowers in words. The app paints it in your house style.</DialogDescription>
+        </DialogHeader>
+        <div className="flex gap-3">
+          <button type="button" onClick={() => input.current?.click()} className={cn("flex aspect-[810/910] w-36 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-dashed text-xs", STAGE)}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- the chosen picture */}
+            {preview ? <img src={preview} alt="" className="size-full object-cover" /> : <span className="text-muted-foreground px-2 text-center">Picture (optional)</span>}
+          </button>
+          <input ref={input} type="file" accept="image/*" className="hidden" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+          <div className="flex flex-1 flex-col gap-2">
+            <input autoFocus aria-label="Name" placeholder="Name (e.g. Winter blue)" className={field} value={name} onChange={(e) => setName(e.target.value)} />
+            <input aria-label="Meaning" placeholder="Meaning (e.g. Calm)" className={field} value={meaning} onChange={(e) => setMeaning(e.target.value)} />
+            <textarea aria-label="Flowers" placeholder="The flowers (e.g. pale blue hydrangea, white roses and silver eucalyptus)" className={cn(field, "min-h-20")} value={flowers} onChange={(e) => setFlowers(e.target.value)} />
+          </div>
+        </div>
+        {error ? <p className="text-sm text-red-300">{error}</p> : null}
+        <div className="flex gap-2">
+          <Button disabled={busy || !name.trim() || (!file && !flowers.trim())} onClick={() => void create()} data-create-bouquet>
+            Create
+          </Button>
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ---------------------------------------------------------------- weekly collections
+
+const RULES = "The first is the week's featured bouquet; the first three fill the top row on a phone, so the second and third look clearly different from it. Two or three returning favourites, friendship, tenderness and joy still there, and at least five changes from last week.";
+
+function WeeksPanel({ data, onData, onError }: { data: BouquetsPage; onData: (d: BouquetsPage) => void; onError: (e: string | null) => void }) {
+  const [editing, setEditing] = useState<Week | null>(null);
+  const [notes, setNotes] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const bySlug = useMemo(() => new Map(data.bouquets.map((b) => [b.slug, b])), [data]);
+  const today = new Date().toISOString().slice(0, 10);
+  const suggest = async (week: string, base?: Week) => {
+    setBusy(true);
+    onError(null);
+    try {
+      const { suggestion } = await call<{ suggestion: { bouquets: string[]; name: string; story: string; notes: string[] } }>("/api/bouquets", post({ action: "week-suggest", week }));
+      setEditing({ week, approved: base?.approved ?? false, name: base?.name || suggestion.name, story: base?.story || suggestion.story, bouquets: suggestion.bouquets });
+      setNotes(suggestion.notes);
+    } catch (e) {
+      onError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const save = async (w: Week) => {
+    setBusy(true);
+    onError(null);
+    try {
+      onData(await call<BouquetsPage>("/api/bouquets", post({ action: "week-save", week: w })));
+      setEditing(null);
+    } catch (e) {
+      onError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const remove = async (week: string) => {
+    try {
+      onData(await call<BouquetsPage>("/api/bouquets", post({ action: "week-remove", week })));
+      setEditing(null);
+    } catch (e) {
+      onError((e as Error).message);
+    }
+  };
+  const previousOf = (week: string) => [...data.weeks].reverse().find((w) => w.week < week)?.bouquets ?? [];
+
+  return (
+    <div className="flex flex-col gap-4" data-weeks-panel>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-muted-foreground max-w-3xl text-xs">
+          Ten bouquets a week on every song&apos;s love card, &quot;Fresh selection every Monday&quot;. {RULES} The website picks the week by the visitor&apos;s own date; only approved weeks go out.
+        </p>
+        <Button size="sm" disabled={busy} onClick={() => void suggest(data.nextWeek)} data-week-plan>
+          <Wand2 /> Plan {dayLabel(data.nextWeek)}
+        </Button>
+      </div>
+      {editing ? <WeekEditor week={editing} notes={notes} previous={previousOf(editing.week)} bouquets={data.bouquets} busy={busy} onChange={setEditing} onSave={(w) => void save(w)} onCancel={() => setEditing(null)} onSuggest={() => void suggest(editing.week, editing)} onRemove={data.weeks.some((w) => w.week === editing.week) ? () => void remove(editing.week) : null} /> : null}
+      <ul className="flex flex-col gap-3">
+        {data.weeks.map((w) => {
+          const live = w.week <= today && today < new Date(new Date(`${w.week}T12:00:00Z`).getTime() + 7 * 86400000).toISOString().slice(0, 10);
+          return (
+            <li key={w.week} data-week={w.week} className={cn("bg-card flex flex-col gap-2 rounded-xl border p-3", live && "border-brand/60")}>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-sm font-medium">{dayLabel(w.week)}</span>
+                <span className="text-sm">· {w.name || "Unnamed"}</span>
+                {live ? <span className="bg-brand/20 text-brand rounded-full px-2 py-0.5 text-[10px]">This week</span> : null}
+                <span className={cn("rounded-full border px-2 py-0.5 text-[10px]", w.approved ? "border-emerald-400/40 text-emerald-300" : "text-muted-foreground")}>{w.approved ? "Approved" : "Not approved"}</span>
+                <span className={cn("text-[11px]", w.changes < 5 ? "text-amber-300" : "text-muted-foreground")}>{w.changes} new from last week</span>
+                <Button size="sm" variant="ghost" className="ml-auto" onClick={() => (setNotes([]), setEditing({ ...w }))} data-week-edit={w.week}>
+                  Edit
+                </Button>
+              </div>
+              {w.story ? <p className="text-muted-foreground text-xs">{w.story}</p> : null}
+              <div className="flex gap-1.5 overflow-x-auto pb-1">
+                {w.bouquets.map((s, i) => {
+                  const b = bySlug.get(s);
+                  return (
+                    <Link key={s} href={`/bouquets/${s}`} title={b ? `${b.name} · ${b.meaning}` : `${s} (not here)`} className={cn("relative shrink-0 overflow-hidden rounded-md border", STAGE, i === 0 ? "w-24 border-amber-300/60" : i < 3 ? "w-20" : "w-16")}>
+                      {b?.thumb ? (
+                        // eslint-disable-next-line @next/next/no-img-element -- a bouquet's thumb
+                        <img src={bouquetFile(s, b.thumb, b.stamp)} alt="" className="aspect-[810/910] w-full object-contain" />
+                      ) : (
+                        <span className="flex aspect-[810/910] items-center justify-center p-1 text-center text-[9px] text-red-300">{s}</span>
+                      )}
+                      <span className="block truncate bg-black/50 px-1 text-[9px]">{b?.name ?? s}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+function WeekEditor({ week, notes, previous, bouquets, busy, onChange, onSave, onCancel, onSuggest, onRemove }: { week: Week; notes: string[]; previous: string[]; bouquets: BouquetSummary[]; busy: boolean; onChange: (w: Week) => void; onSave: (w: Week) => void; onCancel: () => void; onSuggest: () => void; onRemove: (() => void) | null }) {
+  const bySlug = new Map(bouquets.map((b) => [b.slug, b]));
+  const [adding, setAdding] = useState("");
+  const move = (i: number, d: number) => {
+    const list = [...week.bouquets];
+    const j = i + d;
+    if (j < 0 || j >= list.length) return;
+    [list[i], list[j]] = [list[j], list[i]];
+    onChange({ ...week, bouquets: list });
+  };
+  const changes = weekChanges(week.bouquets, previous);
+  return (
+    <div className="bg-card border-brand/50 flex flex-col gap-3 rounded-xl border p-4" data-week-editor>
+      <div className="flex flex-wrap items-center gap-2">
+        <input type="date" aria-label="Monday" className={cn(field, "w-40")} value={week.week} onChange={(e) => onChange({ ...week, week: e.target.value })} />
+        <input aria-label="Name" placeholder="Name (e.g. Winter Light)" className={cn(field, "max-w-56")} value={week.name} onChange={(e) => onChange({ ...week, name: e.target.value })} />
+        <label className="flex items-center gap-1 text-sm">
+          <input type="checkbox" checked={week.approved} onChange={(e) => onChange({ ...week, approved: e.target.checked })} /> Approved
+        </label>
+        <Button size="sm" variant="secondary" disabled={busy} onClick={onSuggest} data-week-suggest>
+          <Sparkles /> Suggest
+        </Button>
+      </div>
+      <input aria-label="One line about it" placeholder="One line about it" className={field} value={week.story} onChange={(e) => onChange({ ...week, story: e.target.value })} />
+      <p className={cn("text-xs", changes < 5 && previous.length ? "text-amber-300" : "text-muted-foreground")}>
+        {week.bouquets.length} of 10 · {changes} new from last week{changes < 5 && previous.length ? " (five or more keeps it fresh)" : ""}
+      </p>
+      {notes.length ? <p className="text-xs text-amber-200">{notes.join(" ")}</p> : null}
+      <ol className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2">
+        {week.bouquets.map((s, i) => {
+          const b = bySlug.get(s);
+          return (
+            <li key={s} className={cn("flex items-center gap-2 rounded-lg border p-1.5", i === 0 && "border-amber-300/60", i > 0 && i < 3 && "border-white/30")} data-week-item={s}>
+              <span className={cn("w-12 shrink-0 overflow-hidden rounded", STAGE)}>
+                {/* eslint-disable-next-line @next/next/no-img-element -- a bouquet's thumb */}
+                {b?.thumb ? <img src={bouquetFile(s, b.thumb, b.stamp)} alt="" className="aspect-[810/910] w-full object-contain" /> : null}
+              </span>
+              <span className="min-w-0 flex-1 text-xs">
+                <span className="block truncate font-medium">{b?.name ?? s}</span>
+                <span className="text-muted-foreground block truncate">{i === 0 ? "Featured" : i < 3 ? "Top row" : b?.meaning}</span>
+                {!previous.includes(s) && previous.length ? <span className="text-[10px] text-emerald-300">new</span> : null}
+              </span>
+              <span className="flex flex-col">
+                <button type="button" aria-label="Earlier" onClick={() => move(i, -1)} className="text-muted-foreground hover:text-foreground">
+                  <ArrowUp className="size-3" />
+                </button>
+                <button type="button" aria-label="Later" onClick={() => move(i, 1)} className="text-muted-foreground hover:text-foreground">
+                  <ArrowDown className="size-3" />
+                </button>
+              </span>
+              <button type="button" aria-label="Take out" onClick={() => onChange({ ...week, bouquets: week.bouquets.filter((x) => x !== s) })} className="text-muted-foreground hover:text-foreground">
+                <X className="size-3.5" />
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+      {week.bouquets.length < 10 ? (
+        <div className="flex items-center gap-2">
+          <select aria-label="Add a bouquet" className={cn(field, "max-w-72")} value={adding} onChange={(e) => setAdding(e.target.value)}>
+            <option value="">Add a bouquet…</option>
+            {bouquets
+              .filter((b) => b.webReady && !week.bouquets.includes(b.slug))
+              .map((b) => (
+                <option key={b.slug} value={b.slug}>
+                  {b.name} · {b.meaning}
+                </option>
+              ))}
+          </select>
+          <Button size="sm" variant="secondary" disabled={!adding} onClick={() => (onChange({ ...week, bouquets: [...week.bouquets, adding] }), setAdding(""))}>
+            Add
+          </Button>
+        </div>
+      ) : null}
+      <div className="flex gap-2">
+        <Button size="sm" disabled={busy} onClick={() => onSave(week)} data-week-save>
+          Save week
+        </Button>
+        <Button size="sm" variant="ghost" onClick={onCancel}>
+          Cancel
+        </Button>
+        {onRemove ? (
+          <Button size="sm" variant="ghost" className="ml-auto text-red-300" onClick={onRemove}>
+            <Trash2 /> Remove week
+          </Button>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- one bouquet
+
+const MODEL_LABEL: Record<ModelChoice, string> = { auto: "Automatic", pro: "Nano Banana Pro", flash: "Nano Banana 2", both: "Compare both" };
+
+export function BouquetPage({ slug }: { slug: string }) {
+  const router = useRouter();
+  const [d, setD] = useState<BouquetDetailData | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [viewN, setViewN] = useState<number | null>(null);
+  const [model, setModel] = useState<ModelChoice>("auto");
+  const [heldBy, setHeldBy] = useState<string>("");
+  const [cap, setCap] = useState(3);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [stamp, setStamp] = useState(0);
+  const refInput = useRef<HTMLInputElement>(null);
+
+  const load = useCallback(() => call<BouquetDetailData>(`/api/bouquets/${slug}${viewN ? `?v=${viewN}` : ""}`).then((x) => (setD(x), setStamp(Date.now()))).catch((e: Error) => setError(e.message)), [slug, viewN]);
+  useEffect(() => {
+    void load();
+  }, [load]);
+  const running = d?.job?.status === "running";
+  useEffect(() => {
+    if (!running) return;
+    const t = setInterval(load, 1500);
+    return () => clearInterval(t);
+  }, [running, load]);
+
+  const act = async (what: string, body: Record<string, unknown>) => {
+    setBusy(what);
+    setError(null);
+    try {
+      if (body.action === "remove") {
+        await call(`/api/bouquets/${slug}`, post(body));
+        router.push("/bouquets");
+        return;
+      }
+      setD(await call<BouquetDetailData>(`/api/bouquets/${slug}`, post(body)));
+      setViewN(null);
+      setStamp(Date.now());
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+  const patch = async (body: Record<string, unknown>) => {
+    setError(null);
+    try {
+      setD(await call<BouquetDetailData>(`/api/bouquets/${slug}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+  const setStyleRef = async (on: boolean) => {
+    if (!d) return;
+    const list = on ? [...d.styleRefs.filter((s) => s !== slug), slug].slice(-2) : d.styleRefs.filter((s) => s !== slug);
+    try {
+      await call("/api/bouquets", post({ action: "style", slugs: list }));
+      await load();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+  const replaceReference = async (f: File) => {
+    const form = new FormData();
+    form.set("file", f);
+    try {
+      setD(await call<BouquetDetailData>(`/api/bouquets/${slug}`, { method: "POST", body: form }));
+      setStamp(Date.now());
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+
+  if (!d) return <div className="p-6 text-sm">{error ? <p className="text-red-300">{error}</p> : "Loading…"}</div>;
+  const v = d.versions.find((x) => x.n === d.shownVersion)!;
+  const newest = d.versions[d.versions.length - 1];
+  const editable = v.n === newest.n && v.status === "draft";
+  const cost = (views: ViewId[]) => estimate(views, model, d.featured);
+  const make = (views: ViewId[]) => void act("make", { action: "make", views, model, cap, heldBy: views.includes("held") ? held : null });
+  const hasOpen = !!d.viewFiles.open;
+  const held = heldBy || d.heldBy || d.characters[0]?.id || ""; // the last one used, else the first locked character
+  const job = d.job;
+
+  return (
+    <div className="mx-auto flex max-w-6xl flex-col gap-6 p-6" data-bouquet-page={slug}>
+      <div className="flex flex-wrap items-center gap-3">
+        <Link href="/bouquets" className="text-muted-foreground hover:text-foreground flex items-center gap-1 text-sm">
+          <ArrowLeft className="size-4" /> Bouquets
+        </Link>
+        <h1 className="font-display text-xl">{d.name}</h1>
+        <StatusChip status={v.status} version={v.n} />
+        {d.versions.length > 1 ? (
+          <span className="flex gap-1 text-xs">
+            {d.versions.map((x) => (
+              <button key={x.n} type="button" onClick={() => setViewN(x.n === newest.n ? null : x.n)} className={cn("rounded border px-1.5", x.n === v.n ? "border-brand text-foreground" : "text-muted-foreground")}>
+                v{x.n}
+              </button>
+            ))}
+          </span>
+        ) : null}
+        <span className="ml-auto flex gap-2">
+          {v.n === newest.n && v.status === "draft" ? (
+            <Button size="sm" disabled={!!busy || running || d.lockProblems.length > 0} onClick={() => void act("lock", { action: "lock" })} title={d.lockProblems.join(", ")} data-bouquet-lock>
+              <Lock /> Lock v{v.n}
+            </Button>
+          ) : v.n === newest.n ? (
+            <Button size="sm" variant="secondary" disabled={!!busy || running} onClick={() => void act("new", { action: "new-version" })} data-bouquet-new-version>
+              <Plus /> New version
+            </Button>
+          ) : null}
+          <Button size="sm" variant="ghost" disabled={!!busy || running} onClick={() => void act("remove", { action: "remove" })}>
+            <Trash2 /> Remove
+          </Button>
+        </span>
+      </div>
+      {error ? <p className="rounded-md border border-amber-400/30 bg-amber-400/10 px-4 py-2 text-sm text-amber-100" data-bouquet-error>{error}</p> : null}
+      {job ? (
+        <p data-bouquet-job={job.status} className={cn("rounded-md border px-4 py-2 text-sm", job.status === "running" ? "border-sky-400/30 bg-sky-400/10" : job.status === "done" ? "border-emerald-400/30 bg-emerald-400/10" : "border-red-400/30 bg-red-400/10")}>
+          {job.status === "running" ? `Making ${job.label}: ${job.current}…` : job.status === "done" ? `Made ${job.label}` : `${job.label}: ${job.error ?? job.status}`}
+          {job.usd ? ` · ${money(job.usd)} spent` : ""}
+        </p>
+      ) : null}
+
+      <div className="grid gap-6 md:grid-cols-[280px_1fr]">
+        {/* The card's words and choices */}
+        <div className="flex flex-col gap-3 text-sm" data-bouquet-fields>
+          <label className="flex flex-col gap-1">
+            <span className="text-muted-foreground text-xs">Name</span>
+            <input className={field} defaultValue={d.name} key={`n${d.name}`} onBlur={(e) => e.target.value !== d.name && void patch({ name: e.target.value })} />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-muted-foreground text-xs">Meaning (shown under the name)</span>
+            <input className={field} defaultValue={d.meaning} key={`m${d.meaning}`} onBlur={(e) => e.target.value !== d.meaning && void patch({ meaning: e.target.value })} />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-muted-foreground text-xs">The flowers (what the app paints)</span>
+            <textarea className={cn(field, "min-h-24")} defaultValue={d.flowers} key={`f${d.flowers}`} onBlur={(e) => e.target.value !== d.flowers && void patch({ flowers: e.target.value })} />
+          </label>
+          <div className="flex gap-3">
+            <label className="flex flex-col gap-1">
+              <span className="text-muted-foreground text-xs">Petal colour</span>
+              <input type="color" className="h-8 w-14 rounded border bg-transparent" defaultValue={d.petal} key={`p${d.petal}`} onBlur={(e) => e.target.value !== d.petal && void patch({ petal: e.target.value })} />
+            </label>
+            <label className="flex flex-1 flex-col gap-1">
+              <span className="text-muted-foreground text-xs">Season</span>
+              <select className={field} value={d.season} onChange={(e) => void patch({ season: e.target.value })}>
+                {SEASONS.map((s) => (
+                  <option key={s} value={s}>
+                    {SEASON_LABEL[s]}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          {[
+            ["featured", "Featured", "Painted with Nano Banana Pro; can lead a week"],
+            ["favourite", "Returning favourite", "Two or three come back every week"],
+            ["active", "In the website's default set", "Shown in a week without an approved collection"],
+          ].map(([k, label, hint]) => (
+            <label key={k} className="flex items-start gap-2">
+              <input type="checkbox" className="mt-1" checked={!!d[k as "featured"]} onChange={(e) => void patch({ [k]: e.target.checked })} data-bouquet-flag={k} />
+              <span>
+                {label}
+                <span className="text-muted-foreground block text-xs">{hint}</span>
+              </span>
+            </label>
+          ))}
+          <label className="flex items-start gap-2">
+            <input type="checkbox" className="mt-1" checked={d.styleRefs.includes(slug)} onChange={(e) => void setStyleRef(e.target.checked)} />
+            <span>
+              House style reference
+              <span className="text-muted-foreground block text-xs">New bouquets are painted in its style (two at most)</span>
+            </span>
+          </label>
+          <div className="flex flex-col gap-1">
+            <span className="text-muted-foreground text-xs">Made from</span>
+            <div className="flex items-center gap-2">
+              {d.reference ? (
+                // eslint-disable-next-line @next/next/no-img-element -- the reference picture
+                <img src={bouquetFile(slug, d.reference, stamp)} alt="" className="h-20 w-16 rounded object-cover" />
+              ) : (
+                <span className="text-muted-foreground text-xs">{d.source === "website" ? "Imported from the website" : "The flowers in words"}</span>
+              )}
+              <Button size="sm" variant="ghost" onClick={() => refInput.current?.click()}>
+                <Upload /> {d.reference ? "Replace" : "Add a picture"}
+              </Button>
+              <input ref={refInput} type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && void replaceReference(e.target.files[0])} />
+            </div>
+          </div>
+          {d.songs.length ? (
+            <p className="text-muted-foreground text-xs">
+              On the love card of{" "}
+              {d.songs.map((s, i) => (
+                <span key={s.id}>
+                  {i ? ", " : ""}
+                  <Link className="underline" href={`/songs/${s.id}?tab=assets`}>
+                    {s.title}
+                  </Link>
+                </span>
+              ))}
+            </p>
+          ) : null}
+          {d.stats?.sends || d.stats?.previews ? <p className="text-muted-foreground text-xs">Sent {d.stats.sends ?? 0} times, previewed {d.stats.previews ?? 0}</p> : null}
+        </div>
+
+        {/* The pack */}
+        <div className="flex flex-col gap-4">
+          {editable ? (
+            <div className="bg-card flex flex-wrap items-center gap-2 rounded-xl border p-3 text-sm" data-bouquet-make>
+              <select aria-label="Model" className={cn(field, "w-auto")} value={model} onChange={(e) => setModel(e.target.value as ModelChoice)}>
+                {(Object.keys(MODEL_LABEL) as ModelChoice[]).map((m) => (
+                  <option key={m} value={m}>
+                    {m === "auto" ? `Automatic (${d.featured ? "Pro, featured" : "Nano Banana 2"})` : MODEL_LABEL[m]}
+                  </option>
+                ))}
+              </select>
+              <Button size="sm" disabled={!!busy || running || !d.keyReady} onClick={() => make(["open", "half", "closed"])} data-make-pack>
+                <Wand2 /> Make pack · {money(cost(["open", "half", "closed"]).usd)}
+              </Button>
+              <label className="text-muted-foreground ml-auto flex items-center gap-1 text-xs">
+                Cap $
+                <input type="number" min={0.5} step={0.5} className={cn(field, "w-16")} value={cap} onChange={(e) => setCap(Number(e.target.value))} />
+              </label>
+              {!d.keyReady ? <p className="w-full text-xs text-amber-200">Add WAVESPEED_API_KEY to D:\videomaker\.env to paint bouquets.</p> : null}
+              <p className="text-muted-foreground w-full text-xs">
+                The open bouquet is painted first, then the half-open and wrapped ones from it, and the three are cut out for the website. {model === "both" ? "Compare both paints each picture with both models: pick the one you prefer under it." : ""}
+              </p>
+            </div>
+          ) : null}
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-5" data-bouquet-pack>
+            {VIEWS.map((x) => {
+              const f = d.viewFiles[x.id];
+              const tries = v.tries.filter((t) => t.view === x.id);
+              const chosen = v.chosen[x.id];
+              const reels = x.id === "closeup" || x.id === "held";
+              return (
+                <div key={x.id} className="flex flex-col gap-1.5" data-view={x.id}>
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-medium">{x.label}</span>
+                    <span className="text-muted-foreground">{reels ? "Reels" : "Website"}</span>
+                  </div>
+                  <div className={cn("relative overflow-hidden rounded-lg border", STAGE, x.id === "held" ? "aspect-[9/16]" : x.id === "closeup" ? "aspect-square" : "aspect-[810/910]")}>
+                    {f ? (
+                      // eslint-disable-next-line @next/next/no-img-element -- the chosen picture
+                      <img src={bouquetFile(slug, f.rel, stamp)} alt="" className={cn("size-full", f.cut ? "object-contain" : "object-cover")} />
+                    ) : (
+                      <span className="text-muted-foreground flex size-full items-center justify-center p-2 text-center text-[11px]">{x.hint}</span>
+                    )}
+                  </div>
+                  {tries.length > 1 ? (
+                    <div className="flex flex-wrap gap-1" data-tries={x.id}>
+                      {tries.map((t) => (
+                        <button
+                          key={t.k}
+                          type="button"
+                          disabled={!editable || running || t.k === chosen}
+                          onClick={() => void act("choose", { action: "choose", view: x.id, k: t.k })}
+                          title={`${t.model === "pro" ? "Nano Banana Pro" : t.model === "flash" ? "Nano Banana 2" : t.model}, ${new Date(t.at).toLocaleString()}${t.k === chosen ? " (in use)" : editable ? ": use this one" : ""}`}
+                          className={cn("relative w-10 overflow-hidden rounded border", STAGE, t.k === chosen ? "border-brand ring-brand ring-1" : "opacity-70 hover:opacity-100")}
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element -- a try */}
+                          <img src={bouquetFile(slug, `v${v.n}/${t.file}`, stamp)} alt="" className="aspect-square w-full object-cover" />
+                          <span className="absolute right-0 bottom-0 bg-black/70 px-0.5 text-[8px]">{t.model === "pro" ? "Pro" : t.model === "flash" ? "NB2" : ""}</span>
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
+                  {editable ? (
+                    x.id === "held" ? (
+                      <div className="flex flex-col gap-1">
+                        <select aria-label="Held by" className={cn(field, "py-1 text-xs")} value={held} onChange={(e) => setHeldBy(e.target.value)} disabled={!d.characters.length}>
+                          {d.characters.length ? null : <option value="">Lock a character first</option>}
+                          {d.characters.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.name}
+                            </option>
+                          ))}
+                        </select>
+                        <Button size="sm" variant="secondary" disabled={!!busy || running || !hasOpen || !held || !d.keyReady} onClick={() => make(["held"])} data-make-view="held">
+                          {f ? "Again" : "Make"} · {money(cost(["held"]).usd)}
+                        </Button>
+                      </div>
+                    ) : (
+                      <Button size="sm" variant="secondary" disabled={!!busy || running || (x.id !== "open" && !hasOpen) || !d.keyReady} onClick={() => make([x.id])} data-make-view={x.id}>
+                        {f ? "Again" : "Make"} · {money(cost([x.id]).usd)}
+                      </Button>
+                    )
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+          {editable && d.lockProblems.length ? <p className="text-muted-foreground text-xs">Before Lock: {d.lockProblems.join(", ")}.</p> : null}
+          {!editable && v.status === "locked" ? <p className="text-muted-foreground text-xs">v{v.n} is locked: the website and your Reels use these pictures. New version to change them; nothing is lost.</p> : null}
+        </div>
+      </div>
+    </div>
+  );
+}
