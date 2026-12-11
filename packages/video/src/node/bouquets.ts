@@ -169,9 +169,10 @@ export function listBouquets(ws: Workspace): { bouquets: BouquetSummary[]; remov
       status: status(b), version: u.n, draft: l !== u ? l.n : null, thumb: thumbOf(ws.dir, b), stamp: statSync(path.join(dir, name, "bouquet.json")).mtimeMs,
       webReady: !lockProblems(u, hasCut(ws.dir, b.slug, u)).length, running: b.job?.status === "running" || (b.clipJobs ?? []).some((j) => j.status === "running"), songs: songs.get(b.slug) ?? [],
       has: {
-        opening: (l.clips ?? []).some((c) => c.kind === "opening"),
-        loop: (l.clips ?? []).some((c) => c.kind === "loop"),
-        heldClip: (l.clips ?? []).some((c) => c.kind === "held"),
+        // A video counts when it is in use (one set aside with "Don't use this video" is kept, not counted).
+        opening: l.chosenClips?.opening != null,
+        loop: l.chosenClips?.loop != null,
+        heldClip: l.chosenClips?.held != null,
         closeup: !!viewFile(ws.dir, b.slug, l, "closeup"),
         held: !!viewFile(ws.dir, b.slug, l, "held"),
       },
@@ -916,6 +917,16 @@ export function chooseClip(wsDir: string, slug: string, n: unknown, kind: unknow
     const v = x.versions.find((y) => y.n === Number(n)) ?? latest(x);
     if (!(v.clips ?? []).some((c) => c.kind === kind && c.k === Number(k))) throw new Error("That video is not there any more.");
     (v.chosenClips ??= {})[kind] = Number(k);
+  });
+}
+
+// "Don't use this video" (11 Dec 2026, Paul: "how do i unselect the video"): the card goes back to its pictures; every
+// take stays in the folder and can be used again.
+export function unuseClip(wsDir: string, slug: string, n: unknown, kind: unknown): void {
+  if (!isClipKind(kind)) throw new Error("Unknown video.");
+  change(wsDir, slug, (x) => {
+    const v = x.versions.find((y) => y.n === Number(n)) ?? latest(x);
+    if (v.chosenClips) delete v.chosenClips[kind];
   });
 }
 

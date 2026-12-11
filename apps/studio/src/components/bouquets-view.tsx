@@ -58,7 +58,6 @@ export function BouquetsList() {
   const [dragOver, setDragOver] = useState(false);
   const [sending, setSending] = useState<SendResult | null>(null);
   const [viewing, setViewing] = useState<string | null>(null); // the bouquet shown big
-  const [confirmAnimate, setConfirmAnimate] = useState(false);
 
   const load = useCallback(() => call<BouquetsPage>("/api/bouquets").then(setData).catch((e: Error) => setError(e.message)), []);
   useEffect(() => {
@@ -111,27 +110,7 @@ export function BouquetsList() {
             <Button size="sm" variant="secondary" disabled={!!busy} onClick={() => void act("import", { action: "import" })} data-bouquets-import>
               <RefreshCw className={cn(busy === "import" && "animate-spin")} /> Import from website
             </Button>
-            {data?.animate.videos || data?.animate.running ? (
-              data.animate.running ? (
-                <span className="text-muted-foreground self-center text-xs" data-animate-all="running">
-                  Animating: {data.animate.running.done} of {data.animate.running.total} videos (see Tasks)
-                </span>
-              ) : confirmAnimate ? (
-                <span className="flex items-center gap-1 text-xs" data-animate-confirm>
-                  {data.animate.videos} videos for {data.animate.bouquets} bouquets, {money(data.animate.usd)}?
-                  <Button size="sm" disabled={!!busy} onClick={() => (setConfirmAnimate(false), void act("animate", { action: "animate-all" }))} data-animate-start>
-                    Start
-                  </Button>
-                  <Button size="sm" variant="ghost" onClick={() => setConfirmAnimate(false)}>
-                    Cancel
-                  </Button>
-                </span>
-              ) : (
-                <Button size="sm" variant="secondary" disabled={!!busy} onClick={() => setConfirmAnimate(true)} title="Opening and Loop videos (Kling 4.0, $0.71 each) for every bouquet that has its pictures and not those videos yet: the coming weeks first, 4 at a time" data-animate-all>
-                  <Clapperboard /> Animate all · {money(data.animate.usd)}
-                </Button>
-              )
-            ) : null}
+            {/* Animate all is switched off (11 Dec 2026, Paul: "Stop the AI videos, we keep the original crossfade"). */}
             {data?.sharpen.count || data?.sharpen.running ? (
               <Button size="sm" variant="secondary" disabled={!!busy || data.sharpen.running} onClick={() => void act("sharpen", { action: "sharpen-all" })} title="A 1620 × 1820 copy of the three website pictures for sharp phone screens (WaveSpeed upscaler and cutout), one bouquet after another; each shows in Tasks" data-sharpen-all>
                 <Sparkles /> {data.sharpen.running ? "Making sharp copies…" : `Sharp copies for ${data.sharpen.count} · ${money(data.sharpen.usd)}`}
@@ -1063,6 +1042,15 @@ export function BouquetPage({ slug }: { slug: string }) {
                       )}
                       {making ? <span className="absolute inset-x-0 bottom-0 animate-pulse bg-sky-900/80 px-2 py-1 text-center text-[11px]" data-clip-making={c.id}>Making{making > 1 ? ` ${making}` : ""}… a few minutes</span> : null}
                     </div>
+                    {inUse ? (
+                      <button type="button" className="text-muted-foreground hover:text-foreground self-start text-[11px] underline underline-offset-2" disabled={!!busy} onClick={() => void act("clip", { action: "unuse-clip", n: v.n, kind: c.id })} title="The card goes back to its pictures (the cross-fade). The video is kept here, and you can use it again." data-unuse-clip={c.id}>
+                        Don&apos;t use this video
+                      </button>
+                    ) : takes.length ? (
+                      <button type="button" className="text-muted-foreground hover:text-foreground self-start text-[11px] underline underline-offset-2" disabled={!!busy} onClick={() => void act("clip", { action: "choose-clip", n: v.n, kind: c.id, k: takes[takes.length - 1].k })} title="Kept here; not used on the card" data-reuse-clip={c.id}>
+                        Not used ({takes.length} kept) · use the newest again
+                      </button>
+                    ) : null}
                     {takes.length > 1 ? (
                       <div className="flex flex-wrap gap-1" data-clip-takes={c.id}>
                         {takes.map((t) => (

@@ -4,6 +4,12 @@
 
 _The most recent steps (keep about 5). Everything earlier, in full: docs/history.md._
 
+### Bouquets: "Don't use this video"; Animate all switched off ✅ (to verify on the PC)
+Paul, 11 Dec 2026: "how do i unselect the video of one of the bouquet". Under a video in use: "Don't use this
+video" (the card and Preview on card go back to the pictures' cross-fade; every take is kept, "use the newest again"
+brings it back). The list's badges and "With videos" count only videos in use. Animate all is off (Paul stopped
+the AI videos); Send to website never sends videos.
+
 ### Bouquets: Send to website includes the sharp copies ✅ (to verify on the PC)
 Paul, 11 Dec 2026: "Stop the AI videos, we keep the original crossfade, just sharpen the bouquet picture". Send to
 website now also sends each sharp copy next to its picture as "<name>@2x.webp" (public/media/card); the website uses

@@ -181,6 +181,12 @@ async function main() {
     const joinedLen = await page.locator("[data-clip=opening] video").evaluate((v: HTMLVideoElement) => v.duration);
     check(joinedLen > 7.8 && joinedLen < 8.05, `the two steps are joined into one video (${joinedLen.toFixed(2)} s), the half-open frame shown once`);
     check(/Paper falls away.*through half-open, take 2/.test((await page.getAttribute("[data-clip-takes=opening] button:nth-child(2)", "title")) ?? ""), "the take says how it was made");
+    await page.click("[data-unuse-clip=opening]");
+    await page.waitForSelector("[data-reuse-clip=opening]");
+    check((await page.locator("[data-clip=opening] video").count()) === 0, "Don't use this video: the card goes back to its pictures, the takes are kept");
+    await page.click("[data-reuse-clip=opening]");
+    await page.waitForSelector("[data-clip=opening] video");
+    check(true, "and the newest take can be used again");
     await page.click("[data-view-big=clip-opening]");
     await page.waitForSelector("[data-viewer-video]");
     await page.click("[data-viewer-playpause]");
@@ -278,14 +284,7 @@ async function main() {
     check(weekly.weeks?.[0]?.b?.length >= 3, "Preview in the picker shows the collection as this week's");
     check((await picker.locator("label.fl img[src*='/api/bouquets/']").count()) >= 3, "with the pictures from Lyric Studio");
 
-    // Animate all: the cost first, then Opening + Loop for every bouquet without them, a few at a time.
-    await page.goto(`${base}/bouquets`);
-    await page.click("[data-animate-all]");
-    const ask = (await page.textContent("[data-animate-confirm]")) ?? "";
-    check(/6 videos for 3 bouquets, \$4\.26/.test(ask), `Animate all says what it will cost first (${ask.trim()})`);
-    await page.click("[data-animate-start]");
-    await page.waitForFunction(() => !document.querySelector("[data-animate-all=running]") && !document.querySelector("[data-animate-all]"), undefined, { timeout: 180_000 });
-    check((await page.locator("[data-has='Loop video']").count()) === 4, "every bouquet now has its Loop video");
+    check((await page.locator("[data-animate-all]").count()) === 0, "Animate all is switched off");
 
     await browser.close();
   } finally {
