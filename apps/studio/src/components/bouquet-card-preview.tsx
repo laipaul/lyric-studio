@@ -8,6 +8,8 @@ import { ArrowLeft, Columns2, Monitor, RefreshCw, Smartphone } from "lucide-reac
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import { VIDEO_MODELS } from "@lyric/video/bouquets";
+
 import type { BouquetDetailData } from "@/app/api/bouquets/[slug]/route";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -102,8 +104,12 @@ export function CardPreview({ slug }: { slug: string }) {
     { id: "use", label: "In use" },
     ...[...d.versions].reverse().map((v) => {
       const clips = (v.clips ?? []).length ? `, with ${Object.keys(v.chosenClips ?? {}).length} video${Object.keys(v.chosenClips ?? {}).length === 1 ? "" : "s"}` : "";
-      return { id: `v${v.n}`, label: `v${v.n} ${v.status === "locked" ? "(locked)" : "(draft)"}${clips}` };
-    }),
+      return [
+        { id: `v${v.n}`, label: `v${v.n} ${v.status === "locked" ? "(locked)" : "(draft)"}${clips}` },
+        // Each Opening take on its own, to compare video models on the card.
+        ...(v.clips ?? []).filter((c) => c.kind === "opening").map((c) => ({ id: `v${v.n}@${c.k}`, label: `v${v.n} · Opening by ${VIDEO_MODELS[c.model]?.label ?? c.model} (take ${c.k})` })),
+      ];
+    }).flat(),
     ...d.compare.map((c) => ({ id: `compare:${c.file}`, label: `Compare: ${c.label}` })),
   ];
   const label = (id: string) => variants.find((x) => x.id === id)?.label ?? id;

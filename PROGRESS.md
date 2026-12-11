@@ -15,11 +15,11 @@ Paul, 11 Dec 2026: "i need video too not static images"; "i can't judge by pictu
 experience".
 - **Videos** on a bouquet card: Opening (wrapped to open: first and last frame), Loop (the open bouquet breathing, ends
   where it starts) and Held by the bride (Reels). Kling 4.0 ($0.71 for 5 s), Seedance 2.5 Flash ($1.08) or Seedance 2.5
-  ($1.62), 720p, sound removed; the cost is on the button, the cap applies. Every take kept; the viewer plays them with
+  ($1.62) or Veo 3.1 (6 s, $1.20; made in 9:16 and cropped back to the bouquet), 720p, sound removed; the cost is on the button, the cap applies. Every take kept; the viewer plays them with
   a frame back / forward and Play both in Side by side. Videos are not part of Lock and do not go to the website.
 - **Preview on card**: the website's real love card (fetched live, its song and fonts from the site) with this
   bouquet's pictures and videos from Lyric Studio, on a phone or a desktop, with For / From / words, A and B side by
-  side (any version, or a picture to compare, cut out on first use for $0.004). The Opening video plays when the
+  side (any version, any Opening take, or a picture to compare, cut out on first use for $0.004). The Opening video plays when the
   bouquet is opened, the Loop replaces the open picture (preview only: the live card is unchanged).
 - **Preview in the picker** (Weekly collections): a song page with that collection as this week's, the pictures from
   Lyric Studio; Preview the gift opens the card with them. Test: apps/studio/e2e/bouquets.e2e.ts.

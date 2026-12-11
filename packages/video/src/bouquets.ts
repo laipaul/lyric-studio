@@ -70,11 +70,16 @@ export const VIDEO_MODELS = {
   kling: { id: "kling", label: "Kling 4.0", path: "kwaivgi/kling-v4.0/image-to-video", usdPerSecond: 0.1413 },
   "seedance-flash": { id: "seedance-flash", label: "Seedance 2.5 Flash", path: "bytedance/seedance-2.5-flash/image-to-video", usdPerSecond: 0.216 },
   seedance: { id: "seedance", label: "Seedance 2.5", path: "bytedance/seedance-2.5/image-to-video", usdPerSecond: 0.324 },
+  // Google's video model (Nano Banana's sibling): 16:9 or 9:16 only, 4, 6 or 8 s; $0.20/s without sound.
+  veo: { id: "veo", label: "Veo 3.1", path: "google/veo3.1/image-to-video", usdPerSecond: 0.2 },
 } as const;
+const VEO_SECONDS = [4, 6, 8];
 export type VideoModelId = keyof typeof VIDEO_MODELS;
 export const isVideoModel = (v: unknown): v is VideoModelId => typeof v === "string" && Object.hasOwn(VIDEO_MODELS, v);
 export const CLIP_SECONDS = 5;
-export const clipCost = (model: VideoModelId, seconds = CLIP_SECONDS) => Math.round(VIDEO_MODELS[model].usdPerSecond * seconds * 100) / 100;
+// The length a model really makes (Veo: 4, 6 or 8 s, the nearest at or above).
+export const clipSeconds = (model: VideoModelId, seconds = CLIP_SECONDS) => (model === "veo" ? (VEO_SECONDS.find((s) => s >= seconds) ?? 8) : seconds);
+export const clipCost = (model: VideoModelId, seconds = CLIP_SECONDS) => Math.round(VIDEO_MODELS[model].usdPerSecond * clipSeconds(model, seconds) * 100) / 100;
 export type Clip = { kind: ClipKind; k: number; model: VideoModelId; file: string; poster: string; seconds: number; at: string; usd: number; requestId?: string; prompt?: string; heldBy?: string };
 
 export function clipPrompt(kind: ClipKind, b: Pick<BouquetFile, "flowers">): string {

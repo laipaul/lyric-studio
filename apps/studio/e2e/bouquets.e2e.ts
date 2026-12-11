@@ -165,6 +165,15 @@ async function main() {
       await page.waitForSelector(`[data-clip=${kind}] video`, { timeout: 120_000 });
     }
     check(true, "the Opening and the Loop videos are made and shown");
+    await page.selectOption("[data-bouquet-videos] select", "veo");
+    check(/\$1\.20/.test((await page.textContent("[data-make-clip=opening]")) ?? ""), "Veo 3.1 shows its cost first (6 s: $1.20)");
+    await page.click("[data-make-clip=opening]");
+    await page.waitForSelector("[data-clip-takes=opening] button:nth-child(2)", { timeout: 60_000 }).catch(async (e: Error) => { console.log("JOB:", await page.textContent("[data-bouquet-job]").catch(() => "")); throw e; });
+    const veo = await page.locator("[data-clip=opening] video").evaluate(async (v: HTMLVideoElement) => {
+      if (!v.videoWidth) await new Promise((r) => v.addEventListener("loadedmetadata", r, { once: true }));
+      return v.videoWidth / v.videoHeight;
+    });
+    check(veo > 0.7, `the Veo take is cropped back to the bouquet's shape (${veo.toFixed(2)}), not 9:16`);
     await page.click("[data-view-big=clip-opening]");
     await page.waitForSelector("[data-viewer-video]");
     await page.click("[data-viewer-playpause]");
@@ -185,6 +194,7 @@ async function main() {
     check((await frame.locator("video.studio-clip").count()) === 2, "and its Opening and Loop videos");
     await page.click("[data-card-compare]");
     check((await page.locator("[data-card-frame]").count()) === 2, "Compare with… shows A and B side by side");
+    check((await page.locator("[data-card-variant=a] option[value='v1@2']").count()) === 1, "each Opening take can be chosen on the card");
     await page.waitForTimeout(1500);
     await shot("6 Preview on card - A and B");
     await page.goto(`${base}/bouquets/winter-blue`);

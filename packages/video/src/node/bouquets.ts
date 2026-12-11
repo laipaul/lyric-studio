@@ -18,7 +18,7 @@ import { promisify } from "node:util";
 import { ffmpegBin, ffprobeBin, project as projectTable, type Workspace } from "@lyric/db";
 
 import {
-  addDays, ASPECT, BOUQUET_VERSION, CLIP_SECONDS, CLIPS, clipCost, clipPrompt, isClipKind, isVideoModel, VIDEO_MODELS, nextMonday, CUT_SIZE, CUTOUT, checkBouquet, checkWeek, estimate, isView, isWebView, latest, lockProblems, mediaNames, MODELS, modelsFor, PACK, promptFor, SEASONS, siteBouquet, siteSongBouquets, siteText, SITE_BOUQUETS, SITE_MEDIA, SITE_SONGS, SITE_WEEKS, slugify, status, suggestWeek, THUMB_SIZE, usable, VIEWS, WEB_VIEWS,
+  addDays, ASPECT, BOUQUET_VERSION, CLIP_SECONDS, CLIPS, clipCost, clipPrompt, clipSeconds, isClipKind, isVideoModel, VIDEO_MODELS, nextMonday, CUT_SIZE, CUTOUT, checkBouquet, checkWeek, estimate, isView, isWebView, latest, lockProblems, mediaNames, MODELS, modelsFor, PACK, promptFor, SEASONS, siteBouquet, siteSongBouquets, siteText, SITE_BOUQUETS, SITE_MEDIA, SITE_SONGS, SITE_WEEKS, slugify, status, suggestWeek, THUMB_SIZE, usable, VIEWS, WEB_VIEWS,
   type BouquetFile, type Clip, type ClipKind, type Job, type VideoModelId, type ModelChoice, type ModelId, type Season, type Try, type Version, type ViewId, type WebView, type Week,
 } from "../bouquets";
 import { download } from "./characters/fal";
@@ -431,7 +431,8 @@ export function waveSpeedPainter(key: string, f: typeof fetch = (...a) => global
       const lastUrl = last ? (last === first ? image : await waveSpeedUpload(key, last, f)) : null;
       const m = VIDEO_MODELS[model];
       const body: Record<string, unknown> = { prompt, image, ...(lastUrl ? { last_image: lastUrl } : {}), duration: seconds, resolution: "720p" };
-      if (model !== "kling") Object.assign(body, { generate_audio: false, output_format: "mp4" });
+      if (model === "veo") Object.assign(body, { aspect_ratio: "9:16", generate_audio: false });
+      else if (model !== "kling") Object.assign(body, { generate_audio: false, output_format: "mp4" });
       return submitAndWait(m.path, body, dest, 20 * 60_000);
     },
   };
@@ -593,12 +594,26 @@ async function frameFor(wsDir: string, slug: string, v: Version, view: ViewId, t
   return onCharcoal(existsSync(png) ? png : path.join(bouquetDir(wsDir, slug), f!.rel), path.join(tmp, `${view}.jpg`));
 }
 
+async function frameSize(src: string): Promise<{ w: number; h: number }> {
+  const { stdout } = await run(ffprobeBin(), ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", src], { windowsHide: true });
+  const [w, h] = String(stdout).trim().split(",").map(Number);
+  return { w, h };
+}
+// A frame centred on a 9:16 charcoal page (for Veo), as wide as the frame.
+async function onPage916(src: string, dest: string): Promise<string> {
+  const { w, h } = await frameSize(src);
+  const ph = Math.max(h, Math.round((w * 16) / 9 / 2) * 2);
+  await run(ffmpegBin(), ["-v", "error", "-y", "-i", src, "-vf", `pad=${w}:${ph}:(ow-iw)/2:(oh-ih)/2:color=${BACKGROUND}`, "-frames:v", "1", "-q:v", "2", dest], { windowsHide: true });
+  return dest;
+}
+
 export type ClipOptions = { kind: ClipKind; model: VideoModelId; seconds?: number; capUsd?: number };
 export function startClip(ws: Workspace, slug: string, o: { kind: unknown; model: unknown; seconds?: unknown; cap?: unknown }, env: NodeJS.ProcessEnv = process.env): ClipOptions {
   if (!isClipKind(o.kind)) throw new Error("Unknown video.");
   if (!isVideoModel(o.model)) throw new Error("Unknown video model.");
   const seconds = Math.round(Number(o.seconds ?? CLIP_SECONDS));
   if (!(seconds >= 4 && seconds <= 10)) throw new Error("A bouquet video is 4 to 10 seconds.");
+  // (Veo makes 4, 6 or 8 s: the cost below is for the length it makes.)
   const b = readBouquet(ws.dir, slug);
   if (b.job?.status === "running") throw new Error("A make is already running for this bouquet.");
   const v = latest(b);
@@ -622,10 +637,20 @@ export async function runClip(wsDir: string, slug: string, o: ClipOptions, deps:
     const b = readBouquet(wsDir, slug);
     const v = latest(b);
     const def = CLIPS.find((x) => x.id === o.kind)!;
-    const first = await frameFor(wsDir, slug, v, def.from as ViewId, tmp);
-    const last = def.to === null ? null : def.to === def.from ? first : await frameFor(wsDir, slug, v, def.to as ViewId, tmp);
+    let first = await frameFor(wsDir, slug, v, def.from as ViewId, tmp);
+    let last = def.to === null ? null : def.to === def.from ? first : await frameFor(wsDir, slug, v, def.to as ViewId, tmp);
     const prompt = clipPrompt(o.kind, b);
-    const seconds = o.seconds ?? CLIP_SECONDS;
+    const seconds = clipSeconds(o.model, o.seconds ?? CLIP_SECONDS);
+    // Veo makes 9:16 only: the frames go in on a 9:16 charcoal page, and the video is cropped back to their shape.
+    let crop: string | null = null;
+    if (o.model === "veo") {
+      const size = await frameSize(first);
+      const pad = (src: string, name: string) => onPage916(src, path.join(tmp, name));
+      const same = last === first;
+      first = await pad(first, "first916.jpg");
+      last = last ? (same ? first : await pad(last, "last916.jpg")) : null;
+      if (size.w / size.h > 9 / 16 + 0.01) crop = `crop=iw:trunc(iw*${size.h}/${size.w}/2)*2`;
+    }
     change(wsDir, slug, (x) => x.job && (x.job.current = `Painting the video (a few minutes)`));
     const raw = path.join(tmp, "raw.mp4");
     const r = await painter.animate(o.model, prompt, first, last, seconds, raw);
@@ -636,8 +661,9 @@ export async function runClip(wsDir: string, slug: string, o: ClipOptions, deps:
     const file = `clips/${o.kind}_t${k}.mp4`;
     const poster = `clips/${o.kind}_t${k}.jpg`;
     // No sound (the song is the card's sound), fast start for the browser; the poster is the first frame.
-    await run(ffmpegBin(), ["-v", "error", "-y", "-i", raw, "-an", "-c:v", "copy", "-movflags", "+faststart", path.join(versionDir(wsDir, slug, v.n), file)], { windowsHide: true });
-    await run(ffmpegBin(), ["-v", "error", "-y", "-i", raw, "-frames:v", "1", "-q:v", "3", path.join(versionDir(wsDir, slug, v.n), poster)], { windowsHide: true });
+    const encode = crop ? ["-vf", crop, "-c:v", "libx264", "-preset", "slow", "-crf", "16", "-pix_fmt", "yuv420p"] : ["-c:v", "copy"];
+    await run(ffmpegBin(), ["-v", "error", "-y", "-i", raw, "-an", ...encode, "-movflags", "+faststart", path.join(versionDir(wsDir, slug, v.n), file)], { windowsHide: true });
+    await run(ffmpegBin(), ["-v", "error", "-y", "-i", path.join(versionDir(wsDir, slug, v.n), file), "-frames:v", "1", "-q:v", "3", path.join(versionDir(wsDir, slug, v.n), poster)], { windowsHide: true });
     const clip: Clip = { kind: o.kind, k, model: o.model, file, poster, seconds, at: new Date().toISOString(), usd: clipCost(o.model, seconds), requestId: r.requestId, prompt, ...(o.kind === "held" && b.heldBy ? { heldBy: b.heldBy } : {}) };
     change(wsDir, slug, (x) => {
       const xv = x.versions.find((y) => y.n === v.n)!;

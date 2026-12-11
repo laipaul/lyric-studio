@@ -17,11 +17,11 @@ export const cardSite = (env: NodeJS.ProcessEnv = process.env) => (env.BOUQUET_C
 
 // ---- what a card shows -------------------------------------------------------------------------------------------
 
-// A variant: "v<n>" (that version's pictures and chosen videos), "use" (the version in use) or "compare:<file>" (a
+// A variant: "v<n>" (that version's pictures and chosen videos; "v<n>@<k>" with its Opening take k), "use" (the version in use) or "compare:<file>" (a
 // picture to compare as the open bouquet, cut out on first use; wrapped and half-open stay the version in use's).
 export type CardPictures = { name: string; petal: string; pictures: Partial<Record<WebView, string>>; clips: Partial<Record<ClipKind, { file: string; poster: string }>>; label: string };
 
-function versionPictures(wsDir: string, b: BouquetFile, v: Version): Pick<CardPictures, "pictures" | "clips"> {
+function versionPictures(wsDir: string, b: BouquetFile, v: Version, openingTake?: number): Pick<CardPictures, "pictures" | "clips"> {
   const pictures: CardPictures["pictures"] = {};
   for (const view of WEB_VIEWS) {
     const f = viewFile(wsDir, b.slug, v, view);
@@ -29,7 +29,7 @@ function versionPictures(wsDir: string, b: BouquetFile, v: Version): Pick<CardPi
   }
   const clips: CardPictures["clips"] = {};
   for (const c of CLIPS) {
-    const k = v.chosenClips?.[c.id];
+    const k = c.id === "opening" && openingTake ? openingTake : v.chosenClips?.[c.id];
     const clip = (v.clips ?? []).find((x) => x.kind === c.id && x.k === k);
     if (clip) clips[c.id] = { file: `v${v.n}/${clip.file}`, poster: `v${v.n}/${clip.poster}` };
   }
@@ -39,11 +39,12 @@ function versionPictures(wsDir: string, b: BouquetFile, v: Version): Pick<CardPi
 export async function cardPictures(wsDir: string, slug: string, variant: string, env: NodeJS.ProcessEnv = process.env): Promise<CardPictures> {
   const b = readBouquet(wsDir, slug);
   const base = { name: b.name, petal: b.petal };
-  const m = /^v(\d+)$/.exec(variant);
+  // v<n>@<k>: that version with its Opening take k (to compare one video model against another on the card).
+  const m = /^v(\d+)(?:@(\d+))?$/.exec(variant);
   if (m) {
     const v = b.versions.find((x) => x.n === Number(m[1]));
     if (!v) throw new Error(`${b.name} has no v${m[1]}.`);
-    return { ...base, ...versionPictures(wsDir, b, v), label: `v${v.n}${v.status === "locked" ? "" : " draft"}` };
+    return { ...base, ...versionPictures(wsDir, b, v, m[2] ? Number(m[2]) : undefined), label: `v${v.n}${v.status === "locked" ? "" : " draft"}${m[2] ? ` · Opening take ${m[2]}` : ""}` };
   }
   if (variant.startsWith("compare:")) {
     const pic = listCompare(wsDir, slug).find((x) => x.file === variant.slice(8));

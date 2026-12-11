@@ -968,7 +968,7 @@ export function BouquetPage({ slug }: { slug: string }) {
                   </option>
                 ))}
               </select>
-              <span className="text-muted-foreground text-xs">5 s, 720p, no sound (the song is the sound). Not part of Lock; not on the website until you say so.</span>
+              <span className="text-muted-foreground text-xs">5 s (Veo: 6 s), 720p, no sound (the song is the sound). Not part of Lock; not on the website until you say so.</span>
             </div>
             <div className="grid gap-3 sm:grid-cols-3">
               {CLIPS.map((c) => {
@@ -993,7 +993,7 @@ export function BouquetPage({ slug }: { slug: string }) {
                           <button key={t.k} type="button" onClick={() => viewAt(`v-${c.id}-${t.k}`)} title={`${VIDEO_MODELS[t.model]?.label ?? t.model}, take ${t.k}`} className={cn("relative w-12 cursor-zoom-in overflow-hidden rounded border", STAGE, t.k === inUse?.k ? "border-brand ring-brand ring-1" : "opacity-70 hover:opacity-100")}>
                             {/* eslint-disable-next-line @next/next/no-img-element -- a take's first frame */}
                             <img src={bouquetFile(slug, `v${v.n}/${t.poster}`, stamp)} alt="" className="aspect-square w-full object-cover" />
-                            <span className="absolute right-0 bottom-0 bg-black/70 px-0.5 text-[8px]">{t.model === "kling" ? "Kling" : t.model === "seedance" ? "SD" : "SDF"}</span>
+                            <span className="absolute right-0 bottom-0 bg-black/70 px-0.5 text-[8px]">{t.model === "kling" ? "Kling" : t.model === "seedance" ? "SD" : t.model === "veo" ? "Veo" : "SDF"}</span>
                           </button>
                         ))}
                       </div>
