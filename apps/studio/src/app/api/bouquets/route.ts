@@ -2,10 +2,11 @@
 // house style references and the last import / send. POST (JSON) { action, ... } answers with the same data, or the
 // action's own answer:
 //   create { name, meaning?, flowers? } (multipart instead: the same fields and "file", the picture it is made from)
+//   sharpen-all (sharp 1620 x 1820 copies for every bouquet without them, $0.042 each) ·
 //   import (the website's bouquets, weeks and songs' bouquets; what is here is kept) · send { preview? } (Send to website)
 //   style { slugs } (the house style references) · restore { folder }
 //   week-save { week } · week-remove { week } · week-suggest { week } (answers { suggestion })
-import { bouquetsPage, createBouquet, importFromWebsite, removeWeek, restoreBouquet, saveWeek, sendToWebsite, setStyleRefs, siteReader, suggestFor } from "@lyric/video/bouquets-node";
+import { bouquetsPage, sharpenAll, sharpenAllPlan, createBouquet, importFromWebsite, removeWeek, restoreBouquet, saveWeek, sendToWebsite, setStyleRefs, siteReader, suggestFor } from "@lyric/video/bouquets-node";
 
 import { withWorkspace, withWorkspaceAsync } from "@/lib/workspace";
 
@@ -44,6 +45,13 @@ export async function POST(request: Request) {
       case "send": {
         const result = await withWorkspaceAsync((ws) => sendToWebsite(ws, { preview: !!body.preview }));
         return Response.json({ ...page(), send: result });
+      }
+      case "sharpen-all": {
+        // Sharp copies for every bouquet that has none yet, one after another (runs in the studio's process).
+        const { slugs, wsDir } = withWorkspace((ws) => ({ ...sharpenAllPlan(ws), wsDir: ws.dir }));
+        void sharpenAll(wsDir, slugs).catch(() => undefined);
+        await new Promise((r) => setTimeout(r, 300));
+        break;
       }
       case "style":
         withWorkspace((ws) => setStyleRefs(ws.dir, body.slugs));

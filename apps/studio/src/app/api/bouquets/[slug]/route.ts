@@ -7,8 +7,8 @@
 //   becomes a try of that view and is used). Multipart "file": the picture it is made from; with "compare" set,
 //   one or more pictures to compare ("file" repeated), kept in the card's compare folder.
 //   "clip" { kind: opening | loop | held, model: kling | seedance-flash | seedance, seconds, cap } (a video, runs in the
-//   studio's process) · "choose-clip" { n, kind, k } (the take the card and Reels use).
-import { addCompare, bouquetDetail, characterFor, chooseClip, compareToTry, runClip, startClip, lockBouquet, newVersion, removeBouquet, runMake, setReference, startChoose, startMake, updateBouquet } from "@lyric/video/bouquets-node";
+//   studio's process) · "sharpen" (the sharp 1620 x 1820 copies of the version in use, $0.042) · "choose-clip" { n, kind, k } (the take the card and Reels use).
+import { runSharpen, startSharpen, addCompare, bouquetDetail, characterFor, chooseClip, compareToTry, runClip, startClip, lockBouquet, newVersion, removeBouquet, runMake, setReference, startChoose, startMake, updateBouquet } from "@lyric/video/bouquets-node";
 import type { ViewId } from "@lyric/video/bouquets";
 
 import { withWorkspace } from "@/lib/workspace";
@@ -79,6 +79,11 @@ export async function POST(request: Request, { params }: Params) {
       case "clip": {
         const { o, wsDir } = withWorkspace((ws) => ({ o: startClip(ws, slug, { kind: body.kind, model: body.model, seconds: body.seconds, cap: body.cap }), wsDir: ws.dir }));
         void runClip(wsDir, slug, o);
+        break;
+      }
+      case "sharpen": {
+        const wsDir = withWorkspace((ws) => (startSharpen(ws.dir, slug), ws.dir));
+        void runSharpen(wsDir, slug);
         break;
       }
       case "choose-clip":

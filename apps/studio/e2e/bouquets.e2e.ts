@@ -184,6 +184,21 @@ async function main() {
     check(t1 > t0, "a frame forward moves the video on");
     await page.keyboard.press("Escape");
 
+    // Videos at the same time: Make all starts each panel's video at once; they show in Tasks.
+    await page.selectOption("[data-bouquet-videos] select", "kling");
+    await page.click("[data-make-all-clips]");
+    await page.waitForSelector("[data-clip-making]", { timeout: 10_000 }).catch(() => undefined);
+    await page.click("button:has-text('Tasks')");
+    check((await page.locator("[data-bouquet-task=winter-blue]").count()) >= 2, "Make all: the videos show in Tasks, each its own");
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => !document.querySelector("[data-clip-making]"), undefined, { timeout: 120_000 });
+    check((await page.locator("[data-clip-takes=loop] button").count()) === 2, "a second Loop take came in while the Opening was being made");
+
+    // Sharp copies (the stand-in upscaler): 1620 x 1820 copies, shown on the card for sharp screens.
+    await page.click("[data-make-sharp]");
+    await page.waitForSelector("[data-sharp=yes]", { timeout: 120_000 });
+    check(true, "Sharp copies are made");
+
     // Preview on card: the website's card with this bouquet, A and B side by side.
     await page.click("[data-preview-card]");
     await page.waitForSelector("[data-card-preview] [data-card-frame]");
@@ -192,6 +207,10 @@ async function main() {
     const data = JSON.parse((await frame.locator("script.bouquets").textContent()) ?? "{}");
     check(String(data["winter-blue"]?.open ?? "").includes("/api/bouquets/winter-blue/file/"), "the card shows this bouquet's pictures from Lyric Studio");
     check((await frame.locator("video.studio-clip").count()) === 2, "and its Opening and Loop videos");
+    // (the stand-in card has no site script to set the pictures: set one as the site would)
+    await frame.locator("img.g-flowers").evaluate((im: HTMLImageElement) => im.setAttribute("src", JSON.parse(document.querySelector("script.bouquets")!.textContent!)["winter-blue"].open));
+    await page.waitForTimeout(300);
+    check(/_cut2x\.webp 2x/.test((await frame.locator("img.g-flowers").getAttribute("srcset")) ?? ""), "the card uses the sharp copy on sharp screens");
     await page.click("[data-card-compare]");
     check((await page.locator("[data-card-frame]").count()) === 2, "Compare with… shows A and B side by side");
     check((await page.locator("[data-card-variant=a] option[value='v1@2']").count()) === 1, "each Opening take can be chosen on the card");

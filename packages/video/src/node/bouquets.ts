@@ -18,8 +18,8 @@ import { promisify } from "node:util";
 import { ffmpegBin, ffprobeBin, project as projectTable, type Workspace } from "@lyric/db";
 
 import {
-  addDays, ASPECT, BOUQUET_VERSION, CLIP_SECONDS, CLIPS, clipCost, clipPrompt, clipSeconds, isClipKind, isVideoModel, VIDEO_MODELS, nextMonday, CUT_SIZE, CUTOUT, checkBouquet, checkWeek, estimate, isView, isWebView, latest, lockProblems, mediaNames, MODELS, modelsFor, PACK, promptFor, SEASONS, siteBouquet, siteSongBouquets, siteText, SITE_BOUQUETS, SITE_MEDIA, SITE_SONGS, SITE_WEEKS, slugify, status, suggestWeek, THUMB_SIZE, usable, VIEWS, WEB_VIEWS,
-  type BouquetFile, type Clip, type ClipKind, type Job, type VideoModelId, type ModelChoice, type ModelId, type Season, type Try, type Version, type ViewId, type WebView, type Week,
+  addDays, ASPECT, BOUQUET_VERSION, CUT2_SIZE, SHARPEN_USD, UPSCALE, CLIP_SECONDS, CLIPS, clipCost, clipPrompt, clipSeconds, isClipKind, isVideoModel, VIDEO_MODELS, nextMonday, CUT_SIZE, CUTOUT, checkBouquet, checkWeek, estimate, isView, isWebView, latest, lockProblems, mediaNames, MODELS, modelsFor, PACK, promptFor, SEASONS, siteBouquet, siteSongBouquets, siteText, SITE_BOUQUETS, SITE_MEDIA, SITE_SONGS, SITE_WEEKS, slugify, status, suggestWeek, THUMB_SIZE, usable, VIEWS, WEB_VIEWS,
+  type BouquetFile, type Clip, type ClipJob, type ClipKind, type Job, type VideoModelId, type ModelChoice, type ModelId, type Season, type Try, type Version, type ViewId, type WebView, type Week,
 } from "../bouquets";
 import { download } from "./characters/fal";
 import { cardRoot, listCards, readCardFile, songPicture } from "./characters/cards";
@@ -50,6 +50,8 @@ export function readBouquet(wsDir: string, slug: string): BouquetFile {
   // A make whose process is gone (Lyric Studio was closed or restarted) is not running any more.
   if (b.job?.status === "running" && b.job.pid !== process.pid && !processAlive(b.job.pid)) b.job = { ...b.job, status: "interrupted", error: "Lyric Studio was closed while this ran: press the button again." };
   if (b.job?.status === "running" && b.job.pid === process.pid && !running.has(slug)) b.job = { ...b.job, status: "interrupted", error: "This make stopped: press the button again." };
+  for (const j of b.clipJobs ?? [])
+    if (j.status === "running" && ((j.pid !== process.pid && !processAlive(j.pid)) || (j.pid === process.pid && !runningClips.has(j.id)))) Object.assign(j, { status: "interrupted", error: "Lyric Studio was closed while this video was being made: press Make again (WaveSpeed may still have made it)." });
   return b;
 }
 
@@ -130,6 +132,7 @@ export type BouquetSummary = Pick<BouquetFile, "slug" | "name" | "meaning" | "fl
   // The website: "on" (it has the version in use), "unsent" (locked here, not sent yet, or changed since),
   // "not-ready" (no locked version with the three pictures yet).
   website: "on" | "unsent" | "not-ready";
+  sharp: boolean; // the version in use has its sharp copies (1620 x 1820)
 };
 export type RemovedBouquet = { folder: string; name: string; at: string };
 
@@ -164,7 +167,7 @@ export function listBouquets(ws: Workspace): { bouquets: BouquetSummary[]; remov
     bouquets.push({
       slug: b.slug, name: b.name, meaning: b.meaning, flowers: b.flowers, petal: b.petal, featured: b.featured, favourite: b.favourite, active: b.active, season: b.season, source: b.source, stats: b.stats,
       status: status(b), version: u.n, draft: l !== u ? l.n : null, thumb: thumbOf(ws.dir, b), stamp: statSync(path.join(dir, name, "bouquet.json")).mtimeMs,
-      webReady: !lockProblems(u, hasCut(ws.dir, b.slug, u)).length, running: b.job?.status === "running", songs: songs.get(b.slug) ?? [],
+      webReady: !lockProblems(u, hasCut(ws.dir, b.slug, u)).length, running: b.job?.status === "running" || (b.clipJobs ?? []).some((j) => j.status === "running"), songs: songs.get(b.slug) ?? [],
       has: {
         opening: (l.clips ?? []).some((c) => c.kind === "opening"),
         loop: (l.clips ?? []).some((c) => c.kind === "loop"),
@@ -172,6 +175,7 @@ export function listBouquets(ws: Workspace): { bouquets: BouquetSummary[]; remov
         closeup: !!viewFile(ws.dir, b.slug, l, "closeup"),
         held: !!viewFile(ws.dir, b.slug, l, "held"),
       },
+      sharp: hasSharp(ws.dir, b.slug, u),
       website: u.status !== "locked" || lockProblems(u, hasCut(ws.dir, b.slug, u)).length ? "not-ready" : (b.sentVersion ?? (b.source === "website" ? 1 : 0)) === u.n ? "on" : "unsent",
     });
   }
@@ -194,6 +198,7 @@ export type ComparePicture = { file: string; label: string; at: number };
 export type BouquetDetail = BouquetFile & {
   shownVersion: number;
   compare: ComparePicture[]; // pictures from anywhere, to look at side by side (compare\)
+  sharp: Partial<Record<WebView, string>>; // the shown version's sharp copies (<view>_cut2x.webp), relative
   viewFiles: Partial<Record<ViewId, { rel: string; cut: boolean }>>;
   lockProblems: string[];
   songs: { id: string; title: string }[];
@@ -223,6 +228,7 @@ export function bouquetDetail(ws: Workspace, slug: string, n?: number | null, en
     ...b,
     shownVersion: v.n,
     compare: listCompare(ws.dir, slug),
+    sharp: Object.fromEntries(WEB_VIEWS.filter((view) => existsSync(path.join(versionDir(ws.dir, slug, v.n), `${view}_cut2x.webp`))).map((view) => [view, `v${v.n}/${view}_cut2x.webp`])),
     viewFiles,
     lockProblems: lockProblems(v, hasCut(ws.dir, slug, v)),
     songs: songsByBouquet(ws).get(slug) ?? [],
@@ -325,7 +331,7 @@ export function newVersion(wsDir: string, slug: string): BouquetFile {
       const k = from.chosen[view];
       const t = from.tries.find((x) => x.view === view && x.k === k);
       if (!t) continue;
-      for (const f of [t.file, `${view}.png`, `${view}_cut.webp`]) if (existsSync(path.join(src, f))) copyFileSync(path.join(src, f), path.join(dst, f));
+      for (const f of [t.file, `${view}.png`, `${view}_cut.webp`, `${view}_cut2x.webp`]) if (existsSync(path.join(src, f))) copyFileSync(path.join(src, f), path.join(dst, f));
       tries.push({ ...t, k: 1 });
       chosen[view] = 1;
     }
@@ -390,6 +396,7 @@ export type Painter = {
   cutout: (src: string, dest: string) => Promise<void>;
   // A video from a first (and a last) frame; the raw answer is written to dest (an MP4, maybe with sound).
   animate: (model: VideoModelId, prompt: string, first: string, last: string | null, seconds: number, dest: string) => Promise<{ requestId?: string }>;
+  upscale: (src: string, dest: string) => Promise<void>; // to about 4K, the same picture with more detail
 };
 
 export function waveSpeedPainter(key: string, f: typeof fetch = (...a) => globalThis.fetch(...a), sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))): Painter {
@@ -426,6 +433,10 @@ export function waveSpeedPainter(key: string, f: typeof fetch = (...a) => global
       const url = await waveSpeedUpload(key, src, f);
       await submitAndWait(CUTOUT.path, { image: url }, dest);
     },
+    upscale: async (src, dest) => {
+      const url = await waveSpeedUpload(key, src, f);
+      await submitAndWait(UPSCALE.path, { image: url, target_resolution: "4k", output_format: "png" }, dest);
+    },
     animate: async (model, prompt, first, last, seconds, dest) => {
       const image = await waveSpeedUpload(key, first, f);
       const lastUrl = last ? (last === first ? image : await waveSpeedUpload(key, last, f)) : null;
@@ -451,6 +462,9 @@ export function stubPainter(): Painter {
     cutout: async (src, dest) => {
       await run(ffmpegBin(), ["-v", "error", "-y", "-i", src, "-vf", `format=rgba,colorkey=${BACKGROUND}:0.12:0.05`, "-frames:v", "1", dest], { windowsHide: true });
     },
+    upscale: async (src, dest) => {
+      await run(ffmpegBin(), ["-v", "error", "-y", "-i", src, "-vf", "scale=iw*3:ih*3:flags=lanczos", "-frames:v", "1", dest], { windowsHide: true });
+    },
     // The first frame fading into the last, with a slow zoom: enough to test the pages.
     animate: async (_model, _prompt, first, last, seconds, dest) => {
       const fit = "scale=640:800:force_original_aspect_ratio=decrease,pad=640:800:(ow-iw)/2:(oh-ih)/2:color=" + BACKGROUND + ",setsar=1,fps=30,format=yuv420p";
@@ -469,6 +483,7 @@ export function painterFor(env: NodeJS.ProcessEnv = process.env): Painter {
 }
 
 const running = new Set<string>(); // bouquets with a make in this process
+const runningClips = new Set<string>(); // videos being made in this process (ClipJob ids)
 
 export type MakeOptions = { views: ViewId[]; model?: ModelChoice; heldBy?: string | null; capUsd?: number };
 
@@ -569,6 +584,7 @@ async function choose(wsDir: string, slug: string, view: ViewId, k: number, pain
   const t = v.tries.find((x) => x.view === view && x.k === k);
   if (!t) throw new Error("That picture is not there any more.");
   const dir = versionDir(wsDir, slug, v.n);
+  if (existsSync(path.join(dir, `${view}_cut2x.webp`))) keepAside(dir, `${view}_cut2x.webp`); // the sharp copy of the one before
   if (!t.file.endsWith("_cut.webp")) copyFileSync(path.join(dir, t.file), path.join(dir, `${view}.png`));
   if (isWebView(view) && !t.file.endsWith("_cut.webp")) {
     say(`${VIEWS.find((x) => x.id === view)!.label} · cutout`);
@@ -580,6 +596,126 @@ async function choose(wsDir: string, slug: string, view: ViewId, k: number, pain
   } else if (isWebView(view)) copyFileSync(path.join(dir, t.file), path.join(dir, `${view}_cut.webp`));
   if (view === "open" && existsSync(path.join(dir, "open_cut.webp"))) await thumb(path.join(dir, "open_cut.webp"), path.join(dir, "thumb.webp"));
   change(wsDir, slug, (x) => (latest(x).chosen[view] = k));
+}
+
+// ---- the Tasks menu ------------------------------------------------------------------------------------------------
+// Each bouquet's job (pictures, videos, sharp copies) while it runs, and once finished until "Clear finished".
+export type BouquetTask = { id: string; slug: string; name: string; label: string; current: string; status: Job["status"]; usd: number; error?: string; started_at: string; finished_at?: string };
+export function listBouquetJobs(wsDir: string): BouquetTask[] {
+  const dir = bouquetsDir(wsDir);
+  const out: BouquetTask[] = [];
+  for (const name of existsSync(dir) ? readdirSync(dir) : []) {
+    if (!goodSlug(name) || !existsSync(path.join(dir, name, "bouquet.json"))) continue;
+    try {
+      const b = readBouquet(wsDir, name);
+      for (const j of [...(b.job ? [b.job] : []), ...(b.clipJobs ?? [])]) {
+        if (j.cleared) continue;
+        out.push({ id: `bouquet-${b.slug}-${"id" in j ? j.id : j.started_at}`, slug: b.slug, name: b.name, label: j.label, current: j.current, status: j.status, usd: j.usd, ...(j.error ? { error: j.error } : {}), started_at: j.started_at, ...(j.finished_at ? { finished_at: j.finished_at } : {}) });
+      }
+    } catch {
+      // a bouquet.json that does not read is left out
+    }
+  }
+  return out.sort((a, b) => b.started_at.localeCompare(a.started_at)).slice(0, 20);
+}
+export function clearFinishedBouquetJobs(wsDir: string): number {
+  let n = 0;
+  for (const slug of new Set(listBouquetJobs(wsDir).filter((t) => t.status !== "running").map((t) => t.slug)))
+    change(wsDir, slug, (b) => {
+      for (const j of [...(b.job ? [b.job] : []), ...(b.clipJobs ?? [])])
+        if (j.status !== "running" && !j.cleared) {
+          j.cleared = true;
+          n++;
+        }
+    });
+  return n;
+}
+
+// ---- sharp copies ------------------------------------------------------------------------------------------------
+// A file replaced in a version folder goes to v<n>\_replaced\<time>\ (nothing is deleted).
+function keepAside(dir: string, file: string): void {
+  const to = path.join(dir, "_replaced", new Date().toISOString().replace(/[:.]/g, "-"));
+  mkdirSync(to, { recursive: true });
+  renameSync(path.join(dir, file), path.join(to, file));
+}
+
+// The website's three pictures again from an upscaled source: <view>_cut2x.webp (1620 x 1820) for sharp phone screens,
+// and the 810 x 910 one remade from it (crisper; the old one kept aside). The source: the painted picture when there
+// is one (Nano Banana Pro 2K, Nano Banana 2 1K), else the website's cutout on charcoal. The look does not change.
+export function hasSharp(wsDir: string, slug: string, v: Version): boolean {
+  return WEB_VIEWS.every((view) => existsSync(path.join(versionDir(wsDir, slug, v.n), `${view}_cut2x.webp`)));
+}
+export function startSharpen(wsDir: string, slug: string, env: NodeJS.ProcessEnv = process.env): void {
+  const b = readBouquet(wsDir, slug);
+  if (b.job?.status === "running") throw new Error("A make is already running for this bouquet.");
+  const v = usable(b);
+  if (!WEB_VIEWS.every((view) => viewFile(wsDir, slug, v, view))) throw new Error("The three website pictures are not all there yet.");
+  if (!env.LYRIC_GENERATE_STUB) painterFor(env);
+  running.add(slug);
+  change(wsDir, slug, (x) => (x.job = { status: "running", label: `Sharp copies (v${v.n})`, current: "Starting", started_at: new Date().toISOString(), usd: 0, pid: process.pid }));
+}
+export async function runSharpen(wsDir: string, slug: string, deps: { painter?: Painter; env?: NodeJS.ProcessEnv } = {}): Promise<void> {
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "lyric-bouquet-sharp-"));
+  let spent = 0;
+  try {
+    const painter = deps.painter ?? painterFor(deps.env ?? process.env);
+    const b = readBouquet(wsDir, slug);
+    const v = usable(b);
+    const dir = versionDir(wsDir, slug, v.n);
+    for (const view of WEB_VIEWS) {
+      change(wsDir, slug, (x) => x.job && ((x.job.current = `${VIEWS.find((y) => y.id === view)!.label}: upscale and cutout`), (x.job.usd = spent)));
+      const png = path.join(dir, `${view}.png`);
+      const src = await onCharcoal(existsSync(png) ? png : path.join(dir, `${view}_cut.webp`), path.join(tmp, `${view}.jpg`));
+      const big = path.join(tmp, `${view}-4k.png`);
+      await painter.upscale(src, big);
+      spent += UPSCALE.usd;
+      const big916 = path.join(tmp, `${view}-4k.jpg`);
+      await run(ffmpegBin(), ["-v", "error", "-y", "-i", big, "-frames:v", "1", "-q:v", "1", big916], { windowsHide: true });
+      const cut = path.join(tmp, `${view}-cut.png`);
+      await painter.cutout(big916, cut);
+      spent += CUTOUT.usd;
+      await webCut(cut, path.join(dir, `${view}_cut2x.webp`), CUT2_SIZE);
+      if (existsSync(path.join(dir, `${view}_cut.webp`))) keepAside(dir, `${view}_cut.webp`);
+      await webCut(cut, path.join(dir, `${view}_cut.webp`));
+      if (view === "open") await thumb(path.join(dir, "open_cut.webp"), path.join(dir, "thumb.webp"));
+    }
+    change(wsDir, slug, (x) => {
+      if (x.sentVersion === v.n) delete x.sentVersion; // the website has the older pictures: Send to website again
+      if (x.job) Object.assign(x.job, { status: "done", current: "Done", finished_at: new Date().toISOString(), usd: Math.round(spent * 1000) / 1000 });
+    });
+  } catch (error) {
+    change(wsDir, slug, (b) => b.job && Object.assign(b.job, { status: "failed", error: (error as Error).message.slice(0, 400), finished_at: new Date().toISOString(), usd: spent }));
+  } finally {
+    running.delete(slug);
+    rmSync(tmp, { recursive: true, force: true });
+  }
+}
+// Every bouquet whose version in use has no sharp copies yet, one after another (the list page shows each running).
+let sharpeningAll = false;
+export const isSharpeningAll = () => sharpeningAll;
+export function sharpenAllPlan(ws: Workspace): { slugs: string[]; usd: number } {
+  const slugs = listBouquets(ws).bouquets.filter((s) => {
+    const b = readBouquet(ws.dir, s.slug);
+    const v = usable(b);
+    return WEB_VIEWS.every((view) => viewFile(ws.dir, s.slug, v, view)) && !hasSharp(ws.dir, s.slug, v);
+  }).map((s) => s.slug);
+  return { slugs, usd: Math.round(slugs.length * SHARPEN_USD * 100) / 100 };
+}
+export async function sharpenAll(wsDir: string, slugs: string[], env: NodeJS.ProcessEnv = process.env): Promise<void> {
+  if (sharpeningAll) throw new Error("Sharp copies are already being made.");
+  sharpeningAll = true;
+  try {
+    for (const slug of slugs) {
+      try {
+        startSharpen(wsDir, slug, env);
+        await runSharpen(wsDir, slug, { env });
+      } catch {
+        // one that cannot be done (removed, running) is skipped; its card says why
+      }
+    }
+  } finally {
+    sharpeningAll = false;
+  }
 }
 
 // ---- videos ------------------------------------------------------------------------------------------------------
@@ -607,7 +743,7 @@ async function onPage916(src: string, dest: string): Promise<string> {
   return dest;
 }
 
-export type ClipOptions = { kind: ClipKind; model: VideoModelId; seconds?: number; capUsd?: number };
+export type ClipOptions = { kind: ClipKind; model: VideoModelId; seconds?: number; capUsd?: number; id: string; k: number; n: number };
 export function startClip(ws: Workspace, slug: string, o: { kind: unknown; model: unknown; seconds?: unknown; cap?: unknown }, env: NodeJS.ProcessEnv = process.env): ClipOptions {
   if (!isClipKind(o.kind)) throw new Error("Unknown video.");
   if (!isVideoModel(o.model)) throw new Error("Unknown video model.");
@@ -615,7 +751,6 @@ export function startClip(ws: Workspace, slug: string, o: { kind: unknown; model
   if (!(seconds >= 4 && seconds <= 10)) throw new Error("A bouquet video is 4 to 10 seconds.");
   // (Veo makes 4, 6 or 8 s: the cost below is for the length it makes.)
   const b = readBouquet(ws.dir, slug);
-  if (b.job?.status === "running") throw new Error("A make is already running for this bouquet.");
   const v = latest(b);
   const def = CLIPS.find((x) => x.id === o.kind)!;
   for (const view of [def.from, def.to].filter(Boolean) as ViewId[])
@@ -624,18 +759,29 @@ export function startClip(ws: Workspace, slug: string, o: { kind: unknown; model
   const usd = clipCost(o.model, seconds);
   const cap = Number(o.cap ?? 3);
   if (usd > cap) throw new Error(`This video costs about $${usd.toFixed(2)}, above your cap of $${cap.toFixed(2)}. Nothing was sent.`);
-  running.add(slug);
-  change(ws.dir, slug, (x) => (x.job = { status: "running", label: `${def.label} video (${VIDEO_MODELS[o.model as VideoModelId].label})`, current: "Sending the pictures", started_at: new Date().toISOString(), usd: 0, pid: process.pid }));
-  return { kind: o.kind, model: o.model, seconds, capUsd: cap };
+  // Its take number is kept from the start, so videos made at the same time never share one.
+  const taken = [...(v.clips ?? []).filter((c) => c.kind === o.kind).map((c) => c.k), ...(b.clipJobs ?? []).filter((j) => j.n === v.n && j.kind === o.kind && j.status === "running").map((j) => j.k)];
+  const k = Math.max(0, ...taken) + 1;
+  const id = `${o.kind}-${v.n}-${k}-${Date.now()}`;
+  runningClips.add(id);
+  change(ws.dir, slug, (x) => {
+    const keep = (x.clipJobs ?? []).filter((j) => j.status === "running" || !j.cleared).slice(-11);
+    x.clipJobs = [...keep, { id, kind: o.kind as ClipKind, model: o.model as VideoModelId, n: v.n, k, status: "running", label: `${def.label} video (${VIDEO_MODELS[o.model as VideoModelId].label})`, current: "Sending the pictures", started_at: new Date().toISOString(), usd: 0, pid: process.pid }];
+  });
+  return { kind: o.kind, model: o.model, seconds, capUsd: cap, id, k, n: v.n };
 }
 
 export async function runClip(wsDir: string, slug: string, o: ClipOptions, deps: { painter?: Painter; env?: NodeJS.ProcessEnv } = {}): Promise<void> {
   const tmp = mkdtempSync(path.join(os.tmpdir(), "lyric-bouquet-clip-"));
   let spent = 0;
+  const job = (fn: (j: ClipJob) => void) => change(wsDir, slug, (x) => {
+    const j = x.clipJobs?.find((y) => y.id === o.id);
+    if (j) fn(j);
+  });
   try {
     const painter = deps.painter ?? painterFor(deps.env ?? process.env);
     const b = readBouquet(wsDir, slug);
-    const v = latest(b);
+    const v = b.versions.find((x) => x.n === o.n) ?? latest(b);
     const def = CLIPS.find((x) => x.id === o.kind)!;
     let first = await frameFor(wsDir, slug, v, def.from as ViewId, tmp);
     let last = def.to === null ? null : def.to === def.from ? first : await frameFor(wsDir, slug, v, def.to as ViewId, tmp);
@@ -651,13 +797,13 @@ export async function runClip(wsDir: string, slug: string, o: ClipOptions, deps:
       last = last ? (same ? first : await pad(last, "last916.jpg")) : null;
       if (size.w / size.h > 9 / 16 + 0.01) crop = `crop=iw:trunc(iw*${size.h}/${size.w}/2)*2`;
     }
-    change(wsDir, slug, (x) => x.job && (x.job.current = `Painting the video (a few minutes)`));
+    job((j) => (j.current = "Painting the video (a few minutes)"));
     const raw = path.join(tmp, "raw.mp4");
     const r = await painter.animate(o.model, prompt, first, last, seconds, raw);
     spent += clipCost(o.model, seconds);
     const dir = path.join(versionDir(wsDir, slug, v.n), "clips");
     mkdirSync(dir, { recursive: true });
-    const k = Math.max(0, ...(readBouquet(wsDir, slug).versions.find((x) => x.n === v.n)!.clips ?? []).filter((c) => c.kind === o.kind).map((c) => c.k)) + 1;
+    const k = o.k;
     const file = `clips/${o.kind}_t${k}.mp4`;
     const poster = `clips/${o.kind}_t${k}.jpg`;
     // No sound (the song is the card's sound), fast start for the browser; the poster is the first frame.
@@ -669,12 +815,13 @@ export async function runClip(wsDir: string, slug: string, o: ClipOptions, deps:
       const xv = x.versions.find((y) => y.n === v.n)!;
       (xv.clips ??= []).push(clip);
       (xv.chosenClips ??= {})[o.kind] = k;
-      if (x.job) Object.assign(x.job, { status: "done", current: "Done", finished_at: new Date().toISOString(), usd: spent });
+      const j = x.clipJobs?.find((y) => y.id === o.id);
+      if (j) Object.assign(j, { status: "done", current: "Done", finished_at: new Date().toISOString(), usd: spent });
     });
   } catch (error) {
-    change(wsDir, slug, (b) => b.job && Object.assign(b.job, { status: "failed", error: (error as Error).message.slice(0, 400), finished_at: new Date().toISOString(), usd: spent }));
+    job((j) => Object.assign(j, { status: "failed", error: (error as Error).message.slice(0, 400), finished_at: new Date().toISOString(), usd: spent }));
   } finally {
-    running.delete(slug);
+    runningClips.delete(o.id);
     rmSync(tmp, { recursive: true, force: true });
   }
 }
@@ -1088,7 +1235,7 @@ export async function sendToWebsite(ws: Workspace, o: { preview?: boolean } = {}
   return { ...plan, status: "sent", summary, commitUrl };
 }
 
-export type BouquetsPage = { bouquets: BouquetSummary[]; removed: RemovedBouquet[]; weeks: (Week & { changes: number })[]; library: Library; siteReady: boolean; nextWeek: string };
+export type BouquetsPage = { bouquets: BouquetSummary[]; removed: RemovedBouquet[]; weeks: (Week & { changes: number })[]; library: Library; siteReady: boolean; nextWeek: string; sharpen: { count: number; usd: number; running: boolean } };
 export function bouquetsPage(ws: Workspace, env: NodeJS.ProcessEnv = process.env): BouquetsPage {
   const { bouquets, removed } = listBouquets(ws);
   const weeks = listWeeks(ws.dir);
@@ -1098,5 +1245,9 @@ export function bouquetsPage(ws: Workspace, env: NodeJS.ProcessEnv = process.env
     bouquets, removed,
     weeks: weeks.map((w, i) => ({ ...w, changes: i ? w.bouquets.filter((s) => !weeks[i - 1].bouquets.includes(s)).length : w.bouquets.length })),
     library: readLibrary(ws.dir), siteReady: !!websiteConfig(env).token, nextWeek: next,
+    sharpen: (() => {
+      const count = bouquets.filter((b) => b.webReady && !b.sharp).length;
+      return { count, usd: Math.round(count * SHARPEN_USD * 100) / 100, running: isSharpeningAll() };
+    })(),
   };
 }

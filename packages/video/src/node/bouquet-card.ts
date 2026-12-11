@@ -19,13 +19,15 @@ export const cardSite = (env: NodeJS.ProcessEnv = process.env) => (env.BOUQUET_C
 
 // A variant: "v<n>" (that version's pictures and chosen videos; "v<n>@<k>" with its Opening take k), "use" (the version in use) or "compare:<file>" (a
 // picture to compare as the open bouquet, cut out on first use; wrapped and half-open stay the version in use's).
-export type CardPictures = { name: string; petal: string; pictures: Partial<Record<WebView, string>>; clips: Partial<Record<ClipKind, { file: string; poster: string }>>; label: string };
+export type CardPictures = { name: string; petal: string; pictures: Partial<Record<WebView, string>>; sharp?: Partial<Record<WebView, string>>; clips: Partial<Record<ClipKind, { file: string; poster: string }>>; label: string };
 
-function versionPictures(wsDir: string, b: BouquetFile, v: Version, openingTake?: number): Pick<CardPictures, "pictures" | "clips"> {
+function versionPictures(wsDir: string, b: BouquetFile, v: Version, openingTake?: number): Pick<CardPictures, "pictures" | "clips" | "sharp"> {
   const pictures: CardPictures["pictures"] = {};
+  const sharp: CardPictures["sharp"] = {};
   for (const view of WEB_VIEWS) {
     const f = viewFile(wsDir, b.slug, v, view);
     if (f) pictures[view] = f.rel;
+    if (existsSync(path.join(bouquetDir(wsDir, b.slug), `v${v.n}`, `${view}_cut2x.webp`))) sharp[view] = `v${v.n}/${view}_cut2x.webp`;
   }
   const clips: CardPictures["clips"] = {};
   for (const c of CLIPS) {
@@ -33,7 +35,7 @@ function versionPictures(wsDir: string, b: BouquetFile, v: Version, openingTake?
     const clip = (v.clips ?? []).find((x) => x.kind === c.id && x.k === k);
     if (clip) clips[c.id] = { file: `v${v.n}/${clip.file}`, poster: `v${v.n}/${clip.poster}` };
   }
-  return { pictures, clips };
+  return { pictures, clips, sharp };
 }
 
 export async function cardPictures(wsDir: string, slug: string, variant: string, env: NodeJS.ProcessEnv = process.env): Promise<CardPictures> {
@@ -55,7 +57,7 @@ export async function cardPictures(wsDir: string, slug: string, variant: string,
       await webCutFrom(path.join(bouquetDir(wsDir, slug), pic.file), cut, painterFor(env));
     }
     const own = versionPictures(wsDir, b, usable(b));
-    return { ...base, pictures: { ...own.pictures, open: path.relative(bouquetDir(wsDir, slug), cut).split(path.sep).join("/") }, clips: {}, label: pic.label };
+    return { ...base, pictures: { ...own.pictures, open: path.relative(bouquetDir(wsDir, slug), cut).split(path.sep).join("/") }, sharp: { ...own.sharp, open: undefined }, clips: {}, label: pic.label };
   }
   const v = variant === "latest" ? latest(b) : usable(b);
   return { ...base, ...versionPictures(wsDir, b, v), label: `v${v.n}` };
@@ -102,13 +104,22 @@ export const cardBouquet = (c: CardPictures, fileUrl: (rel: string) => string): 
 };
 
 // The love card (/songs/<song>/for/) with this bouquet: the site's page, its bouquet data replaced, and the videos.
-export function patchCard(html: string, o: { pageUrl: string; slug: string; bouquet: CardBouquet; opening?: string | null; openingPoster?: string | null; loop?: string | null }): string {
+export function patchCard(html: string, o: { pageUrl: string; slug: string; bouquet: CardBouquet; sharp?: Record<string, string>; opening?: string | null; openingPoster?: string | null; loop?: string | null }): string {
   const j = jsonIn(html, "bouquets");
   if (!j) throw new Error("The card on the website has changed shape (no bouquet data found): tell Claude.");
   const all = { ...(j.data as Record<string, unknown>), [o.slug]: o.bouquet };
   let out = html.slice(0, j.start) + scriptJson(all) + html.slice(j.end);
   out = withBase(out, o.pageUrl);
-  return out.replace(/<\/body>/i, `${clipScript({ opening: o.opening ?? null, poster: o.openingPoster ?? null, loop: o.loop ?? null })}</body>`);
+  return out.replace(/<\/body>/i, `${sharpScript(o.sharp ?? {})}${clipScript({ opening: o.opening ?? null, poster: o.openingPoster ?? null, loop: o.loop ?? null })}</body>`);
+}
+
+// Preview of the sharp copies: each bouquet picture gets its 1620 x 1820 copy for high-resolution screens (srcset 2x),
+// as the website would with it. sharp: the 810 x 910 picture's address → the sharp copy's.
+function sharpScript(sharp: Record<string, string>): string {
+  if (!Object.keys(sharp).length) return "";
+  return `<script>(function(){var S=${scriptJson(sharp)};function fix(im){var s=im.getAttribute('src');if(S[s]){var v=s+' 1x, '+S[s]+' 2x';if(im.getAttribute('srcset')!==v)im.setAttribute('srcset',v)}else if(im.hasAttribute('srcset'))im.removeAttribute('srcset')}
+function all(){document.querySelectorAll('img[data-bq]').forEach(fix)}new MutationObserver(function(l){for(var r of l)if(r.target.tagName==='IMG'&&r.target.hasAttribute('data-bq'))fix(r.target)}).observe(document.documentElement,{subtree:true,attributes:true,attributeFilter:['src']});
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',all);else all()})();</script>`;
 }
 
 // Preview only: the Opening video plays inside the bouquet when it is opened, then the card goes on; the Loop takes

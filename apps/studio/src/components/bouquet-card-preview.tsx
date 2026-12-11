@@ -111,9 +111,11 @@ export function CardPreview({ slug }: { slug: string }) {
       ];
     }).flat(),
     ...d.compare.map((c) => ({ id: `compare:${c.file}`, label: `Compare: ${c.label}` })),
+    // Before / after the sharp copies: the same bouquet with the 810 x 910 pictures only, as the site shows it today.
+    ...(Object.keys(d.sharp).length ? [{ id: "use~810", label: "In use, without the sharp copies (as the site is today)" }] : []),
   ];
   const label = (id: string) => variants.find((x) => x.id === id)?.label ?? id;
-  const url = (variant: string) => (current ? `/api/bouquets/card?song=${current.slug}&slug=${slug}&variant=${encodeURIComponent(variant)}#m=${enc({ t: to, m: msg, f: from, l: current.lines ? 0 : -1, b: slug })}` : "");
+  const url = (variant: string) => (current ? `/api/bouquets/card?song=${current.slug}&slug=${slug}&variant=${encodeURIComponent(variant.replace(/~810$/, ""))}${variant.endsWith("~810") ? "&sharp=0" : ""}#m=${enc({ t: to, m: msg, f: from, l: current.lines ? 0 : -1, b: slug })}` : "");
   const pick = (value: string, onChange: (v: string) => void, data: string) => (
     <select className={field} value={value} onChange={(e) => onChange(e.target.value)} data-card-variant={data}>
       {variants.map((x) => (

@@ -23,6 +23,7 @@ export async function GET(request: Request) {
       pageUrl,
       slug,
       bouquet: cardBouquet(c, file),
+      sharp: url.searchParams.get("sharp") === "0" ? {} : Object.fromEntries(Object.entries(c.sharp ?? {}).filter(([v, rel]) => rel && c.pictures[v as keyof typeof c.pictures]).map(([v, rel]) => [file(c.pictures[v as keyof typeof c.pictures]!), file(rel!)])),
       opening: c.clips.opening ? file(c.clips.opening.file) : null,
       openingPoster: c.clips.opening ? file(c.clips.opening.poster) : null,
       loop: c.clips.loop ? file(c.clips.loop.file) : null,

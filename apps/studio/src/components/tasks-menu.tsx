@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import type { BouquetTask } from "@lyric/video/bouquets-node";
 import type { CardTask } from "@lyric/video/characters";
 import type { GenerateTask } from "@lyric/video/generate-tasks";
 import { takeWhen } from "@lyric/video/take-facts";
@@ -15,7 +16,7 @@ import { cn } from "@/lib/utils";
 import { api } from "@/lib/api";
 import { publishTakes } from "@/lib/tasks-state";
 
-type Tasks = RunTasks & { cards: CardTask[]; takes: GenerateTask[] };
+type Tasks = RunTasks & { cards: CardTask[]; takes: GenerateTask[]; bouquets: BouquetTask[] };
 type Run = Tasks["runs"][number];
 const ACTIVE = new Set(["queued", "running"]);
 const STATUS: Record<string, { text: string; style: string }> = {
@@ -33,7 +34,7 @@ const TAKE_STATUS: Record<string, string> = { running: "being made", done: "done
 export function TasksMenu() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [tasks, setTasks] = useState<Tasks>({ runs: [], terminal: [], cards: [], takes: [] });
+  const [tasks, setTasks] = useState<Tasks>({ runs: [], terminal: [], cards: [], takes: [], bouquets: [] });
   const last = useRef<Map<string, string>>(new Map());
   const terminalCount = useRef(0);
 
@@ -43,11 +44,12 @@ export function TasksMenu() {
       if (!r.ok) return;
       const next = (await r.json()) as Tasks;
       next.cards ??= [];
+      next.bouquets ??= [];
       next.takes ??= [];
       // A run finished (or a terminal run ended): show its videos.
-      const finished = [...next.runs, ...next.cards, ...next.takes].some((run) => ACTIVE.has(last.current.get(run.id) ?? "") && !ACTIVE.has(run.status));
+      const finished = [...next.runs, ...next.cards, ...next.takes, ...next.bouquets].some((run) => ACTIVE.has(last.current.get(run.id) ?? "") && !ACTIVE.has(run.status));
       if (finished || next.terminal.length < terminalCount.current) router.refresh();
-      last.current = new Map([...next.runs, ...next.cards, ...next.takes].map((run) => [run.id, run.status]));
+      last.current = new Map([...next.runs, ...next.cards, ...next.takes, ...next.bouquets].map((run) => [run.id, run.status]));
       terminalCount.current = next.terminal.length;
       setTasks(next);
       publishTakes(next.takes); // the song page's running-task badges
@@ -56,7 +58,7 @@ export function TasksMenu() {
     }
   }, [router]);
 
-  const active = tasks.runs.filter((r) => ACTIVE.has(r.status)).length + tasks.terminal.length + tasks.cards.filter((c) => ACTIVE.has(c.status)).length + tasks.takes.filter((t) => t.status === "running").length;
+  const active = tasks.runs.filter((r) => ACTIVE.has(r.status)).length + tasks.terminal.length + tasks.cards.filter((c) => ACTIVE.has(c.status)).length + tasks.takes.filter((t) => t.status === "running").length + tasks.bouquets.filter((t) => t.status === "running").length;
   useEffect(() => {
     const first = setTimeout(load, 0);
     const timer = setInterval(load, active || open ? 1500 : 5000);
@@ -81,7 +83,7 @@ export function TasksMenu() {
     setAskStopped(includeStopped ? 0 : result.resumable);
     void load();
   };
-  const finishedCount = tasks.runs.filter((r) => !ACTIVE.has(r.status)).length + tasks.cards.filter((c) => !ACTIVE.has(c.status)).length + tasks.takes.filter((t) => t.status !== "running").length;
+  const finishedCount = tasks.runs.filter((r) => !ACTIVE.has(r.status)).length + tasks.cards.filter((c) => !ACTIVE.has(c.status)).length + tasks.takes.filter((t) => t.status !== "running").length + tasks.bouquets.filter((t) => t.status !== "running").length;
   const stopCard = async (job: CardTask) => {
     await api(`/api/cards/${job.card_id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "stop", job: job.id }) });
     void load();
@@ -149,7 +151,7 @@ export function TasksMenu() {
       </button>
       {open ? (
         <div data-tasks className="bg-popover absolute right-0 z-40 mt-2 flex max-h-[70vh] w-96 flex-col gap-3 overflow-y-auto rounded-lg border p-4 text-sm shadow-xl">
-          {!tasks.runs.length && !tasks.terminal.length && !tasks.cards.length && !tasks.takes.length ? (
+          {!tasks.runs.length && !tasks.terminal.length && !tasks.cards.length && !tasks.takes.length && !tasks.bouquets.length ? (
             <div>
               <p className="font-medium">No tasks</p>
               <p className="text-muted-foreground mt-1 text-xs">Press Generate on a song page; its progress shows here.</p>
@@ -217,6 +219,23 @@ export function TasksMenu() {
               </p>
               {t.status === "running" ? <div className="bg-muted h-1.5 overflow-hidden rounded-full"><div className="bg-brand h-full w-1/3 animate-pulse rounded-full" /></div> : null}
               {t.message && t.status !== "running" ? <p className="text-muted-foreground text-xs">{t.message}</p> : null}
+            </div>
+          ))}
+          {tasks.bouquets.map((job) => (
+            <div key={job.id} data-task={job.status} data-bouquet-task={job.slug} className="flex flex-col gap-1.5 border-t pt-3 first:border-t-0 first:pt-0">
+              <div className="flex items-center justify-between gap-2">
+                <Link href={`/bouquets/${job.slug}`} className="truncate font-medium hover:underline" onClick={() => setOpen(false)}>
+                  {job.name}
+                </Link>
+                <span className={cn("text-xs", STATUS[job.status]?.style)}>{STATUS[job.status]?.text ?? job.status}</span>
+              </div>
+              <p className="text-muted-foreground text-xs">
+                Bouquet · {job.label}
+                {job.usd ? ` · $${job.usd.toFixed(2)}` : ""}
+              </p>
+              {job.status === "running" ? <div className="bg-muted h-1.5 overflow-hidden rounded-full"><div className="bg-brand h-full w-1/3 animate-pulse rounded-full" /></div> : null}
+              {job.status === "running" && job.current ? <p className="text-xs">{job.current}</p> : null}
+              {job.error && job.status !== "running" ? <p className="text-muted-foreground text-xs">{job.error}</p> : null}
             </div>
           ))}
           {tasks.cards.map((job) => (

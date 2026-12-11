@@ -4,6 +4,18 @@
 
 _The most recent steps (keep about 5). Everything earlier, in full: docs/history.md._
 
+### Bouquets: videos side by side, in Tasks; sharp copies for phone screens ✅ (to verify on the PC)
+Paul, 11 Dec 2026: "do i have to wait for each panel"; "add it to the tasks like the others"; "when you try to see
+the bouquet enlarged the quality is a bit blurry".
+- Videos run at the same time: each Make (Opening, Loop, Held) is its own job (bouquet.json clipJobs, take number kept
+  from the start); "Make all N · $X"; you can leave the page. Every bouquet job (pictures, videos, sharp copies) shows
+  in the header's Tasks menu with its cost, and opens the bouquet; Clear finished hides them.
+- **Sharp copies** (card header, $0.042; list "Sharp copies for N · $X", one bouquet after another): the three
+  website pictures upscaled (WaveSpeed image-upscaler 4K, $0.01) and cut out again: <view>_cut2x.webp 1620 x 1820 for
+  sharp phone screens, and a crisper 810 x 910 one (the old one kept in v<n>\_replaced\). Preview on card uses the
+  sharp copy as srcset 2x; "In use, without the sharp copies" shows the card as the site is today, for before / after.
+  The website itself does not use them yet (a site change, after Paul's OK); a sharpened bouquet shows Not on site.
+
 ### Bouquets: see at a glance what each bouquet has ✅ (to verify on the PC)
 Paul, 11 Dec 2026: "how do i know which one are created ?" Each tile shows small badges (Opening video, Loop video,
 Close-up, Held by the bride picture and video; lit when made) and "Not on site" when a locked version has not been

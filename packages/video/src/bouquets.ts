@@ -29,6 +29,10 @@ export const PACK: ViewId[] = ["open", "half", "closed"]; // "Make pack": the we
 // The website's picture sizes (life-lyrics-website public/media/card).
 export const CUT_SIZE = { width: 810, height: 910 };
 export const THUMB_SIZE = { width: 240, height: 270 };
+// The sharp copy for high-resolution phone screens (11 Dec 2026, Paul: "the quality is a bit blurry"): twice the size,
+// <view>_cut2x.webp, made from an upscaled source (WaveSpeed's upscaler, then a fresh cutout).
+export const CUT2_SIZE = { width: 1620, height: 1820 };
+export const UPSCALE = { path: "wavespeed-ai/image-upscaler", usd: 0.01 };
 
 // ---- models (WaveSpeed, Paul's key) -------------------------------------------------------------------------------
 // Pro won the side-by-side on 11 Dec 2026 (Winter blue, Flash vs Pro); Seedream was refused as off-style.
@@ -39,6 +43,7 @@ export const MODELS = {
 export type ModelId = keyof typeof MODELS;
 export type ModelChoice = ModelId | "auto" | "both";
 export const CUTOUT = { path: "wavespeed-ai/image-background-remover", usd: 0.004 };
+export const SHARPEN_USD = Math.round((UPSCALE.usd + CUTOUT.usd) * 3 * 1000) / 1000; // the three website pictures
 // Featured bouquets get Pro, the others Nano Banana 2 (Paul, 11 Dec 2026).
 export const autoModel = (featured: boolean): ModelId => (featured ? "pro" : "flash");
 export const modelsFor = (choice: ModelChoice, featured: boolean): ModelId[] => (choice === "both" ? ["pro", "flash"] : choice === "auto" ? [autoModel(featured)] : [choice]);
@@ -98,7 +103,9 @@ export const SEASON_LABEL: Record<Season, string> = { any: "Any time", winter: "
 
 export type Try = { view: ViewId; k: number; model: ModelId | "website" | "own"; file: string; at: string; usd: number; requestId?: string; prompt?: string; heldBy?: string; label?: string };
 export type Version = { n: number; status: "draft" | "locked"; created_at: string; locked_at?: string; tries: Try[]; chosen: Partial<Record<ViewId, number>>; clips?: Clip[]; chosenClips?: Partial<Record<ClipKind, number>> };
-export type Job = { status: "running" | "done" | "failed" | "interrupted"; label: string; current: string; started_at: string; finished_at?: string; error?: string; usd: number; pid: number };
+export type Job = { status: "running" | "done" | "failed" | "interrupted"; label: string; current: string; started_at: string; finished_at?: string; error?: string; usd: number; pid: number; cleared?: boolean };
+// A video being made (several can run at once, each its own job; 11 Dec 2026, Paul: "do i have to wait for each panel").
+export type ClipJob = Job & { id: string; kind: ClipKind; model: VideoModelId; n: number; k: number };
 export type Stats = { sends?: number; previews?: number; updated_at?: string }; // filled later by the site's best-seller counts
 
 export type BouquetFile = {
@@ -121,6 +128,7 @@ export type BouquetFile = {
   created_at: string;
   versions: Version[];
   job?: Job;
+  clipJobs?: ClipJob[];
 };
 
 const text = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
@@ -152,6 +160,7 @@ export function checkBouquet(raw: unknown, fallbackSlug = ""): BouquetFile {
     created_at: typeof r.created_at === "string" ? r.created_at : "",
     versions: versions.length ? versions : [{ n: 1, status: "draft", created_at: typeof r.created_at === "string" ? r.created_at : "", tries: [], chosen: {} }],
     ...(r.job && typeof r.job === "object" ? { job: r.job as Job } : {}),
+    ...(Array.isArray(r.clipJobs) ? { clipJobs: (r.clipJobs as ClipJob[]).filter((j) => j && typeof j.id === "string") } : {}),
   };
 }
 

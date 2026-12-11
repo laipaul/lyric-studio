@@ -9,7 +9,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { CLIPS, clipCost, estimate, SEASON_LABEL, SEASONS, VIDEO_MODELS, VIEWS, weekChanges, type ModelChoice, type VideoModelId, type ViewId, type Week } from "@lyric/video/bouquets";
+import { CLIPS, clipCost, estimate, SHARPEN_USD, SEASON_LABEL, SEASONS, VIDEO_MODELS, VIEWS, weekChanges, type ModelChoice, type VideoModelId, type ViewId, type Week } from "@lyric/video/bouquets";
 import type { BouquetsPage, BouquetSummary, SendResult } from "@lyric/video/bouquets-node";
 
 import type { BouquetDetailData } from "@/app/api/bouquets/[slug]/route";
@@ -63,6 +63,13 @@ export function BouquetsList() {
   useEffect(() => {
     void load();
   }, [load]);
+  // While bouquets are being made (sharp copies for all, videos), the tiles follow.
+  const busyHere = !!data && (data.sharpen.running || data.bouquets.some((b) => b.running));
+  useEffect(() => {
+    if (!busyHere) return;
+    const t = setInterval(load, 4000);
+    return () => clearInterval(t);
+  }, [busyHere, load]);
   const act = async (what: string, body: Record<string, unknown>) => {
     setBusy(what);
     setError(null);
@@ -103,6 +110,11 @@ export function BouquetsList() {
             <Button size="sm" variant="secondary" disabled={!!busy} onClick={() => void act("import", { action: "import" })} data-bouquets-import>
               <RefreshCw className={cn(busy === "import" && "animate-spin")} /> Import from website
             </Button>
+            {data?.sharpen.count || data?.sharpen.running ? (
+              <Button size="sm" variant="secondary" disabled={!!busy || data.sharpen.running} onClick={() => void act("sharpen", { action: "sharpen-all" })} title="A 1620 × 1820 copy of the three website pictures for sharp phone screens (WaveSpeed upscaler and cutout), one bouquet after another; each shows in Tasks" data-sharpen-all>
+                <Sparkles /> {data.sharpen.running ? "Making sharp copies…" : `Sharp copies for ${data.sharpen.count} · ${money(data.sharpen.usd)}`}
+              </Button>
+            ) : null}
             <Button size="sm" disabled={!!busy || !data?.siteReady} onClick={() => void act("send", { action: "send", preview: true })} data-bouquets-send title={data?.siteReady ? "" : "Add WEBSITE_GITHUB_TOKEN to D:\\videomaker\\.env (the same token as Publish)"}>
               <Globe /> Send to website
             </Button>
@@ -627,11 +639,12 @@ export function BouquetPage({ slug }: { slug: string }) {
     void load();
   }, [load]);
   const running = d?.job?.status === "running";
+  const clipsRunning = (d?.clipJobs ?? []).some((j) => j.status === "running");
   useEffect(() => {
-    if (!running) return;
+    if (!running && !clipsRunning) return;
     const t = setInterval(load, 1500);
     return () => clearInterval(t);
-  }, [running, load]);
+  }, [running, clipsRunning, load]);
 
   const act = async (what: string, body: Record<string, unknown>) => {
     setBusy(what);
@@ -709,7 +722,8 @@ export function BouquetPage({ slug }: { slug: string }) {
   const items: ViewerItem[] = [];
   for (const x of VIEWS) {
     const f = d.viewFiles[x.id];
-    if (f) items.push({ key: `c-${x.id}`, src: bouquetFile(slug, f.rel, stamp), label: `${x.label} · in use`, note: f.cut ? "Cut out for the website" : undefined });
+    const sharp = d.sharp[x.id as keyof typeof d.sharp];
+    if (f) items.push({ key: `c-${x.id}`, src: bouquetFile(slug, sharp ?? f.rel, stamp), label: `${x.label} · in use${sharp ? " (sharp copy, 1620 × 1820)" : ""}`, note: f.cut ? (sharp ? "The copy for sharp phone screens" : "Cut out for the website (810 × 910)") : undefined });
     for (const t of v.tries.filter((y) => y.view === x.id && y.file !== f?.rel.split("/").pop()))
       items.push({
         key: `t-${x.id}-${t.k}`,
@@ -758,6 +772,17 @@ export function BouquetPage({ slug }: { slug: string }) {
           </span>
         ) : null}
         <span className="ml-auto flex gap-2">
+          {d.viewFiles.open && d.viewFiles.half && d.viewFiles.closed ? (
+            Object.keys(d.sharp).length === 3 ? (
+              <span className="flex items-center gap-1 text-xs text-emerald-300" title="Sharp copies (1620 × 1820) for high-resolution phone screens" data-sharp="yes">
+                <Sparkles className="size-3.5" /> Sharp
+              </span>
+            ) : (
+              <Button size="sm" variant="ghost" disabled={!!busy || running} onClick={() => void act("sharpen", { action: "sharpen" })} title="Upscale and cut out the three website pictures again: a 1620 × 1820 copy for sharp phone screens, and a crisper 810 × 910 one. The look does not change." data-make-sharp>
+                <Sparkles /> Sharp copies · {money(SHARPEN_USD)}
+              </Button>
+            )
+          ) : null}
           <Button size="sm" variant="secondary" asChild>
             <Link href={`/bouquets/${slug}/card`} data-preview-card>
               <Eye /> Preview on card
@@ -784,6 +809,11 @@ export function BouquetPage({ slug }: { slug: string }) {
           {job.usd ? ` · ${money(job.usd)} spent` : ""}
         </p>
       ) : null}
+      {(d.clipJobs ?? []).filter((j) => j.status === "running" || (j.status === "failed" && !j.cleared)).map((j) => (
+        <p key={j.id} data-clip-job={j.status} className={cn("rounded-md border px-4 py-2 text-sm", j.status === "running" ? "border-sky-400/30 bg-sky-400/10" : "border-red-400/30 bg-red-400/10")}>
+          {j.status === "running" ? `Making the ${j.label}: ${j.current}… You can leave this page: it shows in Tasks.` : `${j.label}: ${j.error ?? j.status}`}
+        </p>
+      ))}
 
       <div className="grid gap-6 md:grid-cols-[280px_1fr]">
         {/* The card's words and choices */}
@@ -968,12 +998,21 @@ export function BouquetPage({ slug }: { slug: string }) {
                   </option>
                 ))}
               </select>
-              <span className="text-muted-foreground text-xs">5 s (Veo: 6 s), 720p, no sound (the song is the sound). Not part of Lock; not on the website until you say so.</span>
+              {(() => {
+                const all = CLIPS.filter((c) => (c.id === "held" ? !!d.viewFiles.held : c.id === "opening" ? !!d.viewFiles.closed && !!d.viewFiles.open : !!d.viewFiles.open)).map((c) => c.id);
+                return all.length > 1 ? (
+                  <Button size="sm" disabled={!!busy || !d.keyReady} onClick={() => void (async () => { for (const kind of all) await act("clip", { action: "clip", kind, model: videoModel, seconds: 5, cap }); })()} data-make-all-clips title="All at the same time; each shows in Tasks">
+                    <Clapperboard /> Make all {all.length} · {money(all.length * clipCost(videoModel))}
+                  </Button>
+                ) : null;
+              })()}
+              <span className="text-muted-foreground text-xs">They run at the same time; leave the page if you like. 5 s (Veo: 6 s), 720p, no sound (the song is the sound). Not part of Lock; not on the website until you say so.</span>
             </div>
             <div className="grid gap-3 sm:grid-cols-3">
               {CLIPS.map((c) => {
                 const takes = (v.clips ?? []).filter((x) => x.kind === c.id);
                 const inUse = takes.find((x) => x.k === v.chosenClips?.[c.id]);
+                const making = (d.clipJobs ?? []).filter((j) => j.status === "running" && j.kind === c.id && j.n === v.n).length;
                 const ready = c.id === "held" ? !!d.viewFiles.held : c.id === "opening" ? !!d.viewFiles.closed && !!d.viewFiles.open : !!d.viewFiles.open;
                 return (
                   <div key={c.id} className="flex flex-col gap-1.5" data-clip={c.id}>
@@ -986,6 +1025,7 @@ export function BouquetPage({ slug }: { slug: string }) {
                       ) : (
                         <span className="text-muted-foreground flex size-full items-center justify-center p-2 text-center text-[11px]">{c.hint}</span>
                       )}
+                      {making ? <span className="absolute inset-x-0 bottom-0 animate-pulse bg-sky-900/80 px-2 py-1 text-center text-[11px]" data-clip-making={c.id}>Making{making > 1 ? ` ${making}` : ""}… a few minutes</span> : null}
                     </div>
                     {takes.length > 1 ? (
                       <div className="flex flex-wrap gap-1" data-clip-takes={c.id}>
@@ -998,8 +1038,8 @@ export function BouquetPage({ slug }: { slug: string }) {
                         ))}
                       </div>
                     ) : null}
-                    <Button size="sm" variant="secondary" disabled={!!busy || running || !ready || !d.keyReady} onClick={() => void act("clip", { action: "clip", kind: c.id, model: videoModel, seconds: 5, cap })} title={ready ? c.hint : c.id === "opening" ? "Needs the wrapped and the open pictures" : c.id === "held" ? "Make Held by the bride first" : "Needs the open picture"} data-make-clip={c.id}>
-                      <Clapperboard /> {inUse ? "Again" : "Make"} · {money(clipCost(videoModel))}
+                    <Button size="sm" variant="secondary" disabled={!!busy || !ready || !d.keyReady} onClick={() => void act("clip", { action: "clip", kind: c.id, model: videoModel, seconds: 5, cap })} title={ready ? c.hint : c.id === "opening" ? "Needs the wrapped and the open pictures" : c.id === "held" ? "Make Held by the bride first" : "Needs the open picture"} data-make-clip={c.id}>
+                      <Clapperboard /> {inUse || making ? "Another" : "Make"} · {money(clipCost(videoModel))}
                     </Button>
                   </div>
                 );
