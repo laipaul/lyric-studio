@@ -937,6 +937,54 @@ export function unuseClip(wsDir: string, slug: string, n: unknown, kind: unknown
   });
 }
 
+// "Remove videos" (11 Dec 2026, Paul: "how to delete them?"): every take of one kind moves to v<n>\_removed\<time>\
+// (nothing Paul made is ever deleted for good) and leaves the card; "Restore removed videos" brings them back.
+export function removeClips(wsDir: string, slug: string, n: unknown, kind: unknown): number {
+  if (!isClipKind(kind)) throw new Error("Unknown video.");
+  let count = 0;
+  change(wsDir, slug, (x) => {
+    const v = x.versions.find((y) => y.n === Number(n)) ?? latest(x);
+    const dir = versionDir(wsDir, slug, v.n);
+    const folder = path.join("_removed", new Date().toISOString().replace(/[:.]/g, "-"));
+    const gone = (v.clips ?? []).filter((c) => c.kind === kind);
+    for (const c of gone)
+      for (const f of [c.file, c.poster]) {
+        if (!existsSync(path.join(dir, f))) continue;
+        mkdirSync(path.dirname(path.join(dir, folder, f)), { recursive: true });
+        renameSync(path.join(dir, f), path.join(dir, folder, f));
+      }
+    v.clips = (v.clips ?? []).filter((c) => c.kind !== kind);
+    if (v.chosenClips) delete v.chosenClips[kind];
+    v.removedClips = [...(v.removedClips ?? []), ...gone.map((c) => ({ ...c, removedAt: new Date().toISOString(), folder: folder.replace(/\\/g, "/") }))];
+    count = gone.length;
+  });
+  return count;
+}
+export function restoreClips(wsDir: string, slug: string, n: unknown): number {
+  let count = 0;
+  change(wsDir, slug, (x) => {
+    const v = x.versions.find((y) => y.n === Number(n)) ?? latest(x);
+    const dir = versionDir(wsDir, slug, v.n);
+    for (const c of v.removedClips ?? []) {
+      for (const f of [c.file, c.poster]) {
+        const from = path.join(dir, c.folder, f);
+        if (existsSync(from) && !existsSync(path.join(dir, f))) {
+          mkdirSync(path.dirname(path.join(dir, f)), { recursive: true });
+          renameSync(from, path.join(dir, f));
+        }
+      }
+      const { removedAt: _a, folder: _f, ...clip } = c;
+      void _a;
+      void _f;
+      if (!(v.clips ?? []).some((y) => y.kind === clip.kind && y.k === clip.k)) (v.clips ??= []).push(clip);
+      (v.chosenClips ??= {})[clip.kind] ??= clip.k; // in use again (the first restored take)
+      count++;
+    }
+    delete v.removedClips;
+  });
+  return count;
+}
+
 // ---- pictures to compare ---------------------------------------------------------------------------------------
 // <slug>\compare\ holds pictures from anywhere (other models, other platforms, tests): never sent to the website,
 // only looked at side by side. The label is the file name. "Use this one" copies one into the draft as a try.

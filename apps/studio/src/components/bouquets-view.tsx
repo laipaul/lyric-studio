@@ -635,6 +635,7 @@ export function BouquetPage({ slug }: { slug: string }) {
   // The Opening through the half-open picture (2 steps) or straight from wrapped to open (1).
   const [openSteps, setOpenSteps] = useState<1 | 2>(2);
   const [openStyle, setOpenStyle] = useState<OpeningStyle>("fall");
+  const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
   const refInput = useRef<HTMLInputElement>(null);
   const compareInput = useRef<HTMLInputElement>(null);
 
@@ -1021,6 +1022,11 @@ export function BouquetPage({ slug }: { slug: string }) {
                   </Button>
                 ) : null;
               })()}
+              {v.removedClips?.length ? (
+                <button type="button" className="text-muted-foreground hover:text-foreground text-xs underline underline-offset-2" disabled={!!busy} onClick={() => void act("clip", { action: "restore-clips", n: v.n })} data-restore-clips>
+                  Restore {v.removedClips.length} removed video{v.removedClips.length > 1 ? "s" : ""}
+                </button>
+              ) : null}
               <span className="text-muted-foreground text-xs">They run at the same time; leave the page if you like. 5 s (Veo: 6 s), 720p, no sound (the song is the sound). Not part of Lock; not on the website until you say so.</span>
             </div>
             <div className="grid gap-3 sm:grid-cols-3">
@@ -1050,6 +1056,24 @@ export function BouquetPage({ slug }: { slug: string }) {
                       <button type="button" className="text-muted-foreground hover:text-foreground self-start text-[11px] underline underline-offset-2" disabled={!!busy} onClick={() => void act("clip", { action: "choose-clip", n: v.n, kind: c.id, k: takes[takes.length - 1].k })} title="Kept here; not used on the card" data-reuse-clip={c.id}>
                         Not used ({takes.length} kept) · use the newest again
                       </button>
+                    ) : null}
+                    {takes.length ? (
+                      confirmRemove === c.id ? (
+                        <span className="flex flex-wrap items-center gap-1 text-[11px]" data-remove-clips-confirm={c.id}>
+                          Remove {takes.length === 1 ? "this video" : `all ${takes.length} ${c.label} videos`}? (kept aside in the bouquet&apos;s _removed folder)
+                          <Button size="sm" variant="destructive" className="h-6 px-2 text-[11px]" disabled={!!busy} onClick={() => (setConfirmRemove(null), void act("clip", { action: "remove-clips", n: v.n, kind: c.id }))} data-remove-clips-yes={c.id}>
+                            Remove
+                          </Button>
+                          <Button size="sm" variant="ghost" className="h-6 px-2 text-[11px]" onClick={() => setConfirmRemove(null)}>
+                            Cancel
+                          </Button>
+                        </span>
+                      ) : (
+                        <button type="button" className="text-muted-foreground hover:text-destructive self-start text-[11px] underline underline-offset-2" disabled={!!busy || !!making} onClick={() => setConfirmRemove(c.id)} data-remove-clips={c.id}>
+                          <Trash2 className="mr-0.5 inline size-3" />
+                          Remove {takes.length === 1 ? "video" : `${takes.length} videos`}
+                        </button>
+                      )
                     ) : null}
                     {takes.length > 1 ? (
                       <div className="flex flex-wrap gap-1" data-clip-takes={c.id}>

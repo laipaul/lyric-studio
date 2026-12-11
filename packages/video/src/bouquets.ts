@@ -141,7 +141,7 @@ export type Season = (typeof SEASONS)[number];
 export const SEASON_LABEL: Record<Season, string> = { any: "Any time", winter: "Winter", christmas: "Christmas", "new-year": "New Year", valentine: "Valentine's", spring: "Spring", summer: "Summer", autumn: "Autumn" };
 
 export type Try = { view: ViewId; k: number; model: ModelId | "website" | "own"; file: string; at: string; usd: number; requestId?: string; prompt?: string; heldBy?: string; label?: string };
-export type Version = { n: number; status: "draft" | "locked"; created_at: string; locked_at?: string; tries: Try[]; chosen: Partial<Record<ViewId, number>>; clips?: Clip[]; chosenClips?: Partial<Record<ClipKind, number>> };
+export type Version = { n: number; status: "draft" | "locked"; created_at: string; locked_at?: string; tries: Try[]; chosen: Partial<Record<ViewId, number>>; clips?: Clip[]; chosenClips?: Partial<Record<ClipKind, number>>; removedClips?: (Clip & { removedAt: string; folder: string })[] };
 export type Job = { status: "running" | "done" | "failed" | "interrupted"; label: string; current: string; started_at: string; finished_at?: string; error?: string; usd: number; pid: number; cleared?: boolean };
 // A video being made (several can run at once, each its own job; 11 Dec 2026, Paul: "do i have to wait for each panel").
 export type ClipJob = Job & { id: string; kind: ClipKind; model: VideoModelId; n: number; k: number };

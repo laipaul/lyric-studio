@@ -187,6 +187,14 @@ async function main() {
     await page.click("[data-reuse-clip=opening]");
     await page.waitForSelector("[data-clip=opening] video");
     check(true, "and the newest take can be used again");
+    const takesBefore = await page.locator("[data-clip-takes=opening] button").count();
+    await page.click("[data-remove-clips=opening]");
+    await page.click("[data-remove-clips-yes=opening]");
+    await page.waitForSelector("[data-restore-clips]");
+    check((await page.locator("[data-clip=opening] video").count()) === 0, "Remove videos takes every Opening take off the bouquet (kept aside in _removed)");
+    await page.click("[data-restore-clips]");
+    await page.waitForSelector("[data-clip=opening] video");
+    check((await page.locator("[data-clip-takes=opening] button").count()) === takesBefore, `Restore brings them all back (${takesBefore} takes)`);
     await page.click("[data-view-big=clip-opening]");
     await page.waitForSelector("[data-viewer-video]");
     await page.click("[data-viewer-playpause]");
