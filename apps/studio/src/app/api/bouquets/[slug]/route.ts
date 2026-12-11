@@ -3,8 +3,10 @@
 // PATCH { name?, meaning?, flowers?, petal?, featured?, favourite?, active?, season? }.
 // POST (JSON) { action }: "make" { views, model: auto | pro | flash | both, heldBy?, cap } (runs in the studio's process;
 //   the page polls) · "choose" { view, k } (another try; a website picture is cut out again) · "lock" · "new-version" ·
-//   "remove" (to _removed, with Restore; answers { removed: true }). Multipart "file": the picture it is made from.
-import { bouquetDetail, characterFor, lockBouquet, newVersion, removeBouquet, runMake, setReference, startChoose, startMake, updateBouquet } from "@lyric/video/bouquets-node";
+//   "remove" (to _removed, with Restore; answers { removed: true }) · "use-compare" { file, view } (a compare picture
+//   becomes a try of that view and is used). Multipart "file": the picture it is made from; with "compare" set,
+//   one or more pictures to compare ("file" repeated), kept in the card's compare folder.
+import { addCompare, bouquetDetail, characterFor, compareToTry, lockBouquet, newVersion, removeBouquet, runMake, setReference, startChoose, startMake, updateBouquet } from "@lyric/video/bouquets-node";
 import type { ViewId } from "@lyric/video/bouquets";
 
 import { withWorkspace } from "@/lib/workspace";
@@ -35,13 +37,22 @@ export async function PATCH(request: Request, { params }: Params) {
   }
 }
 
-type Body = { action?: string; views?: ViewId[]; model?: "auto" | "pro" | "flash" | "both"; heldBy?: string | null; cap?: number; view?: string; k?: number };
+type Body = { action?: string; file?: string; views?: ViewId[]; model?: "auto" | "pro" | "flash" | "both"; heldBy?: string | null; cap?: number; view?: string; k?: number };
 
 export async function POST(request: Request, { params }: Params) {
   const { slug } = await params;
   try {
     if ((request.headers.get("content-type") ?? "").startsWith("multipart/form-data")) {
       const form = await request.formData();
+      if (form.get("compare")) {
+        const files = form.getAll("file").filter((f): f is File => f instanceof File && f.size > 0);
+        if (!files.length) throw new Error("Choose a picture.");
+        for (const f of files) {
+          const data = Buffer.from(await f.arrayBuffer());
+          withWorkspace((ws) => addCompare(ws.dir, slug, data, f.name));
+        }
+        return Response.json(detail(slug));
+      }
       const file = form.get("file");
       if (!(file instanceof File) || !file.size) throw new Error("Choose a picture.");
       const data = Buffer.from(await file.arrayBuffer());
@@ -63,6 +74,12 @@ export async function POST(request: Request, { params }: Params) {
       case "choose":
         withWorkspace((ws) => void startChoose(ws, slug, body.view, body.k));
         break;
+      case "use-compare": {
+        const wsDir = withWorkspace((ws) => ws.dir);
+        const k = await compareToTry(wsDir, slug, body.file, body.view);
+        withWorkspace((ws) => void startChoose(ws, slug, body.view, k));
+        break;
+      }
       case "lock":
         withWorkspace((ws) => lockBouquet(ws.dir, slug));
         break;

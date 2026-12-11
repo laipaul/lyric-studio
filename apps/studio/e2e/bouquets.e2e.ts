@@ -101,6 +101,36 @@ async function main() {
     check((await page.locator("[data-tries=open] button").count()) === 2, "Compare both: two tries of the open bouquet, one per model");
     await page.waitForTimeout(500);
     await shot("2 Bouquet card - pack made");
+
+    // The big viewer: click a picture; arrows, zoom, side by side; pictures to compare, one used as a try.
+    await page.click("[data-view-big=open]");
+    await page.waitForSelector("[data-picture-viewer]");
+    const title = async () => (await page.textContent("[data-viewer-title]")) ?? "";
+    check(/Open · in use/.test(await title()), "clicking the open bouquet shows it full screen");
+    await page.keyboard.press("ArrowRight");
+    check(/Open · Nano Banana/.test(await title()), "→ goes to the next picture (a try)");
+    await page.keyboard.press("+");
+    check(((await page.textContent("[data-viewer-zoom]")) ?? "") === "140%", "+ zooms in");
+    await page.click("[data-viewer-split]");
+    check((await page.locator("[data-viewer-pane]").count()) === 2, "Side by side shows two pictures");
+    check(new Set(await page.locator("[data-viewer-pane] img").evaluateAll((x: HTMLImageElement[]) => x.map((i) => i.src))).size === 2, "and two different ones");
+    await shot("5 Viewer - side by side");
+    await page.keyboard.press("Escape");
+    check((await page.locator("[data-picture-viewer]").count()) === 0, "Esc closes the viewer");
+    const pics = ["WaveSpeed Nano Banana Pro.png", "Seedream 4.5.jpg"].map((f, i) => {
+      const p = path.join(root, f);
+      ffmpeg("-f", "lavfi", "-i", `color=c=${i ? "0x8899cc" : "0xaabbee"}:s=200x250`, "-frames:v", "1", p);
+      return p;
+    });
+    await page.setInputFiles("[data-bouquet-compare] input[type=file]", pics);
+    await page.waitForFunction(() => document.querySelectorAll("[data-compare-pictures] button").length === 2);
+    check(true, "Add pictures puts two pictures to compare on the card");
+    await page.click("[data-compare-side-by-side]");
+    check(/Seedream 4\.5.*WaveSpeed Nano Banana Pro/.test(await title()), "Side by side starts with the pictures to compare");
+    await page.click("[data-viewer-pane='0'] [data-viewer-action]");
+    await page.waitForSelector("[data-bouquet-job=done]", { timeout: 60_000 });
+    await page.waitForFunction(() => document.querySelectorAll("[data-tries=open] button").length === 3);
+    check(true, "Use as the open bouquet makes a compare picture a try, in use");
     await page.click("[data-bouquet-lock]");
     await page.waitForSelector("[data-bouquet-status=locked]");
     check(true, "Lock v1");

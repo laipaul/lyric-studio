@@ -4,7 +4,7 @@
 // A card per bouquet: one picture (or the flowers in words) in, a locked pack out: the love card's three states
 // (wrapped, half-open, open, cut out for the website) and a close-up and "held by the bride" for Reels. The weekly
 // collections are made here too, and Send to website puts it all on lifelyricsmusic.com in one commit.
-import { ArrowDown, ArrowLeft, ArrowUp, Globe, Heart, Lock, Plus, RefreshCw, RotateCcw, Sparkles, Star, Trash2, Upload, Wand2, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, Columns2, Expand, Globe, Heart, ImagePlus, Lock, Plus, RefreshCw, RotateCcw, Sparkles, Star, Trash2, Upload, Wand2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
 import { FeatureIcon } from "@/lib/feature-icons";
+import { PictureViewer, type ViewerItem } from "@/components/picture-viewer";
 import { cn } from "@/lib/utils";
 
 async function call<T>(url: string, init?: RequestInit): Promise<T> {
@@ -56,6 +57,7 @@ export function BouquetsList() {
   const [dropped, setDropped] = useState<File | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [sending, setSending] = useState<SendResult | null>(null);
+  const [viewing, setViewing] = useState<string | null>(null); // the bouquet shown big
 
   const load = useCallback(() => call<BouquetsPage>("/api/bouquets").then(setData).catch((e: Error) => setError(e.message)), []);
   useEffect(() => {
@@ -178,7 +180,7 @@ export function BouquetsList() {
               </button>
             </li>
             {shown.map((b) => (
-              <BouquetTile key={b.slug} b={b} />
+              <BouquetTile key={b.slug} b={b} onView={() => setViewing(b.slug)} />
             ))}
           </ul>
           {data.removed.length ? (
@@ -199,6 +201,11 @@ export function BouquetsList() {
           ) : null}
         </>
       ) : null}
+      {viewing && data ? (() => {
+        const list = shown.filter((b) => b.thumb);
+        const items: ViewerItem[] = list.map((b) => ({ key: b.slug, src: bouquetFile(b.slug, bigOf(b)!, b.stamp), label: b.name, note: [b.meaning, b.status === "locked" ? `v${b.version} locked` : "draft"].filter(Boolean).join(" · "), action: { label: "Open the card", body: { slug: b.slug } } }));
+        return <PictureViewer items={items} start={Math.max(0, list.findIndex((b) => b.slug === viewing))} onClose={() => setViewing(null)} onAction={(body) => router.push(`/bouquets/${String(body.slug)}`)} />;
+      })() : null}
       {data && tab === "weeks" ? <WeeksPanel data={data} onData={setData} onError={setError} /> : null}
 
       <NewBouquetDialog open={creating} initialFile={dropped} key={`${creating}-${dropped?.name ?? ""}`} onClose={() => (setCreating(false), setDropped(null))} onCreated={(slug) => router.push(`/bouquets/${slug}`)} />
@@ -238,9 +245,17 @@ export function BouquetsList() {
   );
 }
 
-function BouquetTile({ b }: { b: BouquetSummary }) {
+// The big picture of a bouquet on the list: its open bouquet (the thumb's version folder), else the thumb.
+const bigOf = (b: BouquetSummary) => (b.thumb && /(^|\/)thumb\.webp$/.test(b.thumb) ? b.thumb.replace(/thumb\.webp$/, "open_cut.webp") : b.thumb);
+
+function BouquetTile({ b, onView }: { b: BouquetSummary; onView: () => void }) {
   return (
-    <li>
+    <li className="group relative">
+      {b.thumb ? (
+        <button type="button" onClick={onView} title="See it big" className="absolute top-2 right-2 z-10 rounded-full bg-black/60 p-1.5 text-white opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100" data-view-big={b.slug}>
+          <Expand className="size-3.5" />
+        </button>
+      ) : null}
       <Link href={`/bouquets/${b.slug}`} data-bouquet={b.slug} className="hover:border-brand/60 bg-card flex flex-col overflow-hidden rounded-xl border transition-colors">
         <div className={cn("relative aspect-[810/910] w-full", STAGE)}>
           {b.thumb ? (
@@ -531,6 +546,8 @@ function WeekEditor({ week, notes, previous, bouquets, busy, onChange, onSave, o
 
 const MODEL_LABEL: Record<ModelChoice, string> = { auto: "Automatic", pro: "Nano Banana Pro", flash: "Nano Banana 2", both: "Compare both" };
 
+const modelName = (t: { model: string; label?: string }) => (t.model === "pro" ? "Nano Banana Pro" : t.model === "flash" ? "Nano Banana 2" : t.model === "website" ? "From the website" : t.model === "own" ? (t.label ?? "Own picture") : t.model);
+
 export function BouquetPage({ slug }: { slug: string }) {
   const router = useRouter();
   const [d, setD] = useState<BouquetDetailData | null>(null);
@@ -541,7 +558,9 @@ export function BouquetPage({ slug }: { slug: string }) {
   const [cap, setCap] = useState(3);
   const [busy, setBusy] = useState<string | null>(null);
   const [stamp, setStamp] = useState(0);
+  const [viewer, setViewer] = useState<{ key: string; split: boolean } | null>(null);
   const refInput = useRef<HTMLInputElement>(null);
+  const compareInput = useRef<HTMLInputElement>(null);
 
   const load = useCallback(() => call<BouquetDetailData>(`/api/bouquets/${slug}${viewN ? `?v=${viewN}` : ""}`).then((x) => (setD(x), setStamp(Date.now()))).catch((e: Error) => setError(e.message)), [slug, viewN]);
   useEffect(() => {
@@ -601,6 +620,21 @@ export function BouquetPage({ slug }: { slug: string }) {
     }
   };
 
+  const addCompare = async (files: FileList) => {
+    const form = new FormData();
+    form.set("compare", "1");
+    for (const f of Array.from(files)) form.append("file", f);
+    setBusy("compare");
+    try {
+      setD(await call<BouquetDetailData>(`/api/bouquets/${slug}`, { method: "POST", body: form }));
+      setStamp(Date.now());
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
   if (!d) return <div className="p-6 text-sm">{error ? <p className="text-red-300">{error}</p> : "Loading…"}</div>;
   const v = d.versions.find((x) => x.n === d.shownVersion)!;
   const newest = d.versions[d.versions.length - 1];
@@ -610,6 +644,31 @@ export function BouquetPage({ slug }: { slug: string }) {
   const hasOpen = !!d.viewFiles.open;
   const held = heldBy || d.heldBy || d.characters[0]?.id || ""; // the last one used, else the first locked character
   const job = d.job;
+  // Every picture of this version, for the big viewer: each view's picture in use and its tries, then the pictures to
+  // compare, then the one it was made from.
+  const items: ViewerItem[] = [];
+  for (const x of VIEWS) {
+    const f = d.viewFiles[x.id];
+    if (f) items.push({ key: `c-${x.id}`, src: bouquetFile(slug, f.rel, stamp), label: `${x.label} · in use`, note: f.cut ? "Cut out for the website" : undefined });
+    for (const t of v.tries.filter((y) => y.view === x.id && y.file !== f?.rel.split("/").pop()))
+      items.push({
+        key: `t-${x.id}-${t.k}`,
+        src: bouquetFile(slug, `v${v.n}/${t.file}`, stamp),
+        label: `${x.label} · ${modelName(t)} · try ${t.k}${t.k === v.chosen[x.id] ? " (in use)" : ""}`,
+        note: new Date(t.at).toLocaleString(),
+        action: editable && !running && t.k !== v.chosen[x.id] ? { label: "Use this one", body: { action: "choose", view: x.id, k: t.k } } : undefined,
+      });
+  }
+  for (const c of d.compare)
+    items.push({
+      key: `p-${c.file}`,
+      src: bouquetFile(slug, c.file, stamp),
+      label: c.label,
+      note: "Picture to compare (not sent to the website)",
+      action: editable && !running ? { label: "Use as the open bouquet", body: { action: "use-compare", file: c.file, view: "open" } } : undefined,
+    });
+  if (d.reference) items.push({ key: "ref", src: bouquetFile(slug, d.reference, stamp), label: "Made from" });
+  const viewAt = (key: string, split = false) => setViewer({ key, split });
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-6 p-6" data-bouquet-page={slug}>
@@ -771,8 +830,10 @@ export function BouquetPage({ slug }: { slug: string }) {
                   </div>
                   <div className={cn("relative overflow-hidden rounded-lg border", STAGE, x.id === "held" ? "aspect-[9/16]" : x.id === "closeup" ? "aspect-square" : "aspect-[810/910]")}>
                     {f ? (
-                      // eslint-disable-next-line @next/next/no-img-element -- the chosen picture
-                      <img src={bouquetFile(slug, f.rel, stamp)} alt="" className={cn("size-full", f.cut ? "object-contain" : "object-cover")} />
+                      <button type="button" className="size-full cursor-zoom-in" onClick={() => viewAt(`c-${x.id}`)} title="See it big" data-view-big={x.id}>
+                        {/* eslint-disable-next-line @next/next/no-img-element -- the chosen picture */}
+                        <img src={bouquetFile(slug, f.rel, stamp)} alt="" className={cn("size-full", f.cut ? "object-contain" : "object-cover")} />
+                      </button>
                     ) : (
                       <span className="text-muted-foreground flex size-full items-center justify-center p-2 text-center text-[11px]">{x.hint}</span>
                     )}
@@ -783,14 +844,13 @@ export function BouquetPage({ slug }: { slug: string }) {
                         <button
                           key={t.k}
                           type="button"
-                          disabled={!editable || running || t.k === chosen}
-                          onClick={() => void act("choose", { action: "choose", view: x.id, k: t.k })}
-                          title={`${t.model === "pro" ? "Nano Banana Pro" : t.model === "flash" ? "Nano Banana 2" : t.model}, ${new Date(t.at).toLocaleString()}${t.k === chosen ? " (in use)" : editable ? ": use this one" : ""}`}
-                          className={cn("relative w-10 overflow-hidden rounded border", STAGE, t.k === chosen ? "border-brand ring-brand ring-1" : "opacity-70 hover:opacity-100")}
+                          onClick={() => viewAt(t.k === chosen ? `c-${x.id}` : `t-${x.id}-${t.k}`)}
+                          title={`${modelName(t)}, ${new Date(t.at).toLocaleString()}${t.k === chosen ? " (in use)" : ""}: see it big${editable && t.k !== chosen ? " and use it" : ""}`}
+                          className={cn("relative w-12 cursor-zoom-in overflow-hidden rounded border", STAGE, t.k === chosen ? "border-brand ring-brand ring-1" : "opacity-70 hover:opacity-100")}
                         >
                           {/* eslint-disable-next-line @next/next/no-img-element -- a try */}
                           <img src={bouquetFile(slug, `v${v.n}/${t.file}`, stamp)} alt="" className="aspect-square w-full object-cover" />
-                          <span className="absolute right-0 bottom-0 bg-black/70 px-0.5 text-[8px]">{t.model === "pro" ? "Pro" : t.model === "flash" ? "NB2" : ""}</span>
+                          <span className="absolute right-0 bottom-0 bg-black/70 px-0.5 text-[8px]">{t.model === "pro" ? "Pro" : t.model === "flash" ? "NB2" : t.model === "own" ? "Own" : ""}</span>
                         </button>
                       ))}
                     </div>
@@ -821,9 +881,38 @@ export function BouquetPage({ slug }: { slug: string }) {
             })}
           </div>
           {editable && d.lockProblems.length ? <p className="text-muted-foreground text-xs">Before Lock: {d.lockProblems.join(", ")}.</p> : null}
+          <div className="bg-card flex flex-col gap-2 rounded-xl border p-3" data-bouquet-compare>
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <span className="font-medium">Compare</span>
+              <span className="text-muted-foreground text-xs">Pictures from anywhere (other models, tests, your own), to look at side by side. Never sent to the website.</span>
+              <span className="ml-auto flex gap-2">
+                {items.length > 1 ? (
+                  <Button size="sm" variant="secondary" onClick={() => viewAt(d.compare.length ? `p-${d.compare[0].file}` : items[0].key, true)} data-compare-side-by-side>
+                    <Columns2 /> Side by side
+                  </Button>
+                ) : null}
+                <Button size="sm" variant="ghost" disabled={!!busy} onClick={() => compareInput.current?.click()} data-compare-add>
+                  <ImagePlus /> {busy === "compare" ? "Adding…" : "Add pictures"}
+                </Button>
+                <input ref={compareInput} type="file" accept="image/*" multiple className="hidden" onChange={(e) => (e.target.files?.length ? void addCompare(e.target.files) : undefined, (e.target.value = ""))} />
+              </span>
+            </div>
+            {d.compare.length ? (
+              <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6" data-compare-pictures>
+                {d.compare.map((c) => (
+                  <button key={c.file} type="button" onClick={() => viewAt(`p-${c.file}`)} className="flex cursor-zoom-in flex-col gap-1 text-left" title="See it big">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- a picture to compare */}
+                    <img src={bouquetFile(slug, c.file, stamp)} alt="" className={cn("aspect-[810/910] w-full rounded border object-contain", STAGE)} loading="lazy" />
+                    <span className="text-muted-foreground line-clamp-2 text-[11px]">{c.label}</span>
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </div>
           {!editable && v.status === "locked" ? <p className="text-muted-foreground text-xs">v{v.n} is locked: the website and your Reels use these pictures. New version to change them; nothing is lost.</p> : null}
         </div>
       </div>
+      {viewer && items.length ? <PictureViewer items={items} start={Math.max(0, items.findIndex((i) => i.key === viewer.key))} split={viewer.split} onClose={() => setViewer(null)} onAction={(body) => (setViewer(null), void act(String(body.action), body))} /> : null}
     </div>
   );
 }

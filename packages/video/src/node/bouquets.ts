@@ -177,8 +177,10 @@ export function listBouquets(ws: Workspace): { bouquets: BouquetSummary[]; remov
   return { bouquets, removed };
 }
 
+export type ComparePicture = { file: string; label: string; at: number };
 export type BouquetDetail = BouquetFile & {
   shownVersion: number;
+  compare: ComparePicture[]; // pictures from anywhere, to look at side by side (compare\)
   viewFiles: Partial<Record<ViewId, { rel: string; cut: boolean }>>;
   lockProblems: string[];
   songs: { id: string; title: string }[];
@@ -207,6 +209,7 @@ export function bouquetDetail(ws: Workspace, slug: string, n?: number | null, en
   return {
     ...b,
     shownVersion: v.n,
+    compare: listCompare(ws.dir, slug),
     viewFiles,
     lockProblems: lockProblems(v, hasCut(ws.dir, slug, v)),
     songs: songsByBouquet(ws).get(slug) ?? [],
@@ -537,6 +540,46 @@ async function choose(wsDir: string, slug: string, view: ViewId, k: number, pain
   change(wsDir, slug, (x) => (latest(x).chosen[view] = k));
 }
 
+// ---- pictures to compare ---------------------------------------------------------------------------------------
+// <slug>\compare\ holds pictures from anywhere (other models, other platforms, tests): never sent to the website,
+// only looked at side by side. The label is the file name. "Use this one" copies one into the draft as a try.
+const COMPARE = "compare";
+export function listCompare(wsDir: string, slug: string): ComparePicture[] {
+  const dir = path.join(bouquetDir(wsDir, slug), COMPARE);
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir)
+    .filter((f) => PICTURE.test(f))
+    .map((f) => ({ file: `${COMPARE}/${f}`, label: f.replace(PICTURE, "").replace(/[-_]+/g, " ").replace(/\s+/g, " ").trim(), at: statSync(path.join(dir, f)).mtimeMs }))
+    .sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }));
+}
+export function addCompare(wsDir: string, slug: string, data: Buffer, fileName: string): ComparePicture[] {
+  readBouquet(wsDir, slug);
+  const ext = (fileName.match(PICTURE)?.[1] ?? "").toLowerCase();
+  if (!ext) throw new Error("Add a JPG, PNG or WebP picture.");
+  const dir = path.join(bouquetDir(wsDir, slug), COMPARE);
+  mkdirSync(dir, { recursive: true });
+  const base = fileName.replace(PICTURE, "").replace(/[^\w .()-]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80) || "picture";
+  let name = `${base}.${ext === "jpeg" ? "jpg" : ext}`;
+  for (let i = 2; existsSync(path.join(dir, name)); i++) name = `${base} (${i}).${ext === "jpeg" ? "jpg" : ext}`;
+  writeFileSync(path.join(dir, name), data);
+  return listCompare(wsDir, slug);
+}
+// Copies a compare picture into the draft as a try of <view> (as PNG) and returns its number; then Use as usual.
+export async function compareToTry(wsDir: string, slug: string, file: unknown, view: unknown): Promise<number> {
+  if (!isView(view)) throw new Error("Unknown picture.");
+  const b = readBouquet(wsDir, slug);
+  const v = latest(b);
+  if (v.status === "locked") throw new Error("This version is locked: press New version to change it.");
+  const pic = listCompare(wsDir, slug).find((x) => x.file === file);
+  if (!pic) throw new Error("That picture is not there any more.");
+  const k = Math.max(0, ...v.tries.filter((t) => t.view === view).map((t) => t.k)) + 1;
+  const out = `${view}_t${k}.png`;
+  mkdirSync(versionDir(wsDir, slug, v.n), { recursive: true });
+  await run(ffmpegBin(), ["-y", "-v", "error", "-i", path.join(bouquetDir(wsDir, slug), pic.file), "-frames:v", "1", path.join(versionDir(wsDir, slug, v.n), out)], { windowsHide: true });
+  change(wsDir, slug, (x) => latest(x).tries.push({ view, k, model: "own", file: out, at: new Date().toISOString(), usd: 0, label: pic.label }));
+  return k;
+}
+
 // "Use this one" on a try (a website picture is cut out again, $0.004).
 export function startChoose(ws: Workspace, slug: string, view: unknown, k: unknown, env: NodeJS.ProcessEnv = process.env): Promise<void> {
   if (!isView(view)) throw new Error("Unknown picture.");
@@ -709,8 +752,8 @@ export async function importFromWebsite(ws: Workspace, reader: SiteReader): Prom
   for (const j of site) {
     const slug = slugify(String(j.slug));
     if (!goodSlug(slug)) continue;
-    if (existsSync(bouquetDir(ws.dir, slug))) {
-      out.skipped.push(slug);
+    if (existsSync(path.join(bouquetDir(ws.dir, slug), "bouquet.json"))) {
+      out.skipped.push(slug); // a folder with only compare\ pictures in it is still imported
       continue;
     }
     const now = new Date().toISOString();

@@ -4,6 +4,17 @@
 
 _The most recent steps (keep about 5). Everything earlier, in full: docs/history.md._
 
+### Bouquets: see every picture big, and compare side by side ✅ (to verify on the PC)
+Paul, 11 Dec 2026: "too small i can't open in a big screen viewer ?"
+- Click any picture on a bouquet card (the pack, a try, a compare picture, the one it was made from): it opens full
+  screen. Zoom with the wheel, a double-click or + / -, drag to look around, ← → or the strip to go through every
+  picture of the version, Side by side (S) to put two next to each other with the same zoom. "Use this one" on a try.
+- **Compare** on the card: Add pictures from anywhere (other models, tests, your own), kept in the card's compare\
+  folder, never sent to the website; "Use as the open bouquet" makes one a try (then cut out as usual).
+- On the Bouquets list, ⤢ on a tile shows all bouquets big, one after another.
+- Winter blue's four test paintings (Flash on the site, Pro direct, WaveSpeed Pro 2K, Seedream 4.5) were put in its
+  compare folder. Test: apps/studio/e2e/bouquets.e2e.ts (viewer, side by side, compare pictures, use one).
+
 ### Get Latest keeps changes made on this PC ✅ (to verify on the PC)
 11 Dec 2026: Get Latest stopped because three app files had been changed on the PC (the release date work of 9 Dec,
 never sent to GitHub). Now scripts/update.mjs puts the PC's changes aside (git stash, new files too), gets the new
