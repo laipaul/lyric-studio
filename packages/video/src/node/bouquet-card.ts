@@ -110,7 +110,7 @@ export function patchCard(html: string, o: { pageUrl: string; slug: string; bouq
   const all = { ...(j.data as Record<string, unknown>), [o.slug]: o.bouquet };
   let out = html.slice(0, j.start) + scriptJson(all) + html.slice(j.end);
   out = withBase(out, o.pageUrl);
-  return out.replace(/<\/body>/i, `${sharpScript(o.sharp ?? {})}${clipScript({ opening: o.opening ?? null, poster: o.openingPoster ?? null, loop: o.loop ?? null })}</body>`);
+  return out.replace(/<\/body>/i, `${sharpScript(o.sharp ?? {})}${clipScript({ opening: o.opening ?? null, poster: o.openingPoster ?? null, loop: o.loop ?? null, open: o.bouquet.open })}</body>`);
 }
 
 // Preview of the sharp copies: each bouquet picture gets its 1620 x 1820 copy for high-resolution screens (srcset 2x),
@@ -124,19 +124,22 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 
 // Preview only: the Opening video plays inside the bouquet when it is opened, then the card goes on; the Loop takes
 // the open bouquet's place. Runs after the site's own script.
-function clipScript(c: { opening: string | null; poster: string | null; loop: string | null }): string {
+// After the Opening video the card goes on with the open picture only: the site copies the bouquet into its opening
+// scene (and would show the wrapped first frame of the video, and fade closed -> half -> open a second time), so all
+// three pictures are the open one until Replay.
+function clipScript(c: { opening: string | null; poster: string | null; loop: string | null; open: string }): string {
   if (!c.opening && !c.loop) return "";
   // The videos are painted on charcoal: "lighten" lets the card's own background show through the dark around the
   // flowers, and a soft edge hides the frame.
-  return `<style>.studio-clip{display:block;width:100%;height:auto;max-width:100%;object-fit:contain;mix-blend-mode:lighten;-webkit-mask-image:radial-gradient(ellipse 72% 70% at 50% 50%,#000 62%,transparent 100%);mask-image:radial-gradient(ellipse 72% 70% at 50% 50%,#000 62%,transparent 100%)}.bq .studio-clip{position:absolute;inset:0;width:100%;height:100%}</style><script>(function(){var C=${scriptJson(c)};
+  return `<style>.studio-clip{display:block;width:100%;height:auto;max-width:100%;object-fit:contain;mix-blend-mode:lighten;filter:contrast(1.15);-webkit-mask-image:radial-gradient(ellipse 72% 70% at 50% 50%,#000 62%,transparent 100%);mask-image:radial-gradient(ellipse 72% 70% at 50% 50%,#000 62%,transparent 100%)}.bq .studio-clip{position:absolute;inset:0;width:100%;height:100%;mix-blend-mode:normal;opacity:0}.bq.studio-playing{mix-blend-mode:lighten}.bq.studio-playing .studio-clip{opacity:1}</style><script>(function(){var C=${scriptJson(c)};
 function vid(src,poster){var v=document.createElement('video');v.src=src;if(poster)v.poster=poster;v.muted=true;v.playsInline=true;v.setAttribute('playsinline','');v.preload='auto';v.className='studio-clip';return v}
 function go(){var g=document.querySelector('[data-giftpage]');if(!g)return;
 if(C.loop){var im=g.querySelector('.g-flowers');if(im){var lv=vid(C.loop);lv.loop=true;lv.autoplay=true;lv.className+=' '+im.className;im.style.display='none';im.after(lv);new MutationObserver(function(){if(!g.querySelector('.g-open').hidden)lv.play().catch(function(){})}).observe(g.querySelector('.g-open'),{attributes:true})}}
 if(C.opening){var bq=g.querySelector('.bq');if(!bq)return;var ov=vid(C.opening,C.poster);bq.style.position='relative';bq.append(ov);var done=false,busy=false;
 g.addEventListener('click',function(e){var t=e.target.closest('[data-open]');if(!t||done)return;e.preventDefault();e.stopImmediatePropagation();if(busy)return;busy=true;
-for(var i of bq.querySelectorAll('img'))i.style.visibility='hidden';ov.currentTime=0;ov.play().catch(function(){});
-ov.onended=function(){done=true;t.click()}},true);
-var again=g.querySelector('[data-again]');if(again)again.addEventListener('click',function(){done=false;busy=false;ov.currentTime=0;for(var i of bq.querySelectorAll('img'))i.style.visibility=''},true)}}
+bq.classList.add('studio-playing');for(var i of bq.querySelectorAll('img'))i.style.visibility='hidden';ov.currentTime=0;ov.play().catch(function(){});
+ov.onended=function(){done=true;for(var i of bq.querySelectorAll('img')){if(!i.dataset.studioSrc)i.dataset.studioSrc=i.getAttribute('src')||'';i.src=C.open;i.style.visibility=''}ov.remove();bq.classList.remove('studio-playing');t.click()}},true);
+var again=g.querySelector('[data-again]');if(again)again.addEventListener('click',function(){done=false;busy=false;for(var i of bq.querySelectorAll('img')){if(i.dataset.studioSrc){i.src=i.dataset.studioSrc;delete i.dataset.studioSrc}i.style.visibility=''}ov.currentTime=0;if(!ov.isConnected)bq.append(ov)},true)}}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go);else go()})();</script>`;
 }
 

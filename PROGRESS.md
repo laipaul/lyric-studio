@@ -4,6 +4,21 @@
 
 _The most recent steps (keep about 5). Everything earlier, in full: docs/history.md._
 
+### Bouquets: a natural Opening (the paper falls away, no shrinking) ✅ (to verify on the PC)
+Paul, 11 Dec 2026: "the paper disappears like shrinking, so unnatural"; "the opening is fine with little animation,
+just to see the flowers move a little, just to feel real". The Opening video now:
+- **How the paper leaves** (data-opening-style): "Paper falls away (Paul's prompt)" (default: locked camera, only
+  the outer paper moves, opens to the sides along its creases, peels forward and falls out of the bottom of the
+  frame at full size, then a hold on the open bouquet) or "Paper folds down into the collar". Both say the paper never
+  shrinks, fades or vanishes and the flowers only stir; the list of what must not happen goes to Veo as its negative
+  prompt and at the end of the prompt for the others.
+- **Through the half-open picture** (data-opening-steps, on by default when there is one): Kling 4.0 passes through
+  it itself (keyframes, one 5 s video, $0.71); the others make wrapped → half-open and half-open → open (4 s each,
+  both at once) and join them, the half-open frame shown once (Veo $1.60, 8 s).
+- Takes say how they were made (Kling·½ = through half-open, ·F = folds), also in Preview on card's take list.
+- Preview on card: after the Opening, the card goes on with the open picture (it used to flash the wrapped first
+  frame of the video), and the video no longer shows a dark square on the card (it blends only while it plays).
+
 ### Bouquets: Held by the bride and Close-up on a locked bouquet ✅ (to verify on the PC)
 Paul, 11 Dec 2026: "the held by the bride is not clickable". The Reels pictures (Close-up, Held by the bride) are not
 part of Lock, so a locked version can get them too (Make under each, the try picker, Use this one). An empty tile is

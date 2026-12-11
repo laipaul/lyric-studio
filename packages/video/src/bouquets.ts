@@ -85,12 +85,51 @@ export const CLIP_SECONDS = 5;
 // The length a model really makes (Veo: 4, 6 or 8 s, the nearest at or above).
 export const clipSeconds = (model: VideoModelId, seconds = CLIP_SECONDS) => (model === "veo" ? (VEO_SECONDS.find((s) => s >= seconds) ?? 8) : seconds);
 export const clipCost = (model: VideoModelId, seconds = CLIP_SECONDS) => Math.round(VIDEO_MODELS[model].usdPerSecond * clipSeconds(model, seconds) * 100) / 100;
-export type Clip = { kind: ClipKind; k: number; model: VideoModelId; file: string; poster: string; seconds: number; at: string; usd: number; requestId?: string; prompt?: string; heldBy?: string };
+// The Opening in two steps through the half-open picture (11 Dec 2026, Paul: "the paper disappears like shrinking"):
+// wrapped -> half-open, then half-open -> open, each a short video with both its frames fixed, joined into one. The
+// paper has a picture to pass through, so the model cannot make it vanish. Each step is the model's shortest length.
+// Kling 4.0 takes in-between pictures itself (keyframes), so its Opening stays one video of the usual length.
+export const STEP_SECONDS: Record<VideoModelId, number> = { kling: 3, "seedance-flash": 4, seedance: 4, veo: 4 };
+export type ClipSteps = 1 | 2;
+const joined = (kind: ClipKind, model: VideoModelId, steps: ClipSteps) => kind === "opening" && steps === 2 && model !== "kling";
+export const clipLength = (kind: ClipKind, model: VideoModelId, steps: ClipSteps = 1) => (joined(kind, model, steps) ? 2 * STEP_SECONDS[model] : clipSeconds(model));
+export const clipPlanCost = (kind: ClipKind, model: VideoModelId, steps: ClipSteps = 1) => (joined(kind, model, steps) ? 2 * clipCost(model, STEP_SECONDS[model]) : clipCost(model));
+// How the paper leaves in the Opening: "fall" is Paul's prompt (11 Dec 2026: only the outer paper moves, opens to the
+// sides, then falls out of the bottom of the frame at full size); "unfold" folds it down into the collar of the open picture.
+export const OPENING_STYLES = {
+  fall: { id: "fall", label: "Paper falls away (Paul's prompt)" },
+  unfold: { id: "unfold", label: "Paper folds down into the collar" },
+} as const;
+export type OpeningStyle = keyof typeof OPENING_STYLES;
+export const isOpeningStyle = (v: unknown): v is OpeningStyle => typeof v === "string" && Object.hasOwn(OPENING_STYLES, v);
+export type Clip = { kind: ClipKind; k: number; model: VideoModelId; file: string; poster: string; seconds: number; at: string; usd: number; requestId?: string; prompt?: string; heldBy?: string; steps?: ClipSteps; style?: OpeningStyle };
 
-export function clipPrompt(kind: ClipKind, b: Pick<BouquetFile, "flowers">): string {
+// The Opening is a real unwrap (11 Dec 2026, Paul: "the paper disappears like shrinking, so unnatural"; "the opening is
+// fine with little animation, just to see the flowers move a little, just to feel real").
+const PAPER = " The tissue is real paper with weight, soft creases and slight translucency; it keeps its full size: it never shrinks, fades, melts, dissolves or vanishes.";
+const SETTLE = " The flowers, greenery, stems and ribbon stay steady: they only stir very slightly, to feel real; they do not grow, bloom or change.";
+// What must not happen (Veo takes it as its negative prompt; the others read it at the end of the prompt).
+export const OPENING_AVOID = "paper shrinking, dissolving, fading, retracting into the bouquet, passing through flowers or stems, or reappearing; ribbon untying; flowers morphing, growing or blooming; bouquet rotating; camera movement; hands; people; text";
+export const clipNegative = (kind: ClipKind) => (kind === "opening" ? OPENING_AVOID : null);
+function openingPrompt(style: OpeningStyle, step: 0 | 1 | 2): string {
+  const start = "Locked camera. Start with the wrapped bouquet exactly as in the first frame. Keep the flowers, greenery, stems, ivory ribbon and the fitted inner wrap steady throughout. Animate only the wide translucent outer paper.";
+  if (style === "fall") {
+    const open = "The outer paper opens gently to both sides, bending along its existing creases. The edges flutter lightly like real tissue paper.";
+    const fall = "The outer sheet peels forward, clear of the bouquet, then falls down and out through the bottom of the frame. The sheet keeps its full size as it folds and falls. Its trailing edge stays visible until it crosses the bottom of the frame, revealing the ribbon and stems behind it.";
+    const hold = "Hold on the revealed bouquet, matching the framing and silhouette of the last frame.";
+    if (step === 1) return `${start} ${open} End exactly as the last frame.`;
+    if (step === 2) return `Locked camera. Start with the half-unwrapped bouquet exactly as in the first frame; keep the flowers, greenery, stems, ivory ribbon and the fitted inner wrap steady throughout; animate only the wide translucent outer paper. ${fall} Then: ${hold}`;
+    return `${start} 0-2 seconds: ${open} 2-4 seconds: ${fall} 4-5 seconds: ${hold}`;
+  }
+  const peel = "the front sheets of tissue peel away from the top edge and fold slowly outward and down like large soft petals, revealing the flowers";
+  if (step === 1) return `A florist's hand-tied bouquet wrapped in soft ivory tissue paper starts to unwrap by itself, as if by an invisible hand: ${peel}, until the paper rests exactly as in the last frame. Locked camera, one slow continuous natural movement.${PAPER}`;
+  if (step === 2) return `A florist's hand-tied bouquet, its ivory tissue paper half unfolded, finishes unwrapping by itself: the remaining sheets fold further outward and down, one after another like large soft petals, and settle as a loose folded collar around the stems under the flowers, exactly as in the last frame. Locked camera, one slow continuous natural movement.${PAPER}`;
+  return `A florist's hand-tied bouquet wrapped in soft ivory tissue paper unwraps by itself, as if by an invisible hand: ${peel}, one after another, and settle as a loose folded collar around the stems under the flowers, exactly as in the last frame. Locked camera, one slow continuous natural movement.${PAPER}`;
+}
+export function clipPrompt(kind: ClipKind, b: Pick<BouquetFile, "flowers">, step: 0 | 1 | 2 = 0, style: OpeningStyle = "fall", negativeApart = false): string {
   const flowers = b.flowers ? ` The bouquet: ${b.flowers}.` : "";
   const rules = " Plain flat very dark charcoal background throughout, no text, no logo, no extra objects. Photorealistic, elegant, romantic, true colours, no flicker, no morphing of the flowers into other flowers.";
-  if (kind === "opening") return `A florist's hand-tied bouquet, wrapped in soft ivory tissue paper, gently and gracefully opens: the tissue unfolds and slips down, the flowers lift, breathe and open into the full bouquet of the last frame, the ivory silk ribbon settles. One slow continuous movement, locked-off camera, no hands, no people.${flowers}${rules}`;
+  if (kind === "opening") return `${openingPrompt(style, step)}${SETTLE} No hands, no people.${flowers}${rules}${negativeApart ? "" : ` Avoid: ${OPENING_AVOID}.`}`;
   if (kind === "loop") return `The bouquet stays in place while it gently breathes: petals and leaves stir in a faint breeze, the long ivory silk ribbon sways softly, a very slow subtle camera drift. Calm and seamless: the clip ends exactly as it starts. No hands, no people.${flowers}${rules}`;
   return `The bride holds the bouquet close in front of her, breathes softly, a small natural sway, a gentle look down at the flowers and a slight smile, the ribbon moves a little. Slow, tender, cinematic, shallow depth of field, locked-off camera. She does not speak.${flowers} Photorealistic, true colours, no text.`;
 }

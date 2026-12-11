@@ -107,7 +107,7 @@ export function CardPreview({ slug }: { slug: string }) {
       return [
         { id: `v${v.n}`, label: `v${v.n} ${v.status === "locked" ? "(locked)" : "(draft)"}${clips}` },
         // Each Opening take on its own, to compare video models on the card.
-        ...(v.clips ?? []).filter((c) => c.kind === "opening").map((c) => ({ id: `v${v.n}@${c.k}`, label: `v${v.n} · Opening by ${VIDEO_MODELS[c.model]?.label ?? c.model} (take ${c.k})` })),
+        ...(v.clips ?? []).filter((c) => c.kind === "opening").map((c) => ({ id: `v${v.n}@${c.k}`, label: `v${v.n} · Opening by ${VIDEO_MODELS[c.model]?.label ?? c.model}${c.style === "unfold" ? ", paper folds" : c.style === "fall" ? ", paper falls" : ""}${c.steps === 2 ? ", via half-open" : ""} (take ${c.k})` })),
       ];
     }).flat(),
     ...d.compare.map((c) => ({ id: `compare:${c.file}`, label: `Compare: ${c.label}` })),

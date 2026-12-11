@@ -9,7 +9,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { CLIPS, clipCost, estimate, SHARPEN_USD, SEASON_LABEL, SEASONS, VIDEO_MODELS, VIEWS, weekChanges, type ModelChoice, type VideoModelId, type ViewId, type Week } from "@lyric/video/bouquets";
+import { CLIPS, clipPlanCost, estimate, OPENING_STYLES, type OpeningStyle, SHARPEN_USD, SEASON_LABEL, SEASONS, VIDEO_MODELS, VIEWS, weekChanges, type ModelChoice, type VideoModelId, type ViewId, type Week } from "@lyric/video/bouquets";
 import type { BouquetsPage, BouquetSummary, SendResult } from "@lyric/video/bouquets-node";
 
 import type { BouquetDetailData } from "@/app/api/bouquets/[slug]/route";
@@ -653,6 +653,9 @@ export function BouquetPage({ slug }: { slug: string }) {
   const [stamp, setStamp] = useState(0);
   const [viewer, setViewer] = useState<{ key: string; split: boolean } | null>(null);
   const [videoModel, setVideoModel] = useState<VideoModelId>("kling");
+  // The Opening through the half-open picture (2 steps) or straight from wrapped to open (1).
+  const [openSteps, setOpenSteps] = useState<1 | 2>(2);
+  const [openStyle, setOpenStyle] = useState<OpeningStyle>("fall");
   const refInput = useRef<HTMLInputElement>(null);
   const compareInput = useRef<HTMLInputElement>(null);
 
@@ -1034,8 +1037,8 @@ export function BouquetPage({ slug }: { slug: string }) {
               {(() => {
                 const all = CLIPS.filter((c) => (c.id === "held" ? !!d.viewFiles.held : c.id === "opening" ? !!d.viewFiles.closed && !!d.viewFiles.open : !!d.viewFiles.open)).map((c) => c.id);
                 return all.length > 1 ? (
-                  <Button size="sm" disabled={!!busy || !d.keyReady} onClick={() => void (async () => { for (const kind of all) await act("clip", { action: "clip", kind, model: videoModel, seconds: 5, cap }); })()} data-make-all-clips title="All at the same time; each shows in Tasks">
-                    <Clapperboard /> Make all {all.length} · {money(all.length * clipCost(videoModel))}
+                  <Button size="sm" disabled={!!busy || !d.keyReady} onClick={() => void (async () => { for (const kind of all) await act("clip", { action: "clip", kind, model: videoModel, seconds: 5, cap, steps: kind === "opening" && d.viewFiles.half ? openSteps : 1, style: openStyle }); })()} data-make-all-clips title="All at the same time; each shows in Tasks">
+                    <Clapperboard /> Make all {all.length} · {money(all.reduce((t, kind) => t + clipPlanCost(kind, videoModel, kind === "opening" && d.viewFiles.half ? openSteps : 1), 0))}
                   </Button>
                 ) : null;
               })()}
@@ -1063,16 +1066,31 @@ export function BouquetPage({ slug }: { slug: string }) {
                     {takes.length > 1 ? (
                       <div className="flex flex-wrap gap-1" data-clip-takes={c.id}>
                         {takes.map((t) => (
-                          <button key={t.k} type="button" onClick={() => viewAt(`v-${c.id}-${t.k}`)} title={`${VIDEO_MODELS[t.model]?.label ?? t.model}, take ${t.k}`} className={cn("relative w-12 cursor-zoom-in overflow-hidden rounded border", STAGE, t.k === inUse?.k ? "border-brand ring-brand ring-1" : "opacity-70 hover:opacity-100")}>
+                          <button key={t.k} type="button" onClick={() => viewAt(`v-${c.id}-${t.k}`)} title={`${VIDEO_MODELS[t.model]?.label ?? t.model}${t.style ? `, ${OPENING_STYLES[t.style]?.label ?? t.style}` : ""}${t.steps === 2 ? ", through half-open" : ""}, take ${t.k}`} className={cn("relative w-12 cursor-zoom-in overflow-hidden rounded border", STAGE, t.k === inUse?.k ? "border-brand ring-brand ring-1" : "opacity-70 hover:opacity-100")}>
                             {/* eslint-disable-next-line @next/next/no-img-element -- a take's first frame */}
                             <img src={bouquetFile(slug, `v${v.n}/${t.poster}`, stamp)} alt="" className="aspect-square w-full object-cover" />
-                            <span className="absolute right-0 bottom-0 bg-black/70 px-0.5 text-[8px]">{t.model === "kling" ? "Kling" : t.model === "seedance" ? "SD" : t.model === "veo" ? "Veo" : "SDF"}</span>
+                            <span className="absolute right-0 bottom-0 bg-black/70 px-0.5 text-[8px]">{t.model === "kling" ? "Kling" : t.model === "seedance" ? "SD" : t.model === "veo" ? "Veo" : "SDF"}{t.style === "unfold" ? "·F" : ""}{t.steps === 2 ? "·½" : ""}</span>
                           </button>
                         ))}
                       </div>
                     ) : null}
-                    <Button size="sm" variant="secondary" disabled={!!busy || !ready || !d.keyReady} onClick={() => void act("clip", { action: "clip", kind: c.id, model: videoModel, seconds: 5, cap })} title={ready ? c.hint : c.id === "opening" ? "Needs the wrapped and the open pictures" : c.id === "held" ? "Make Held by the bride first" : "Needs the open picture"} data-make-clip={c.id}>
-                      <Clapperboard /> {inUse || making ? "Another" : "Make"} · {money(clipCost(videoModel))}
+                    {c.id === "opening" ? (
+                      <select aria-label="How the paper leaves" className={cn(field, "py-1 text-[11px]")} value={openStyle} onChange={(e) => setOpenStyle(e.target.value as OpeningStyle)} data-opening-style>
+                        {(Object.keys(OPENING_STYLES) as OpeningStyle[]).map((st) => (
+                          <option key={st} value={st}>
+                            {OPENING_STYLES[st].label}
+                          </option>
+                        ))}
+                      </select>
+                    ) : null}
+                    {c.id === "opening" ? (
+                      <label className="text-muted-foreground flex items-center gap-1.5 text-[11px]" title="The video passes through the half-open picture on its way (Kling: in one video; the others: two short videos joined), so the paper has a real in-between to follow">
+                        <input type="checkbox" checked={openSteps === 2 && !!d.viewFiles.half} disabled={!d.viewFiles.half} onChange={(e) => setOpenSteps(e.target.checked ? 2 : 1)} data-opening-steps />
+                        Through the half-open picture
+                      </label>
+                    ) : null}
+                    <Button size="sm" variant="secondary" disabled={!!busy || !ready || !d.keyReady} onClick={() => void act("clip", { action: "clip", kind: c.id, model: videoModel, seconds: 5, cap, steps: c.id === "opening" && d.viewFiles.half ? openSteps : 1, style: openStyle })} title={ready ? c.hint : c.id === "opening" ? "Needs the wrapped and the open pictures" : c.id === "held" ? "Make Held by the bride first" : "Needs the open picture"} data-make-clip={c.id}>
+                      <Clapperboard /> {inUse || making ? "Another" : "Make"} · {money(clipPlanCost(c.id, videoModel, c.id === "opening" && d.viewFiles.half ? openSteps : 1))}
                     </Button>
                   </div>
                 );

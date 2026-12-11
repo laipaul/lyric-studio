@@ -7,7 +7,7 @@ import path from "node:path";
 import { openWorkspace, type Workspace } from "@lyric/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { checkBouquet, colourDistance, estimate, promptFor, seasonOf, siteBouquet, siteSongBouquets, suggestWeek, weekChanges, type BouquetFile } from "../src/bouquets";
+import { checkBouquet, clipCost, clipLength, clipNegative, clipPlanCost, clipPrompt, colourDistance, estimate, promptFor, seasonOf, siteBouquet, siteSongBouquets, suggestWeek, weekChanges, type BouquetFile } from "../src/bouquets";
 import {
   bouquetDetail, bouquetsPage, createBouquet, importFromWebsite, listBouquets, localSite, lockBouquet, newVersion, readBouquet, removeBouquet, restoreBouquet, runMake, saveWeek, sendToWebsite, setSongBouquets, songBouquets, startMake, stubPainter, suggestFor, updateBouquet,
 } from "../src/node/bouquets";
@@ -209,5 +209,28 @@ describe("the cards", () => {
     expect(paths).toContain("public/media/card/winter-blue-open.webp");
     expect(paths).toContain("content/weekly/2026-12-21.json");
     expect(paths).toContain("content/songs/wedding-day.json");
+  });
+});
+
+describe("the Opening unwrap (11 Dec 2026)", () => {
+  it("keeps the paper at full size and only stirs the flowers", () => {
+    const b = { flowers: "red roses" };
+    for (const style of ["fall", "unfold"] as const) {
+      const p = clipPrompt("opening", b, 0, style);
+      expect(p).toMatch(/full size/);
+      expect(p).toMatch(/only stir very slightly/);
+      expect(p).toMatch(/Avoid: paper shrinking/);
+      expect(clipPrompt("opening", b, 0, style, true)).not.toMatch(/Avoid:/);
+    }
+    expect(clipPrompt("opening", b, 0, "fall")).toMatch(/falls down and out through the bottom of the frame/);
+    expect(clipPrompt("opening", b, 1, "fall")).not.toMatch(/falls down/);
+    expect(clipPrompt("opening", b, 2, "fall")).toMatch(/falls down/);
+    expect(clipNegative("loop")).toBeNull();
+  });
+  it("costs one video on Kling (keyframes) and two short ones joined elsewhere", () => {
+    expect(clipPlanCost("opening", "kling", 2)).toBe(clipCost("kling"));
+    expect(clipPlanCost("opening", "veo", 2)).toBe(1.6);
+    expect(clipLength("opening", "veo", 2)).toBe(8);
+    expect(clipPlanCost("loop", "veo", 2)).toBe(clipCost("veo"));
   });
 });

@@ -6,7 +6,7 @@
 //   "remove" (to _removed, with Restore; answers { removed: true }) · "use-compare" { file, view } (a compare picture
 //   becomes a try of that view and is used). Multipart "file": the picture it is made from; with "compare" set,
 //   one or more pictures to compare ("file" repeated), kept in the card's compare folder.
-//   "clip" { kind: opening | loop | held, model: kling | seedance-flash | seedance, seconds, cap } (a video, runs in the
+//   "clip" { kind: opening | loop | held, model: kling | seedance-flash | seedance | veo, seconds, cap, steps (Opening: 2 = through the half-open picture), style (Opening: fall | unfold) } (a video, runs in the
 //   studio's process) · "sharpen" (the sharp 1620 x 1820 copies of the version in use, $0.042) · "choose-clip" { n, kind, k } (the take the card and Reels use).
 import { runSharpen, startSharpen, addCompare, bouquetDetail, characterFor, chooseClip, compareToTry, runClip, startClip, lockBouquet, newVersion, removeBouquet, runMake, setReference, startChoose, startMake, updateBouquet } from "@lyric/video/bouquets-node";
 import type { ViewId } from "@lyric/video/bouquets";
@@ -39,7 +39,7 @@ export async function PATCH(request: Request, { params }: Params) {
   }
 }
 
-type Body = { action?: string; file?: string; kind?: string; seconds?: number; n?: number; views?: ViewId[]; model?: string; heldBy?: string | null; cap?: number; view?: string; k?: number };
+type Body = { action?: string; file?: string; kind?: string; seconds?: number; n?: number; views?: ViewId[]; model?: string; heldBy?: string | null; cap?: number; view?: string; k?: number; steps?: number; style?: string };
 
 export async function POST(request: Request, { params }: Params) {
   const { slug } = await params;
@@ -77,7 +77,7 @@ export async function POST(request: Request, { params }: Params) {
         withWorkspace((ws) => void startChoose(ws, slug, body.view, body.k));
         break;
       case "clip": {
-        const { o, wsDir } = withWorkspace((ws) => ({ o: startClip(ws, slug, { kind: body.kind, model: body.model, seconds: body.seconds, cap: body.cap }), wsDir: ws.dir }));
+        const { o, wsDir } = withWorkspace((ws) => ({ o: startClip(ws, slug, { kind: body.kind, model: body.model, seconds: body.seconds, cap: body.cap, steps: body.steps, style: body.style }), wsDir: ws.dir }));
         void runClip(wsDir, slug, o);
         break;
       }

@@ -18,8 +18,8 @@ import { promisify } from "node:util";
 import { ffmpegBin, ffprobeBin, project as projectTable, type Workspace } from "@lyric/db";
 
 import {
-  addDays, ASPECT, BOUQUET_VERSION, CUT2_SIZE, SHARPEN_USD, UPSCALE, CLIP_SECONDS, CLIPS, clipCost, clipPrompt, clipSeconds, isClipKind, isVideoModel, VIDEO_MODELS, nextMonday, CUT_SIZE, CUTOUT, checkBouquet, checkWeek, estimate, isView, isWebView, latest, lockProblems, mediaNames, MODELS, modelsFor, PACK, promptFor, SEASONS, siteBouquet, siteSongBouquets, siteText, SITE_BOUQUETS, SITE_MEDIA, SITE_SONGS, SITE_WEEKS, slugify, status, suggestWeek, THUMB_SIZE, usable, VIEWS, WEB_VIEWS,
-  type BouquetFile, type Clip, type ClipJob, type ClipKind, type Job, type VideoModelId, type ModelChoice, type ModelId, type Season, type Try, type Version, type ViewId, type WebView, type Week,
+  addDays, ASPECT, BOUQUET_VERSION, CUT2_SIZE, SHARPEN_USD, UPSCALE, CLIP_SECONDS, CLIPS, clipCost, clipPlanCost, clipPrompt, clipNegative, isOpeningStyle, STEP_SECONDS, clipSeconds, isClipKind, isVideoModel, VIDEO_MODELS, nextMonday, CUT_SIZE, CUTOUT, checkBouquet, checkWeek, estimate, isView, isWebView, latest, lockProblems, mediaNames, MODELS, modelsFor, PACK, promptFor, SEASONS, siteBouquet, siteSongBouquets, siteText, SITE_BOUQUETS, SITE_MEDIA, SITE_SONGS, SITE_WEEKS, slugify, status, suggestWeek, THUMB_SIZE, usable, VIEWS, WEB_VIEWS,
+  type BouquetFile, type Clip, type ClipJob, type ClipSteps, type OpeningStyle, type ClipKind, type Job, type VideoModelId, type ModelChoice, type ModelId, type Season, type Try, type Version, type ViewId, type WebView, type Week,
 } from "../bouquets";
 import { download } from "./characters/fal";
 import { cardRoot, listCards, readCardFile, songPicture } from "./characters/cards";
@@ -395,7 +395,8 @@ export type Painter = {
   paint: (model: ModelId, prompt: string, images: string[], aspect: string, dest: string) => Promise<{ requestId?: string }>;
   cutout: (src: string, dest: string) => Promise<void>;
   // A video from a first (and a last) frame; the raw answer is written to dest (an MP4, maybe with sound).
-  animate: (model: VideoModelId, prompt: string, first: string, last: string | null, seconds: number, dest: string) => Promise<{ requestId?: string }>;
+  // extra.keyframes: pictures the video passes through on the way (Kling 4.0 only); extra.negative: what must not happen.
+  animate: (model: VideoModelId, prompt: string, first: string, last: string | null, seconds: number, dest: string, extra?: { negative?: string | null; keyframes?: string[] }) => Promise<{ requestId?: string }>;
   upscale: (src: string, dest: string) => Promise<void>; // to about 4K, the same picture with more detail
 };
 
@@ -437,12 +438,13 @@ export function waveSpeedPainter(key: string, f: typeof fetch = (...a) => global
       const url = await waveSpeedUpload(key, src, f);
       await submitAndWait(UPSCALE.path, { image: url, target_resolution: "4k", output_format: "png" }, dest);
     },
-    animate: async (model, prompt, first, last, seconds, dest) => {
+    animate: async (model, prompt, first, last, seconds, dest, extra = {}) => {
       const image = await waveSpeedUpload(key, first, f);
       const lastUrl = last ? (last === first ? image : await waveSpeedUpload(key, last, f)) : null;
       const m = VIDEO_MODELS[model];
       const body: Record<string, unknown> = { prompt, image, ...(lastUrl ? { last_image: lastUrl } : {}), duration: seconds, resolution: "720p" };
-      if (model === "veo") Object.assign(body, { aspect_ratio: "9:16", generate_audio: false });
+      if (model === "kling" && extra.keyframes?.length) body.keyframes = await Promise.all(extra.keyframes.map((k) => waveSpeedUpload(key, k, f)));
+      if (model === "veo") Object.assign(body, { aspect_ratio: "9:16", generate_audio: false, ...(extra.negative ? { negative_prompt: extra.negative } : {}) });
       else if (model !== "kling") Object.assign(body, { generate_audio: false, output_format: "mp4" });
       return submitAndWait(m.path, body, dest, 20 * 60_000);
     },
@@ -745,8 +747,8 @@ async function onPage916(src: string, dest: string): Promise<string> {
   return dest;
 }
 
-export type ClipOptions = { kind: ClipKind; model: VideoModelId; seconds?: number; capUsd?: number; id: string; k: number; n: number };
-export function startClip(ws: Workspace, slug: string, o: { kind: unknown; model: unknown; seconds?: unknown; cap?: unknown }, env: NodeJS.ProcessEnv = process.env): ClipOptions {
+export type ClipOptions = { kind: ClipKind; model: VideoModelId; seconds?: number; capUsd?: number; id: string; k: number; n: number; steps?: ClipSteps; style?: OpeningStyle };
+export function startClip(ws: Workspace, slug: string, o: { kind: unknown; model: unknown; seconds?: unknown; cap?: unknown; steps?: unknown; style?: unknown }, env: NodeJS.ProcessEnv = process.env): ClipOptions {
   if (!isClipKind(o.kind)) throw new Error("Unknown video.");
   if (!isVideoModel(o.model)) throw new Error("Unknown video model.");
   const seconds = Math.round(Number(o.seconds ?? CLIP_SECONDS));
@@ -755,10 +757,12 @@ export function startClip(ws: Workspace, slug: string, o: { kind: unknown; model
   const b = readBouquet(ws.dir, slug);
   const v = latest(b);
   const def = CLIPS.find((x) => x.id === o.kind)!;
-  for (const view of [def.from, def.to].filter(Boolean) as ViewId[])
+  const steps: ClipSteps = o.kind === "opening" && Number(o.steps) === 2 ? 2 : 1;
+  for (const view of [def.from, ...(steps === 2 ? ["half"] : []), def.to].filter(Boolean) as ViewId[])
     if (!viewFile(ws.dir, slug, v, view) && !existsSync(path.join(versionDir(ws.dir, slug, v.n), `${view}.png`))) throw new Error(`Make the ${VIEWS.find((x) => x.id === view)!.label.toLowerCase()} picture first: the video is made from it.`);
   if (!env.LYRIC_GENERATE_STUB) painterFor(env);
-  const usd = clipCost(o.model, seconds);
+  const style: OpeningStyle = isOpeningStyle(o.style) ? o.style : "fall";
+  const usd = steps === 2 ? clipPlanCost(o.kind, o.model, 2) : clipCost(o.model, seconds);
   const cap = Number(o.cap ?? 3);
   if (usd > cap) throw new Error(`This video costs about $${usd.toFixed(2)}, above your cap of $${cap.toFixed(2)}. Nothing was sent.`);
   // Its take number is kept from the start, so videos made at the same time never share one.
@@ -768,9 +772,9 @@ export function startClip(ws: Workspace, slug: string, o: { kind: unknown; model
   runningClips.add(id);
   change(ws.dir, slug, (x) => {
     const keep = (x.clipJobs ?? []).filter((j) => j.status === "running" || !j.cleared).slice(-11);
-    x.clipJobs = [...keep, { id, kind: o.kind as ClipKind, model: o.model as VideoModelId, n: v.n, k, status: "running", label: `${def.label} video (${VIDEO_MODELS[o.model as VideoModelId].label})`, current: "Sending the pictures", started_at: new Date().toISOString(), usd: 0, pid: process.pid }];
+    x.clipJobs = [...keep, { id, kind: o.kind as ClipKind, model: o.model as VideoModelId, n: v.n, k, status: "running", label: `${def.label} video${o.kind === "opening" ? `, ${style === "fall" ? "paper falls" : "paper folds"}` : ""}${steps === 2 ? ", via half-open" : ""} (${VIDEO_MODELS[o.model as VideoModelId].label})`, current: "Sending the pictures", started_at: new Date().toISOString(), usd: 0, pid: process.pid }];
   });
-  return { kind: o.kind, model: o.model, seconds, capUsd: cap, id, k, n: v.n };
+  return { kind: o.kind, model: o.model, seconds, capUsd: cap, id, k, n: v.n, steps, ...(o.kind === "opening" ? { style } : {}) };
 }
 
 export async function runClip(wsDir: string, slug: string, o: ClipOptions, deps: { painter?: Painter; env?: NodeJS.ProcessEnv } = {}): Promise<void> {
@@ -785,10 +789,16 @@ export async function runClip(wsDir: string, slug: string, o: ClipOptions, deps:
     const b = readBouquet(wsDir, slug);
     const v = b.versions.find((x) => x.n === o.n) ?? latest(b);
     const def = CLIPS.find((x) => x.id === o.kind)!;
+    const twoSteps = o.kind === "opening" && o.steps === 2;
+    const style: OpeningStyle = o.style ?? "fall";
+    const negative = o.model === "veo" ? clipNegative(o.kind) : null;
+    const say = (step: 0 | 1 | 2) => clipPrompt(o.kind, b, step, style, !!negative);
     let first = await frameFor(wsDir, slug, v, def.from as ViewId, tmp);
     let last = def.to === null ? null : def.to === def.from ? first : await frameFor(wsDir, slug, v, def.to as ViewId, tmp);
-    const prompt = clipPrompt(o.kind, b);
-    const seconds = clipSeconds(o.model, o.seconds ?? CLIP_SECONDS);
+    let middle = twoSteps ? await frameFor(wsDir, slug, v, "half", tmp) : null;
+    const joined = twoSteps && o.model !== "kling"; // Kling passes through the half-open picture itself (keyframes)
+    const prompt = joined ? `${say(1)}\n---\n${say(2)}` : say(0);
+    const seconds = joined ? 2 * STEP_SECONDS[o.model] : clipSeconds(o.model, o.seconds ?? CLIP_SECONDS);
     // Veo makes 9:16 only: the frames go in on a 9:16 charcoal page, and the video is cropped back to their shape.
     let crop: string | null = null;
     if (o.model === "veo") {
@@ -797,12 +807,30 @@ export async function runClip(wsDir: string, slug: string, o: ClipOptions, deps:
       const same = last === first;
       first = await pad(first, "first916.jpg");
       last = last ? (same ? first : await pad(last, "last916.jpg")) : null;
+      middle = middle ? await pad(middle, "middle916.jpg") : null;
       if (size.w / size.h > 9 / 16 + 0.01) crop = `crop=iw:trunc(iw*${size.h}/${size.w}/2)*2`;
     }
     job((j) => (j.current = "Painting the video (a few minutes)"));
     const raw = path.join(tmp, "raw.mp4");
-    const r = await painter.animate(o.model, prompt, first, last, seconds, raw);
-    spent += clipCost(o.model, seconds);
+    let r: { requestId?: string };
+    if (joined && middle) {
+      // Both steps at the same time; then joined (re-encoded, so the two parts share one stream).
+      const step = STEP_SECONDS[o.model];
+      const parts = [path.join(tmp, "step1.mp4"), path.join(tmp, "step2.mp4")];
+      const [a] = await Promise.all([
+        painter.animate(o.model, say(1), first, middle, step, parts[0], { negative }).then((x) => ((spent += clipCost(o.model, step)), x)),
+        painter.animate(o.model, say(2), middle, last, step, parts[1], { negative }).then((x) => ((spent += clipCost(o.model, step)), x)),
+      ]);
+      r = a;
+      job((j) => (j.current = "Joining the two steps"));
+      const { w, h } = await frameSize(parts[0]);
+      const size = `scale=${w}:${h},setsar=1,format=yuv420p`;
+      // The second step starts on the half-open frame the first one ends on: drop its first frame so it is not shown twice.
+      await run(ffmpegBin(), ["-v", "error", "-y", "-i", parts[0], "-i", parts[1], "-filter_complex", `[0:v]${size}[a];[1:v]${size},trim=start_frame=1,setpts=PTS-STARTPTS[b];[a][b]concat=n=2:v=1:a=0[v]`, "-map", "[v]", "-c:v", "libx264", "-preset", "slow", "-crf", "16", raw], { windowsHide: true });
+    } else {
+      r = await painter.animate(o.model, prompt, first, last, seconds, raw, { negative, ...(twoSteps && middle ? { keyframes: [middle] } : {}) });
+      spent += clipCost(o.model, seconds);
+    }
     const dir = path.join(versionDir(wsDir, slug, v.n), "clips");
     mkdirSync(dir, { recursive: true });
     const k = o.k;
@@ -812,7 +840,7 @@ export async function runClip(wsDir: string, slug: string, o: ClipOptions, deps:
     const encode = crop ? ["-vf", crop, "-c:v", "libx264", "-preset", "slow", "-crf", "16", "-pix_fmt", "yuv420p"] : ["-c:v", "copy"];
     await run(ffmpegBin(), ["-v", "error", "-y", "-i", raw, "-an", ...encode, "-movflags", "+faststart", path.join(versionDir(wsDir, slug, v.n), file)], { windowsHide: true });
     await run(ffmpegBin(), ["-v", "error", "-y", "-i", path.join(versionDir(wsDir, slug, v.n), file), "-frames:v", "1", "-q:v", "3", path.join(versionDir(wsDir, slug, v.n), poster)], { windowsHide: true });
-    const clip: Clip = { kind: o.kind, k, model: o.model, file, poster, seconds, at: new Date().toISOString(), usd: clipCost(o.model, seconds), requestId: r.requestId, prompt, ...(o.kind === "held" && b.heldBy ? { heldBy: b.heldBy } : {}) };
+    const clip: Clip = { kind: o.kind, k, model: o.model, file, poster, seconds, at: new Date().toISOString(), usd: twoSteps ? clipPlanCost(o.kind, o.model, 2) : clipCost(o.model, seconds), requestId: r.requestId, prompt, ...(twoSteps ? { steps: 2 as const } : {}), ...(o.kind === "opening" ? { style } : {}), ...(o.kind === "held" && b.heldBy ? { heldBy: b.heldBy } : {}) };
     change(wsDir, slug, (x) => {
       const xv = x.versions.find((y) => y.n === v.n)!;
       (xv.clips ??= []).push(clip);

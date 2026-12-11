@@ -166,7 +166,11 @@ async function main() {
     }
     check(true, "the Opening and the Loop videos are made and shown");
     await page.selectOption("[data-bouquet-videos] select", "veo");
-    check(/\$1\.20/.test((await page.textContent("[data-make-clip=opening]")) ?? ""), "Veo 3.1 shows its cost first (6 s: $1.20)");
+    check(/\$1\.60/.test((await page.textContent("[data-make-clip=opening]")) ?? ""), "Veo 3.1 through the half-open picture: two 4 s videos joined, $1.60");
+    await page.uncheck("[data-opening-steps]");
+    check(/\$1\.20/.test((await page.textContent("[data-make-clip=opening]")) ?? ""), "straight from wrapped to open: one 6 s video, $1.20");
+    await page.check("[data-opening-steps]");
+    check((await page.inputValue("[data-opening-style]")) === "fall", "the Opening starts with Paul's prompt: the paper falls away");
     await page.click("[data-make-clip=opening]");
     await page.waitForSelector("[data-clip-takes=opening] button:nth-child(2)", { timeout: 60_000 }).catch(async (e: Error) => { console.log("JOB:", await page.textContent("[data-bouquet-job]").catch(() => "")); throw e; });
     const veo = await page.locator("[data-clip=opening] video").evaluate(async (v: HTMLVideoElement) => {
@@ -174,6 +178,9 @@ async function main() {
       return v.videoWidth / v.videoHeight;
     });
     check(veo > 0.7, `the Veo take is cropped back to the bouquet's shape (${veo.toFixed(2)}), not 9:16`);
+    const joinedLen = await page.locator("[data-clip=opening] video").evaluate((v: HTMLVideoElement) => v.duration);
+    check(joinedLen > 7.8 && joinedLen < 8.05, `the two steps are joined into one video (${joinedLen.toFixed(2)} s), the half-open frame shown once`);
+    check(/Paper falls away.*through half-open, take 2/.test((await page.getAttribute("[data-clip-takes=opening] button:nth-child(2)", "title")) ?? ""), "the take says how it was made");
     await page.click("[data-view-big=clip-opening]");
     await page.waitForSelector("[data-viewer-video]");
     await page.click("[data-viewer-playpause]");
