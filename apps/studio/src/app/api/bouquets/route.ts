@@ -2,11 +2,12 @@
 // house style references and the last import / send. POST (JSON) { action, ... } answers with the same data, or the
 // action's own answer:
 //   create { name, meaning?, flowers? } (multipart instead: the same fields and "file", the picture it is made from)
+//   animate-all (Opening + Loop with Kling 4.0 for every bouquet without them, 4 at a time) ·
 //   sharpen-all (sharp 1620 x 1820 copies for every bouquet without them, $0.042 each) ·
 //   import (the website's bouquets, weeks and songs' bouquets; what is here is kept) · send { preview? } (Send to website)
 //   style { slugs } (the house style references) · restore { folder }
 //   week-save { week } · week-remove { week } · week-suggest { week } (answers { suggestion })
-import { bouquetsPage, sharpenAll, sharpenAllPlan, createBouquet, importFromWebsite, removeWeek, restoreBouquet, saveWeek, sendToWebsite, setStyleRefs, siteReader, suggestFor } from "@lyric/video/bouquets-node";
+import { animateAll, animateAllPlan, bouquetsPage, sharpenAll, sharpenAllPlan, createBouquet, importFromWebsite, removeWeek, restoreBouquet, saveWeek, sendToWebsite, setStyleRefs, siteReader, suggestFor } from "@lyric/video/bouquets-node";
 
 import { withWorkspace, withWorkspaceAsync } from "@/lib/workspace";
 
@@ -45,6 +46,13 @@ export async function POST(request: Request) {
       case "send": {
         const result = await withWorkspaceAsync((ws) => sendToWebsite(ws, { preview: !!body.preview }));
         return Response.json({ ...page(), send: result });
+      }
+      case "animate-all": {
+        // Opening + Loop (Kling 4.0) for every bouquet without them, a few at a time; each video shows in Tasks.
+        const { items, wsDir } = withWorkspace((ws) => ({ ...animateAllPlan(ws, ["opening", "loop"], "kling"), wsDir: ws.dir }));
+        void animateAll(wsDir, items, "kling").catch(() => undefined);
+        await new Promise((r) => setTimeout(r, 300));
+        break;
       }
       case "sharpen-all": {
         // Sharp copies for every bouquet that has none yet, one after another (runs in the studio's process).

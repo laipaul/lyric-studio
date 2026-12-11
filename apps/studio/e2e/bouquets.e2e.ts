@@ -271,6 +271,15 @@ async function main() {
     check(weekly.weeks?.[0]?.b?.length >= 3, "Preview in the picker shows the collection as this week's");
     check((await picker.locator("label.fl img[src*='/api/bouquets/']").count()) >= 3, "with the pictures from Lyric Studio");
 
+    // Animate all: the cost first, then Opening + Loop for every bouquet without them, a few at a time.
+    await page.goto(`${base}/bouquets`);
+    await page.click("[data-animate-all]");
+    const ask = (await page.textContent("[data-animate-confirm]")) ?? "";
+    check(/6 videos for 3 bouquets, \$4\.26/.test(ask), `Animate all says what it will cost first (${ask.trim()})`);
+    await page.click("[data-animate-start]");
+    await page.waitForFunction(() => !document.querySelector("[data-animate-all=running]") && !document.querySelector("[data-animate-all]"), undefined, { timeout: 180_000 });
+    check((await page.locator("[data-has='Loop video']").count()) === 4, "every bouquet now has its Loop video");
+
     await browser.close();
   } finally {
     server.kill();

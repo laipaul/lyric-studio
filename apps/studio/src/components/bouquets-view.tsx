@@ -58,13 +58,14 @@ export function BouquetsList() {
   const [dragOver, setDragOver] = useState(false);
   const [sending, setSending] = useState<SendResult | null>(null);
   const [viewing, setViewing] = useState<string | null>(null); // the bouquet shown big
+  const [confirmAnimate, setConfirmAnimate] = useState(false);
 
   const load = useCallback(() => call<BouquetsPage>("/api/bouquets").then(setData).catch((e: Error) => setError(e.message)), []);
   useEffect(() => {
     void load();
   }, [load]);
   // While bouquets are being made (sharp copies for all, videos), the tiles follow.
-  const busyHere = !!data && (data.sharpen.running || data.bouquets.some((b) => b.running));
+  const busyHere = !!data && (data.sharpen.running || !!data.animate.running || data.bouquets.some((b) => b.running));
   useEffect(() => {
     if (!busyHere) return;
     const t = setInterval(load, 4000);
@@ -110,6 +111,27 @@ export function BouquetsList() {
             <Button size="sm" variant="secondary" disabled={!!busy} onClick={() => void act("import", { action: "import" })} data-bouquets-import>
               <RefreshCw className={cn(busy === "import" && "animate-spin")} /> Import from website
             </Button>
+            {data?.animate.videos || data?.animate.running ? (
+              data.animate.running ? (
+                <span className="text-muted-foreground self-center text-xs" data-animate-all="running">
+                  Animating: {data.animate.running.done} of {data.animate.running.total} videos (see Tasks)
+                </span>
+              ) : confirmAnimate ? (
+                <span className="flex items-center gap-1 text-xs" data-animate-confirm>
+                  {data.animate.videos} videos for {data.animate.bouquets} bouquets, {money(data.animate.usd)}?
+                  <Button size="sm" disabled={!!busy} onClick={() => (setConfirmAnimate(false), void act("animate", { action: "animate-all" }))} data-animate-start>
+                    Start
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => setConfirmAnimate(false)}>
+                    Cancel
+                  </Button>
+                </span>
+              ) : (
+                <Button size="sm" variant="secondary" disabled={!!busy} onClick={() => setConfirmAnimate(true)} title="Opening and Loop videos (Kling 4.0, $0.71 each) for every bouquet that has its pictures and not those videos yet: the coming weeks first, 4 at a time" data-animate-all>
+                  <Clapperboard /> Animate all · {money(data.animate.usd)}
+                </Button>
+              )
+            ) : null}
             {data?.sharpen.count || data?.sharpen.running ? (
               <Button size="sm" variant="secondary" disabled={!!busy || data.sharpen.running} onClick={() => void act("sharpen", { action: "sharpen-all" })} title="A 1620 × 1820 copy of the three website pictures for sharp phone screens (WaveSpeed upscaler and cutout), one bouquet after another; each shows in Tasks" data-sharpen-all>
                 <Sparkles /> {data.sharpen.running ? "Making sharp copies…" : `Sharp copies for ${data.sharpen.count} · ${money(data.sharpen.usd)}`}

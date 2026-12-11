@@ -828,6 +828,59 @@ export async function runClip(wsDir: string, slug: string, o: ClipOptions, deps:
   }
 }
 
+// ---- Animate all (11 Dec 2026, Paul: "go and animate all the series") ---------------------------------------------
+// Every bouquet's newest version that has the pictures and not yet a video of that kind: the coming weeks' bouquets
+// first (in the order the weeks show them), then the featured ones, then the rest; a few at a time.
+export const ANIMATE_AT_ONCE = 4;
+let animating: { total: number; done: number } | null = null;
+export const animateAllState = () => animating;
+export function animateAllPlan(ws: Workspace, kinds: ClipKind[], model: VideoModelId): { items: { slug: string; kind: ClipKind }[]; usd: number } {
+  const today = new Date().toISOString().slice(0, 10);
+  const order: string[] = [];
+  for (const w of listWeeks(ws.dir).filter((x) => addDays(x.week, 7) > today)) for (const s of w.bouquets) if (!order.includes(s)) order.push(s);
+  const all = listBouquets(ws).bouquets;
+  for (const b of all.filter((x) => x.featured)) if (!order.includes(b.slug)) order.push(b.slug);
+  for (const b of all) if (!order.includes(b.slug)) order.push(b.slug);
+  const items: { slug: string; kind: ClipKind }[] = [];
+  for (const slug of order) {
+    let b: BouquetFile;
+    try {
+      b = readBouquet(ws.dir, slug);
+    } catch {
+      continue;
+    }
+    const v = latest(b);
+    for (const kind of kinds) {
+      const def = CLIPS.find((x) => x.id === kind)!;
+      const ready = [def.from, def.to].filter(Boolean).every((view) => viewFile(ws.dir, slug, v, view as ViewId));
+      const has = (v.clips ?? []).some((c) => c.kind === kind) || (b.clipJobs ?? []).some((j) => j.kind === kind && j.n === v.n && j.status === "running");
+      if (ready && !has) items.push({ slug, kind });
+    }
+  }
+  return { items, usd: Math.round(items.length * clipCost(model) * 100) / 100 };
+}
+export async function animateAll(wsDir: string, items: { slug: string; kind: ClipKind }[], model: VideoModelId, env: NodeJS.ProcessEnv = process.env): Promise<void> {
+  if (animating) throw new Error("Animate all is already running.");
+  animating = { total: items.length, done: 0 };
+  const queue = [...items];
+  const worker = async () => {
+    for (let it = queue.shift(); it; it = queue.shift()) {
+      try {
+        const o = startClip({ dir: wsDir } as Workspace, it.slug, { kind: it.kind, model, seconds: CLIP_SECONDS, cap: 5 }, env);
+        await runClip(wsDir, it.slug, o, { env });
+      } catch {
+        // one that cannot start (gone, no pictures) is skipped; the others go on
+      }
+      if (animating) animating.done++;
+    }
+  };
+  try {
+    await Promise.all(Array.from({ length: ANIMATE_AT_ONCE }, worker));
+  } finally {
+    animating = null;
+  }
+}
+
 // Which take of a video the card and Reels use (any version's, not only a draft's: videos are not part of Lock).
 export function chooseClip(wsDir: string, slug: string, n: unknown, kind: unknown, k: unknown): void {
   if (!isClipKind(kind)) throw new Error("Unknown video.");
@@ -1237,7 +1290,7 @@ export async function sendToWebsite(ws: Workspace, o: { preview?: boolean } = {}
   return { ...plan, status: "sent", summary, commitUrl };
 }
 
-export type BouquetsPage = { bouquets: BouquetSummary[]; removed: RemovedBouquet[]; weeks: (Week & { changes: number })[]; library: Library; siteReady: boolean; nextWeek: string; sharpen: { count: number; usd: number; running: boolean } };
+export type BouquetsPage = { bouquets: BouquetSummary[]; removed: RemovedBouquet[]; weeks: (Week & { changes: number })[]; library: Library; siteReady: boolean; nextWeek: string; sharpen: { count: number; usd: number; running: boolean }; animate: { videos: number; bouquets: number; usd: number; running: { total: number; done: number } | null } };
 export function bouquetsPage(ws: Workspace, env: NodeJS.ProcessEnv = process.env): BouquetsPage {
   const { bouquets, removed } = listBouquets(ws);
   const weeks = listWeeks(ws.dir);
@@ -1247,6 +1300,10 @@ export function bouquetsPage(ws: Workspace, env: NodeJS.ProcessEnv = process.env
     bouquets, removed,
     weeks: weeks.map((w, i) => ({ ...w, changes: i ? w.bouquets.filter((s) => !weeks[i - 1].bouquets.includes(s)).length : w.bouquets.length })),
     library: readLibrary(ws.dir), siteReady: !!websiteConfig(env).token, nextWeek: next,
+    animate: (() => {
+      const p = animateAllPlan(ws, ["opening", "loop"], "kling");
+      return { videos: p.items.length, bouquets: new Set(p.items.map((x) => x.slug)).size, usd: p.usd, running: animateAllState() };
+    })(),
     sharpen: (() => {
       const count = bouquets.filter((b) => b.webReady && !b.sharp).length;
       return { count, usd: Math.round(count * SHARPEN_USD * 100) / 100, running: isSharpeningAll() };
