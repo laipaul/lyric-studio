@@ -153,6 +153,7 @@
     "./reactions": "./src/node/reactions.ts",
     "./characters": "./src/node/characters/index.ts",
     "./bouquets": "./src/bouquets.ts",
-    "./bouquets-node": "./src/node/bouquets.ts"
+    "./bouquets-node": "./src/node/bouquets.ts",
+    "./bouquet-card": "./src/node/bouquet-card.ts"
   }
 }

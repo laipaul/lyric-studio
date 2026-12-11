@@ -4,12 +4,12 @@
 // A card per bouquet: one picture (or the flowers in words) in, a locked pack out: the love card's three states
 // (wrapped, half-open, open, cut out for the website) and a close-up and "held by the bride" for Reels. The weekly
 // collections are made here too, and Send to website puts it all on lifelyricsmusic.com in one commit.
-import { ArrowDown, ArrowLeft, ArrowUp, Columns2, Expand, Globe, Heart, ImagePlus, Lock, Plus, RefreshCw, RotateCcw, Sparkles, Star, Trash2, Upload, Wand2, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, Clapperboard, Columns2, Expand, Eye, Film, Globe, Heart, ImagePlus, Lock, Plus, RefreshCw, RotateCcw, Sparkles, Star, Trash2, Upload, Wand2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { estimate, SEASON_LABEL, SEASONS, VIEWS, weekChanges, type ModelChoice, type ViewId, type Week } from "@lyric/video/bouquets";
+import { CLIPS, clipCost, estimate, SEASON_LABEL, SEASONS, VIDEO_MODELS, VIEWS, weekChanges, type ModelChoice, type VideoModelId, type ViewId, type Week } from "@lyric/video/bouquets";
 import type { BouquetsPage, BouquetSummary, SendResult } from "@lyric/video/bouquets-node";
 
 import type { BouquetDetailData } from "@/app/api/bouquets/[slug]/route";
@@ -422,7 +422,10 @@ function WeeksPanel({ data, onData, onError }: { data: BouquetsPage; onData: (d:
                 {live ? <span className="bg-brand/20 text-brand rounded-full px-2 py-0.5 text-[10px]">This week</span> : null}
                 <span className={cn("rounded-full border px-2 py-0.5 text-[10px]", w.approved ? "border-emerald-400/40 text-emerald-300" : "text-muted-foreground")}>{w.approved ? "Approved" : "Not approved"}</span>
                 <span className={cn("text-[11px]", w.changes < 5 ? "text-amber-300" : "text-muted-foreground")}>{w.changes} new from last week</span>
-                <Button size="sm" variant="ghost" className="ml-auto" onClick={() => (setNotes([]), setEditing({ ...w }))} data-week-edit={w.week}>
+                <Link href={`/bouquets/picker?week=${w.week}`} className="text-muted-foreground hover:text-foreground ml-auto flex items-center gap-1 text-xs" data-week-preview={w.week} title="This collection in the website's real flowers picker">
+                  <Eye className="size-3.5" /> Preview in the picker
+                </Link>
+                <Button size="sm" variant="ghost" onClick={() => (setNotes([]), setEditing({ ...w }))} data-week-edit={w.week}>
                   Edit
                 </Button>
               </div>
@@ -559,6 +562,7 @@ export function BouquetPage({ slug }: { slug: string }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [stamp, setStamp] = useState(0);
   const [viewer, setViewer] = useState<{ key: string; split: boolean } | null>(null);
+  const [videoModel, setVideoModel] = useState<VideoModelId>("kling");
   const refInput = useRef<HTMLInputElement>(null);
   const compareInput = useRef<HTMLInputElement>(null);
 
@@ -659,6 +663,16 @@ export function BouquetPage({ slug }: { slug: string }) {
         action: editable && !running && t.k !== v.chosen[x.id] ? { label: "Use this one", body: { action: "choose", view: x.id, k: t.k } } : undefined,
       });
   }
+  for (const c of v.clips ?? [])
+    items.push({
+      key: `v-${c.kind}-${c.k}`,
+      src: bouquetFile(slug, `v${v.n}/${c.file}`, stamp),
+      poster: bouquetFile(slug, `v${v.n}/${c.poster}`, stamp),
+      video: true,
+      label: `${CLIPS.find((x) => x.id === c.kind)!.label} video · ${VIDEO_MODELS[c.model]?.label ?? c.model} · take ${c.k}${v.chosenClips?.[c.kind] === c.k ? " (in use)" : ""}`,
+      note: `${c.seconds} s · ${new Date(c.at).toLocaleString()}`,
+      action: v.chosenClips?.[c.kind] !== c.k && !running ? { label: "Use this one", body: { action: "choose-clip", n: v.n, kind: c.kind, k: c.k } } : undefined,
+    });
   for (const c of d.compare)
     items.push({
       key: `p-${c.file}`,
@@ -688,6 +702,11 @@ export function BouquetPage({ slug }: { slug: string }) {
           </span>
         ) : null}
         <span className="ml-auto flex gap-2">
+          <Button size="sm" variant="secondary" asChild>
+            <Link href={`/bouquets/${slug}/card`} data-preview-card>
+              <Eye /> Preview on card
+            </Link>
+          </Button>
           {v.n === newest.n && v.status === "draft" ? (
             <Button size="sm" disabled={!!busy || running || d.lockProblems.length > 0} onClick={() => void act("lock", { action: "lock" })} title={d.lockProblems.join(", ")} data-bouquet-lock>
               <Lock /> Lock v{v.n}
@@ -881,6 +900,56 @@ export function BouquetPage({ slug }: { slug: string }) {
             })}
           </div>
           {editable && d.lockProblems.length ? <p className="text-muted-foreground text-xs">Before Lock: {d.lockProblems.join(", ")}.</p> : null}
+          <div className="bg-card flex flex-col gap-3 rounded-xl border p-3" data-bouquet-videos>
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <span className="flex items-center gap-1 font-medium">
+                <Film className="size-4" /> Videos
+              </span>
+              <select aria-label="Video model" className={cn(field, "w-auto py-1 text-xs")} value={videoModel} onChange={(e) => setVideoModel(e.target.value as VideoModelId)}>
+                {(Object.keys(VIDEO_MODELS) as VideoModelId[]).map((m) => (
+                  <option key={m} value={m}>
+                    {VIDEO_MODELS[m].label} · ${VIDEO_MODELS[m].usdPerSecond.toFixed(3)}/s
+                  </option>
+                ))}
+              </select>
+              <span className="text-muted-foreground text-xs">5 s, 720p, no sound (the song is the sound). Not part of Lock; not on the website until you say so.</span>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-3">
+              {CLIPS.map((c) => {
+                const takes = (v.clips ?? []).filter((x) => x.kind === c.id);
+                const inUse = takes.find((x) => x.k === v.chosenClips?.[c.id]);
+                const ready = c.id === "held" ? !!d.viewFiles.held : c.id === "opening" ? !!d.viewFiles.closed && !!d.viewFiles.open : !!d.viewFiles.open;
+                return (
+                  <div key={c.id} className="flex flex-col gap-1.5" data-clip={c.id}>
+                    <span className="text-xs font-medium">{c.label}</span>
+                    <div className={cn("relative overflow-hidden rounded-lg border", STAGE, c.id === "held" ? "aspect-[9/16] max-h-72" : "aspect-[810/910]")}>
+                      {inUse ? (
+                        <button type="button" className="size-full cursor-zoom-in" onClick={() => viewAt(`v-${c.id}-${inUse.k}`)} title="See it big" data-view-big={`clip-${c.id}`}>
+                          <video src={bouquetFile(slug, `v${v.n}/${inUse.file}`, stamp)} poster={bouquetFile(slug, `v${v.n}/${inUse.poster}`, stamp)} muted loop autoPlay playsInline className="size-full object-contain" />
+                        </button>
+                      ) : (
+                        <span className="text-muted-foreground flex size-full items-center justify-center p-2 text-center text-[11px]">{c.hint}</span>
+                      )}
+                    </div>
+                    {takes.length > 1 ? (
+                      <div className="flex flex-wrap gap-1" data-clip-takes={c.id}>
+                        {takes.map((t) => (
+                          <button key={t.k} type="button" onClick={() => viewAt(`v-${c.id}-${t.k}`)} title={`${VIDEO_MODELS[t.model]?.label ?? t.model}, take ${t.k}`} className={cn("relative w-12 cursor-zoom-in overflow-hidden rounded border", STAGE, t.k === inUse?.k ? "border-brand ring-brand ring-1" : "opacity-70 hover:opacity-100")}>
+                            {/* eslint-disable-next-line @next/next/no-img-element -- a take's first frame */}
+                            <img src={bouquetFile(slug, `v${v.n}/${t.poster}`, stamp)} alt="" className="aspect-square w-full object-cover" />
+                            <span className="absolute right-0 bottom-0 bg-black/70 px-0.5 text-[8px]">{t.model === "kling" ? "Kling" : t.model === "seedance" ? "SD" : "SDF"}</span>
+                          </button>
+                        ))}
+                      </div>
+                    ) : null}
+                    <Button size="sm" variant="secondary" disabled={!!busy || running || !ready || !d.keyReady} onClick={() => void act("clip", { action: "clip", kind: c.id, model: videoModel, seconds: 5, cap })} title={ready ? c.hint : c.id === "opening" ? "Needs the wrapped and the open pictures" : c.id === "held" ? "Make Held by the bride first" : "Needs the open picture"} data-make-clip={c.id}>
+                      <Clapperboard /> {inUse ? "Again" : "Make"} · {money(clipCost(videoModel))}
+                    </Button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
           <div className="bg-card flex flex-col gap-2 rounded-xl border p-3" data-bouquet-compare>
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <span className="font-medium">Compare</span>

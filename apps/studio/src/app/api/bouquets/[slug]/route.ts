@@ -6,7 +6,9 @@
 //   "remove" (to _removed, with Restore; answers { removed: true }) · "use-compare" { file, view } (a compare picture
 //   becomes a try of that view and is used). Multipart "file": the picture it is made from; with "compare" set,
 //   one or more pictures to compare ("file" repeated), kept in the card's compare folder.
-import { addCompare, bouquetDetail, characterFor, compareToTry, lockBouquet, newVersion, removeBouquet, runMake, setReference, startChoose, startMake, updateBouquet } from "@lyric/video/bouquets-node";
+//   "clip" { kind: opening | loop | held, model: kling | seedance-flash | seedance, seconds, cap } (a video, runs in the
+//   studio's process) · "choose-clip" { n, kind, k } (the take the card and Reels use).
+import { addCompare, bouquetDetail, characterFor, chooseClip, compareToTry, runClip, startClip, lockBouquet, newVersion, removeBouquet, runMake, setReference, startChoose, startMake, updateBouquet } from "@lyric/video/bouquets-node";
 import type { ViewId } from "@lyric/video/bouquets";
 
 import { withWorkspace } from "@/lib/workspace";
@@ -37,7 +39,7 @@ export async function PATCH(request: Request, { params }: Params) {
   }
 }
 
-type Body = { action?: string; file?: string; views?: ViewId[]; model?: "auto" | "pro" | "flash" | "both"; heldBy?: string | null; cap?: number; view?: string; k?: number };
+type Body = { action?: string; file?: string; kind?: string; seconds?: number; n?: number; views?: ViewId[]; model?: string; heldBy?: string | null; cap?: number; view?: string; k?: number };
 
 export async function POST(request: Request, { params }: Params) {
   const { slug } = await params;
@@ -62,7 +64,7 @@ export async function POST(request: Request, { params }: Params) {
     const body = ((await request.json().catch(() => null)) ?? {}) as Body;
     switch (body.action) {
       case "make": {
-        const o = { views: Array.isArray(body.views) ? body.views : [], model: body.model ?? "auto", heldBy: body.heldBy ?? null, capUsd: Number(body.cap ?? 3) };
+        const o = { views: Array.isArray(body.views) ? body.views : [], model: (body.model ?? "auto") as "auto" | "pro" | "flash" | "both", heldBy: body.heldBy ?? null, capUsd: Number(body.cap ?? 3) };
         const { started, character, wsDir } = withWorkspace((ws) => {
           const character = o.heldBy ? characterFor(ws, o.heldBy) : null;
           if (o.views.includes("held") && !character) throw new Error("That character is not there any more.");
@@ -73,6 +75,14 @@ export async function POST(request: Request, { params }: Params) {
       }
       case "choose":
         withWorkspace((ws) => void startChoose(ws, slug, body.view, body.k));
+        break;
+      case "clip": {
+        const { o, wsDir } = withWorkspace((ws) => ({ o: startClip(ws, slug, { kind: body.kind, model: body.model, seconds: body.seconds, cap: body.cap }), wsDir: ws.dir }));
+        void runClip(wsDir, slug, o);
+        break;
+      }
+      case "choose-clip":
+        withWorkspace((ws) => chooseClip(ws.dir, slug, body.n, body.kind, body.k));
         break;
       case "use-compare": {
         const wsDir = withWorkspace((ws) => ws.dir);

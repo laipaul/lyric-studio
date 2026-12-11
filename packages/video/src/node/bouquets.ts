@@ -18,8 +18,8 @@ import { promisify } from "node:util";
 import { ffmpegBin, ffprobeBin, project as projectTable, type Workspace } from "@lyric/db";
 
 import {
-  addDays, ASPECT, BOUQUET_VERSION, nextMonday, CUT_SIZE, CUTOUT, checkBouquet, checkWeek, estimate, isView, isWebView, latest, lockProblems, mediaNames, MODELS, modelsFor, PACK, promptFor, SEASONS, siteBouquet, siteSongBouquets, siteText, SITE_BOUQUETS, SITE_MEDIA, SITE_SONGS, SITE_WEEKS, slugify, status, suggestWeek, THUMB_SIZE, usable, VIEWS, WEB_VIEWS,
-  type BouquetFile, type Job, type ModelChoice, type ModelId, type Season, type Try, type Version, type ViewId, type WebView, type Week,
+  addDays, ASPECT, BOUQUET_VERSION, CLIP_SECONDS, CLIPS, clipCost, clipPrompt, isClipKind, isVideoModel, VIDEO_MODELS, nextMonday, CUT_SIZE, CUTOUT, checkBouquet, checkWeek, estimate, isView, isWebView, latest, lockProblems, mediaNames, MODELS, modelsFor, PACK, promptFor, SEASONS, siteBouquet, siteSongBouquets, siteText, SITE_BOUQUETS, SITE_MEDIA, SITE_SONGS, SITE_WEEKS, slugify, status, suggestWeek, THUMB_SIZE, usable, VIEWS, WEB_VIEWS,
+  type BouquetFile, type Clip, type ClipKind, type Job, type VideoModelId, type ModelChoice, type ModelId, type Season, type Try, type Version, type ViewId, type WebView, type Week,
 } from "../bouquets";
 import { download } from "./characters/fal";
 import { cardRoot, listCards, readCardFile, songPicture } from "./characters/cards";
@@ -110,7 +110,7 @@ export function bouquetFilePath(wsDir: string, slug: string, rel: string): strin
   const root = bouquetDir(wsDir, slug);
   const full = path.resolve(root, rel);
   const inside = path.relative(root, full);
-  if (!inside || inside.startsWith("..") || path.isAbsolute(inside) || !/\.(png|jpe?g|webp)$/i.test(full)) return null;
+  if (!inside || inside.startsWith("..") || path.isAbsolute(inside) || !/\.(png|jpe?g|webp|mp4)$/i.test(full)) return null;
   return existsSync(full) ? full : null;
 }
 
@@ -354,6 +354,17 @@ export async function webCut(cutoutPng: string, dest: string, size = CUT_SIZE): 
   const vf = `crop=${b.w}:${b.h}:${b.x}:${b.y},scale=${size.width - 2 * m}:${size.height - 2 * m}:force_original_aspect_ratio=decrease:flags=lanczos,format=rgba,pad=${size.width}:${size.height}:(ow-iw)/2:(oh-ih)/2:color=0x00000000`;
   await run(ffmpegBin(), ["-v", "error", "-y", "-i", cutoutPng, "-vf", vf, "-c:v", "libwebp", "-quality", "86", "-pix_fmt", "yuva420p", dest], { windowsHide: true });
 }
+// Any picture to a website cutout (a picture to compare shown on the card): background removed, fitted to 810 x 910.
+export async function webCutFrom(src: string, dest: string, painter: Painter): Promise<void> {
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "lyric-bouquet-cut-"));
+  try {
+    const cut = path.join(tmp, "cut.png");
+    await painter.cutout(await onCharcoal(src, path.join(tmp, "in.jpg")), cut);
+    await webCut(cut, dest);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+}
 async function thumb(cutWebp: string, dest: string): Promise<void> {
   await run(ffmpegBin(), ["-v", "error", "-y", "-i", cutWebp, "-vf", `scale=${THUMB_SIZE.width}:${THUMB_SIZE.height}:flags=lanczos,format=rgba`, "-c:v", "libwebp", "-quality", "84", "-pix_fmt", "yuva420p", dest], { windowsHide: true });
 }
@@ -364,18 +375,20 @@ async function thumb(cutWebp: string, dest: string): Promise<void> {
 export type Painter = {
   paint: (model: ModelId, prompt: string, images: string[], aspect: string, dest: string) => Promise<{ requestId?: string }>;
   cutout: (src: string, dest: string) => Promise<void>;
+  // A video from a first (and a last) frame; the raw answer is written to dest (an MP4, maybe with sound).
+  animate: (model: VideoModelId, prompt: string, first: string, last: string | null, seconds: number, dest: string) => Promise<{ requestId?: string }>;
 };
 
 export function waveSpeedPainter(key: string, f: typeof fetch = (...a) => globalThis.fetch(...a), sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))): Painter {
   const auth = { Authorization: `Bearer ${key}` };
-  const submitAndWait = async (model: string, body: Record<string, unknown>, dest: string) => {
+  const submitAndWait = async (model: string, body: Record<string, unknown>, dest: string, waitMs = 6 * 60_000) => {
     const b = wsData(await wsJson(await f(`${WAVESPEED}/${model}`, { method: "POST", headers: { ...auth, "Content-Type": "application/json" }, body: JSON.stringify(body) }), "WaveSpeed"));
     const id = b.id;
     if (typeof id !== "string") throw new Error("WaveSpeed: no request id in the answer");
     const t0 = Date.now();
     for (;;) {
       await sleep(2000);
-      if (Date.now() - t0 > 6 * 60_000) throw new Error("WaveSpeed: no answer within 6 minutes");
+      if (Date.now() - t0 > waitMs) throw new Error(`WaveSpeed: no answer within ${Math.round(waitMs / 60_000)} minutes`);
       const r = await f(`${WAVESPEED}/predictions/${encodeURIComponent(id)}/result`, { headers: auth });
       if (r.status === 429 || r.status >= 500) continue;
       const p = wsData(await wsJson(r, "WaveSpeed"));
@@ -400,6 +413,14 @@ export function waveSpeedPainter(key: string, f: typeof fetch = (...a) => global
       const url = await waveSpeedUpload(key, src, f);
       await submitAndWait(CUTOUT.path, { image: url }, dest);
     },
+    animate: async (model, prompt, first, last, seconds, dest) => {
+      const image = await waveSpeedUpload(key, first, f);
+      const lastUrl = last ? (last === first ? image : await waveSpeedUpload(key, last, f)) : null;
+      const m = VIDEO_MODELS[model];
+      const body: Record<string, unknown> = { prompt, image, ...(lastUrl ? { last_image: lastUrl } : {}), duration: seconds, resolution: "720p" };
+      if (model !== "kling") Object.assign(body, { generate_audio: false, output_format: "mp4" });
+      return submitAndWait(m.path, body, dest, 20 * 60_000);
+    },
   };
 }
 
@@ -415,6 +436,13 @@ export function stubPainter(): Painter {
     },
     cutout: async (src, dest) => {
       await run(ffmpegBin(), ["-v", "error", "-y", "-i", src, "-vf", `format=rgba,colorkey=${BACKGROUND}:0.12:0.05`, "-frames:v", "1", dest], { windowsHide: true });
+    },
+    // The first frame fading into the last, with a slow zoom: enough to test the pages.
+    animate: async (_model, _prompt, first, last, seconds, dest) => {
+      const fit = "scale=640:800:force_original_aspect_ratio=decrease,pad=640:800:(ow-iw)/2:(oh-ih)/2:color=" + BACKGROUND + ",setsar=1,fps=30,format=yuv420p";
+      const d = Math.min(2, seconds / 2);
+      await run(ffmpegBin(), ["-v", "error", "-y", "-loop", "1", "-t", String(seconds), "-i", first, "-loop", "1", "-t", String(seconds), "-i", last ?? first, "-filter_complex", `[0]${fit}[a];[1]${fit}[b];[a][b]xfade=transition=fade:duration=${d}:offset=${seconds / 2 - d / 2},trim=0:${seconds}[v]`, "-map", "[v]", "-c:v", "libx264", "-preset", "veryfast", "-crf", "28", dest], { windowsHide: true });
+      return { requestId: `stub-${Date.now()}` };
     },
   };
 }
@@ -538,6 +566,88 @@ async function choose(wsDir: string, slug: string, view: ViewId, k: number, pain
   } else if (isWebView(view)) copyFileSync(path.join(dir, t.file), path.join(dir, `${view}_cut.webp`));
   if (view === "open" && existsSync(path.join(dir, "open_cut.webp"))) await thumb(path.join(dir, "open_cut.webp"), path.join(dir, "thumb.webp"));
   change(wsDir, slug, (x) => (latest(x).chosen[view] = k));
+}
+
+// ---- videos ------------------------------------------------------------------------------------------------------
+// v<n>\clips\<kind>_t<k>.mp4 (no sound, fast start) and <kind>_t<k>.jpg (its first frame, the poster).
+
+// A frame for a video: the painted picture on charcoal, else the website's cutout on charcoal.
+async function frameFor(wsDir: string, slug: string, v: Version, view: ViewId, tmp: string): Promise<string> {
+  const dir = versionDir(wsDir, slug, v.n);
+  const png = path.join(dir, `${view}.png`);
+  const f = viewFile(wsDir, slug, v, view);
+  if (!existsSync(png) && !f) throw new Error(`Make the ${VIEWS.find((x) => x.id === view)!.label.toLowerCase()} picture first: the video starts from it.`);
+  return onCharcoal(existsSync(png) ? png : path.join(bouquetDir(wsDir, slug), f!.rel), path.join(tmp, `${view}.jpg`));
+}
+
+export type ClipOptions = { kind: ClipKind; model: VideoModelId; seconds?: number; capUsd?: number };
+export function startClip(ws: Workspace, slug: string, o: { kind: unknown; model: unknown; seconds?: unknown; cap?: unknown }, env: NodeJS.ProcessEnv = process.env): ClipOptions {
+  if (!isClipKind(o.kind)) throw new Error("Unknown video.");
+  if (!isVideoModel(o.model)) throw new Error("Unknown video model.");
+  const seconds = Math.round(Number(o.seconds ?? CLIP_SECONDS));
+  if (!(seconds >= 4 && seconds <= 10)) throw new Error("A bouquet video is 4 to 10 seconds.");
+  const b = readBouquet(ws.dir, slug);
+  if (b.job?.status === "running") throw new Error("A make is already running for this bouquet.");
+  const v = latest(b);
+  const def = CLIPS.find((x) => x.id === o.kind)!;
+  for (const view of [def.from, def.to].filter(Boolean) as ViewId[])
+    if (!viewFile(ws.dir, slug, v, view) && !existsSync(path.join(versionDir(ws.dir, slug, v.n), `${view}.png`))) throw new Error(`Make the ${VIEWS.find((x) => x.id === view)!.label.toLowerCase()} picture first: the video is made from it.`);
+  if (!env.LYRIC_GENERATE_STUB) painterFor(env);
+  const usd = clipCost(o.model, seconds);
+  const cap = Number(o.cap ?? 3);
+  if (usd > cap) throw new Error(`This video costs about $${usd.toFixed(2)}, above your cap of $${cap.toFixed(2)}. Nothing was sent.`);
+  running.add(slug);
+  change(ws.dir, slug, (x) => (x.job = { status: "running", label: `${def.label} video (${VIDEO_MODELS[o.model as VideoModelId].label})`, current: "Sending the pictures", started_at: new Date().toISOString(), usd: 0, pid: process.pid }));
+  return { kind: o.kind, model: o.model, seconds, capUsd: cap };
+}
+
+export async function runClip(wsDir: string, slug: string, o: ClipOptions, deps: { painter?: Painter; env?: NodeJS.ProcessEnv } = {}): Promise<void> {
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "lyric-bouquet-clip-"));
+  let spent = 0;
+  try {
+    const painter = deps.painter ?? painterFor(deps.env ?? process.env);
+    const b = readBouquet(wsDir, slug);
+    const v = latest(b);
+    const def = CLIPS.find((x) => x.id === o.kind)!;
+    const first = await frameFor(wsDir, slug, v, def.from as ViewId, tmp);
+    const last = def.to === null ? null : def.to === def.from ? first : await frameFor(wsDir, slug, v, def.to as ViewId, tmp);
+    const prompt = clipPrompt(o.kind, b);
+    const seconds = o.seconds ?? CLIP_SECONDS;
+    change(wsDir, slug, (x) => x.job && (x.job.current = `Painting the video (a few minutes)`));
+    const raw = path.join(tmp, "raw.mp4");
+    const r = await painter.animate(o.model, prompt, first, last, seconds, raw);
+    spent += clipCost(o.model, seconds);
+    const dir = path.join(versionDir(wsDir, slug, v.n), "clips");
+    mkdirSync(dir, { recursive: true });
+    const k = Math.max(0, ...(readBouquet(wsDir, slug).versions.find((x) => x.n === v.n)!.clips ?? []).filter((c) => c.kind === o.kind).map((c) => c.k)) + 1;
+    const file = `clips/${o.kind}_t${k}.mp4`;
+    const poster = `clips/${o.kind}_t${k}.jpg`;
+    // No sound (the song is the card's sound), fast start for the browser; the poster is the first frame.
+    await run(ffmpegBin(), ["-v", "error", "-y", "-i", raw, "-an", "-c:v", "copy", "-movflags", "+faststart", path.join(versionDir(wsDir, slug, v.n), file)], { windowsHide: true });
+    await run(ffmpegBin(), ["-v", "error", "-y", "-i", raw, "-frames:v", "1", "-q:v", "3", path.join(versionDir(wsDir, slug, v.n), poster)], { windowsHide: true });
+    const clip: Clip = { kind: o.kind, k, model: o.model, file, poster, seconds, at: new Date().toISOString(), usd: clipCost(o.model, seconds), requestId: r.requestId, prompt, ...(o.kind === "held" && b.heldBy ? { heldBy: b.heldBy } : {}) };
+    change(wsDir, slug, (x) => {
+      const xv = x.versions.find((y) => y.n === v.n)!;
+      (xv.clips ??= []).push(clip);
+      (xv.chosenClips ??= {})[o.kind] = k;
+      if (x.job) Object.assign(x.job, { status: "done", current: "Done", finished_at: new Date().toISOString(), usd: spent });
+    });
+  } catch (error) {
+    change(wsDir, slug, (b) => b.job && Object.assign(b.job, { status: "failed", error: (error as Error).message.slice(0, 400), finished_at: new Date().toISOString(), usd: spent }));
+  } finally {
+    running.delete(slug);
+    rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+// Which take of a video the card and Reels use (any version's, not only a draft's: videos are not part of Lock).
+export function chooseClip(wsDir: string, slug: string, n: unknown, kind: unknown, k: unknown): void {
+  if (!isClipKind(kind)) throw new Error("Unknown video.");
+  change(wsDir, slug, (x) => {
+    const v = x.versions.find((y) => y.n === Number(n)) ?? latest(x);
+    if (!(v.clips ?? []).some((c) => c.kind === kind && c.k === Number(k))) throw new Error("That video is not there any more.");
+    (v.chosenClips ??= {})[kind] = Number(k);
+  });
 }
 
 // ---- pictures to compare ---------------------------------------------------------------------------------------

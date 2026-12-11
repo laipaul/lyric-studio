@@ -5,9 +5,11 @@
 // the weeks and the song's bouquets; a new bouquet from a picture; Make pack with both models; Lock; the weekly
 // collections (Plan the next Monday, Save); the song's bouquets on Prepare → Assets.
 // BOUQUETS_SITE=<a website folder> imports that site instead (the real one, for screenshots); BOUQUETS_SHOTS=<folder>
-// saves screenshots there.
+// saves screenshots there. The website's pages for Preview on card / in the picker come from a small stand-in server, or
+// from a built site (BOUQUETS_CARD_DIST=<life-lyrics-website\dist>).
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 
@@ -38,6 +40,29 @@ function smallSite(dir: string) {
   writeFileSync(path.join(dir, "content/songs/wedding-day.json"), JSON.stringify({ title: "Wedding Day", slug: "wedding-day", giftBouquet: "2026-w50-white-peony", leadBouquets: ["2026-w50-white-peony", "red-rose"], source: { lyricStudio: "Life Lyrics/Wedding Day" } }));
 }
 
+// The website's love card and song page, as small as the patching needs (or a built site's files).
+function cardSiteServer(port: number): http.Server {
+  const dist = process.env.BOUQUETS_CARD_DIST;
+  const TYPES: Record<string, string> = { html: "text/html", js: "text/javascript", css: "text/css", webp: "image/webp", jpg: "image/jpeg", png: "image/png", mp3: "audio/mpeg", svg: "image/svg+xml", woff2: "font/woff2" };
+  return http
+    .createServer((req, res) => {
+      const p = decodeURIComponent(new URL(req.url ?? "/", "http://x").pathname);
+      if (dist) {
+        let f = path.join(dist, p);
+        if (existsSync(f) && statSync(f).isDirectory()) f = path.join(f, "index.html");
+        if (!f.startsWith(dist) || !existsSync(f)) return void res.writeHead(404).end();
+        res.writeHead(200, { "Content-Type": TYPES[f.split(".").pop() ?? ""] ?? "application/octet-stream" }).end(readFileSync(f));
+        return;
+      }
+      if (p === "/songs/wedding-day/for/")
+        return void res.writeHead(200, { "Content-Type": "text/html" }).end(`<!doctype html><html><head><title>Card</title></head><body><div data-giftpage><div class="g-closed"><button class="bq" data-open><img data-bq="closed"></button></div><div class="g-open" hidden><script type="application/json" class="bouquets">{"rose":{"n":"Garden roses","p":"#fff","closed":"/a.webp","half":"/a.webp","open":"/a.webp"}}</script><img class="g-flowers" data-bq="open"></div></div></body></html>`);
+      if (p === "/songs/wedding-day/")
+        return void res.writeHead(200, { "Content-Type": "text/html" }).end(`<!doctype html><html><head><title>Song</title></head><body><form><fieldset class="flowers"><script type="application/json" class="weekly">{"weeks":[],"fb":["rose"]}</script><div class="fl-row lead"><label class="fl" data-fl="rose"><input type="radio" name="flowers" value="rose"><img src="/a.webp"><b>Garden roses</b></label></div><details class="fl-more"><summary data-wk-more>See all</summary><div class="fl-row"></div></details></fieldset></form></body></html>`);
+      res.writeHead(404).end();
+    })
+    .listen(port, "127.0.0.1");
+}
+
 async function main() {
   const lyrics = path.join(root, "lyrics.txt");
   writeFileSync(lyrics, "Hold on to me\n* You're beautiful\n");
@@ -52,7 +77,8 @@ async function main() {
   if (!existsSync(photo)) ffmpeg("-f", "lavfi", "-i", "color=c=0x1c1a1c:s=400x500", "-vf", "drawbox=x=100:y=80:w=200:h=260:color=0x9fb8e0:t=fill", "-frames:v", "1", photo);
   if (shots) mkdirSync(shots, { recursive: true });
 
-  const env: NodeJS.ProcessEnv = { ...process.env, WORKSPACE_DIR: wsDir, WEBSITE_DIR: site, NEXT_TELEMETRY_DISABLED: "1", LYRIC_GENERATE_STUB: "1" };
+  const cardServer = cardSiteServer(port + 1);
+  const env: NodeJS.ProcessEnv = { ...process.env, WORKSPACE_DIR: wsDir, WEBSITE_DIR: site, NEXT_TELEMETRY_DISABLED: "1", LYRIC_GENERATE_STUB: "1", BOUQUET_CARD_SITE: `http://127.0.0.1:${port + 1}` };
   delete env.WEBSITE_GITHUB_TOKEN;
   const server = spawn(process.execPath, [path.join(path.dirname(require.resolve("next/package.json")), "dist", "bin", "next"), "start", "-p", String(port), "-H", "127.0.0.1"], { cwd: path.resolve(__dirname, ".."), env, stdio: "ignore" });
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -131,6 +157,38 @@ async function main() {
     await page.waitForSelector("[data-bouquet-job=done]", { timeout: 60_000 });
     await page.waitForFunction(() => document.querySelectorAll("[data-tries=open] button").length === 3);
     check(true, "Use as the open bouquet makes a compare picture a try, in use");
+
+    // Videos: the Opening and the Loop (the stand-in), shown on the card and in the big viewer with frame steps.
+    for (const kind of ["opening", "loop"]) {
+      check(/\$0\.71/.test((await page.textContent(`[data-make-clip=${kind}]`)) ?? ""), `${kind} video shows its cost first (Kling 4.0, 5 s: $0.71)`);
+      await page.click(`[data-make-clip=${kind}]`);
+      await page.waitForSelector(`[data-clip=${kind}] video`, { timeout: 120_000 });
+    }
+    check(true, "the Opening and the Loop videos are made and shown");
+    await page.click("[data-view-big=clip-opening]");
+    await page.waitForSelector("[data-viewer-video]");
+    await page.click("[data-viewer-playpause]");
+    const t0 = await page.locator("[data-viewer-video]").evaluate((v: HTMLVideoElement) => v.currentTime);
+    await page.click("[data-viewer-frame-next]");
+    await page.waitForTimeout(300);
+    const t1 = await page.locator("[data-viewer-video]").evaluate((v: HTMLVideoElement) => v.currentTime);
+    check(t1 > t0, "a frame forward moves the video on");
+    await page.keyboard.press("Escape");
+
+    // Preview on card: the website's card with this bouquet, A and B side by side.
+    await page.click("[data-preview-card]");
+    await page.waitForSelector("[data-card-preview] [data-card-frame]");
+    const frame = page.frameLocator("[data-card-frame]").first();
+    await frame.locator(".g-flowers").first().waitFor({ state: "attached", timeout: 30_000 });
+    const data = JSON.parse((await frame.locator("script.bouquets").textContent()) ?? "{}");
+    check(String(data["winter-blue"]?.open ?? "").includes("/api/bouquets/winter-blue/file/"), "the card shows this bouquet's pictures from Lyric Studio");
+    check((await frame.locator("video.studio-clip").count()) === 2, "and its Opening and Loop videos");
+    await page.click("[data-card-compare]");
+    check((await page.locator("[data-card-frame]").count()) === 2, "Compare with… shows A and B side by side");
+    await page.waitForTimeout(1500);
+    await shot("6 Preview on card - A and B");
+    await page.goto(`${base}/bouquets/winter-blue`);
+    await page.waitForSelector("[data-bouquet-page=winter-blue]");
     await page.click("[data-bouquet-lock]");
     await page.waitForSelector("[data-bouquet-status=locked]");
     check(true, "Lock v1");
@@ -159,10 +217,19 @@ async function main() {
     await page.click("[data-week-save]");
     await page.waitForSelector("[data-week-editor]", { state: "detached" });
     check((await page.locator("[data-week]").count()) >= 2, "the week is saved");
+    const planned = await page.locator("[data-week-preview]").last().getAttribute("data-week-preview");
+    await page.click(`[data-week-preview="${planned}"]`);
+    await page.waitForSelector("[data-picker-preview] [data-card-frame]");
+    const picker = page.frameLocator("[data-card-frame]");
+    await picker.locator("fieldset.flowers").waitFor({ state: "attached", timeout: 30_000 });
+    const weekly = JSON.parse((await picker.locator("script.weekly").textContent()) ?? "{}");
+    check(weekly.weeks?.[0]?.b?.length >= 3, "Preview in the picker shows the collection as this week's");
+    check((await picker.locator("label.fl img[src*='/api/bouquets/']").count()) >= 3, "with the pictures from Lyric Studio");
 
     await browser.close();
   } finally {
     server.kill();
+    cardServer.close();
     rmSync(root, { recursive: true, force: true });
   }
   if (failures) throw new Error(`${failures} check(s) failed`);

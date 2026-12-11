@@ -3,14 +3,22 @@
 // A full-screen picture viewer: big picture, zoom (wheel, double-click, + / -), drag to look around, arrows between the
 // pictures, a strip of all of them, and Side by side (two pictures, zoomed and moved together, to compare detail).
 // Keys: ← → next / previous (in Side by side: the pane last clicked), S side by side, 0 fit, + / - zoom, Esc close.
-import { ChevronLeft, ChevronRight, Columns2, ExternalLink, Maximize, Minus, Plus, X } from "lucide-react";
+// Videos too (11 Dec 2026): play / pause (space), a frame back / forward (, and .), a scrub bar; in Side by side
+// "Play both" starts the two from the beginning together.
+import { ChevronLeft, ChevronRight, Columns2, ExternalLink, Maximize, Minus, Pause, Play, Plus, SkipBack, SkipForward, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { cn } from "@/lib/utils";
 
-export type ViewerItem = { key: string; src: string; label: string; note?: string; action?: { label: string; body: Record<string, unknown> } };
+export type ViewerItem = { key: string; src: string; label: string; note?: string; video?: boolean; poster?: string; action?: { label: string; body: Record<string, unknown> } };
 
 const MAX = 8;
+const FRAME = 1 / 30;
+function restart(v: HTMLVideoElement | null) {
+  if (!v) return;
+  v.currentTime = 0;
+  void v.play();
+}
 const clamp = (z: number) => Math.min(MAX, Math.max(1, z));
 
 export function PictureViewer({ items, start, split: startSplit = false, onClose, onAction }: { items: ViewerItem[]; start: number; split?: boolean; onClose: () => void; onAction?: (body: Record<string, unknown>) => void }) {
@@ -22,6 +30,19 @@ export function PictureViewer({ items, start, split: startSplit = false, onClose
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const stage = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number; px: number; py: number } | null>(null);
+  const videos = useRef<(HTMLVideoElement | null)[]>([null, null]);
+  const vid = useCallback((s: 0 | 1) => videos.current[s], []);
+  const playPause = useCallback((s: 0 | 1) => {
+    const v = vid(s);
+    if (v) void (v.paused ? v.play() : v.pause());
+  }, [vid]);
+  const frame = useCallback((s: 0 | 1, d: number) => {
+    const v = vid(s);
+    if (!v) return;
+    v.pause();
+    v.currentTime = Math.min(v.duration || 0, Math.max(0, v.currentTime + d * FRAME));
+  }, [vid]);
+  const playBoth = () => videos.current.forEach(restart);
 
   const step = useCallback((d: number, which?: 0 | 1) => setIdx((cur) => {
     const s = which ?? side;
@@ -57,6 +78,9 @@ export function PictureViewer({ items, start, split: startSplit = false, onClose
         setZoom(1);
         setPan({ x: 0, y: 0 });
       }
+      else if (e.key === " ") playPause(side);
+      else if (e.key === ",") frame(side, -1);
+      else if (e.key === ".") frame(side, 1);
       else if (e.key === "+" || e.key === "=") zoomAt(1.4);
       else if (e.key === "-") zoomAt(1 / 1.4);
       else return;
@@ -66,7 +90,7 @@ export function PictureViewer({ items, start, split: startSplit = false, onClose
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => (window.removeEventListener("keydown", key), void (document.body.style.overflow = overflow));
-  }, [onClose, step, zoomAt, toggleSplit]);
+  }, [onClose, step, zoomAt, toggleSplit, playPause, frame, side]);
 
   // The wheel zooms (a non-passive listener, so the page does not scroll behind).
   useEffect(() => {
@@ -93,6 +117,11 @@ export function PictureViewer({ items, start, split: startSplit = false, onClose
             {idx[side] + 1} / {n}
           </span>
         </span>
+        {split && shown(0).video && shown(1).video ? (
+          <button type="button" onClick={playBoth} className="flex items-center gap-1 rounded px-2 py-1 hover:bg-white/10" title="Start both videos together" data-viewer-play-both>
+            <Play className="size-4" /> Play both
+          </button>
+        ) : null}
         {n > 1 ? (
           <button type="button" onClick={toggleSplit} className={cn("flex items-center gap-1 rounded px-2 py-1 hover:bg-white/10", split && "bg-white/15")} title="Side by side (S)" data-viewer-split>
             <Columns2 className="size-4" /> Side by side
@@ -141,14 +170,31 @@ export function PictureViewer({ items, start, split: startSplit = false, onClose
                 else zoomAt(3, e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2));
               }}
             >
-              {/* eslint-disable-next-line @next/next/no-img-element -- the user's own picture, full size */}
-              <img
-                src={it.src}
-                alt={it.label}
-                draggable={false}
-                className="absolute inset-0 m-auto max-h-full max-w-full object-contain"
-                style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`, transformOrigin: "center", imageRendering: zoom >= 3 ? "pixelated" : "auto" }}
-              />
+              {it.video ? (
+                <video
+                  key={it.src}
+                  ref={(el) => void (videos.current[s] = el)}
+                  src={it.src}
+                  poster={it.poster}
+                  autoPlay
+                  loop
+                  muted
+                  playsInline
+                  className="absolute inset-0 m-auto max-h-full max-w-full object-contain"
+                  style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`, transformOrigin: "center" }}
+                  data-viewer-video
+                />
+              ) : (
+                // eslint-disable-next-line @next/next/no-img-element -- the user's own picture, full size
+                <img
+                  src={it.src}
+                  alt={it.label}
+                  draggable={false}
+                  className="absolute inset-0 m-auto max-h-full max-w-full object-contain"
+                  style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`, transformOrigin: "center", imageRendering: zoom >= 3 ? "pixelated" : "auto" }}
+                />
+              )}
+              {it.video ? <VideoBar get={() => vid(s)} src={it.src} onPlay={() => playPause(s)} onFrame={(d) => frame(s, d)} /> : null}
               {n > 1 ? (
                 <>
                   <button type="button" onClick={() => step(-1, s)} className="absolute top-1/2 left-2 -translate-y-1/2 rounded-full bg-black/50 p-2 hover:bg-black/80" title="Previous (←)" onDoubleClick={(e) => e.stopPropagation()} data-viewer-prev>
@@ -159,7 +205,7 @@ export function PictureViewer({ items, start, split: startSplit = false, onClose
                   </button>
                 </>
               ) : null}
-              <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-gradient-to-t from-black/70 to-transparent px-3 pt-8 pb-2 text-sm">
+              <div className="pointer-events-none absolute inset-x-0 top-0 flex items-end justify-between gap-2 bg-gradient-to-b from-black/70 to-transparent px-3 pt-2 pb-8 text-sm">
                 <span>
                   {it.label}
                   {it.note ? <span className="block text-xs text-white/60">{it.note}</span> : null}
@@ -185,12 +231,55 @@ export function PictureViewer({ items, start, split: startSplit = false, onClose
               onClick={() => setIdx((cur) => (side === 0 ? [i, cur[1]] : [cur[0], i]))}
               className={cn("h-16 w-14 shrink-0 overflow-hidden rounded border bg-[#1c1a1c]", i === idx[side] ? "border-white" : i === idx[side === 0 ? 1 : 0] && split ? "border-white/50" : "border-transparent opacity-60 hover:opacity-100")}
             >
-              {/* eslint-disable-next-line @next/next/no-img-element -- a small copy of the picture */}
-              <img src={it.src} alt="" className="size-full object-contain" loading="lazy" />
+              {/* eslint-disable-next-line @next/next/no-img-element -- a small copy of the picture (a video's first frame) */}
+              <img src={it.video ? (it.poster ?? "") : it.src} alt="" className="size-full object-contain" loading="lazy" />
             </button>
           ))}
         </div>
       ) : null}
+    </div>
+  );
+}
+
+// A video's controls: play / pause, a frame back and forward, the time and a scrub bar (polled, the video stays the
+// source of truth).
+function VideoBar({ get, src, onPlay, onFrame }: { get: () => HTMLVideoElement | null; src: string; onPlay: () => void; onFrame: (d: number) => void }) {
+  const [t, setT] = useState({ at: 0, len: 0, paused: false });
+  useEffect(() => {
+    const tick = setInterval(() => {
+      const v = get();
+      if (v) setT({ at: v.currentTime, len: v.duration || 0, paused: v.paused });
+    }, 100);
+    return () => clearInterval(tick);
+  }, [get, src]);
+  const stop = (e: React.SyntheticEvent) => e.stopPropagation();
+  return (
+    <div className="absolute inset-x-0 bottom-0 flex items-center gap-2 bg-gradient-to-t from-black/80 to-transparent px-3 pt-6 pb-2 text-xs" onPointerDown={stop} onDoubleClick={stop} data-viewer-videobar>
+      <button type="button" onClick={() => onFrame(-1)} className="rounded p-1 hover:bg-white/15" title="A frame back (,)">
+        <SkipBack className="size-4" />
+      </button>
+      <button type="button" onClick={onPlay} className="rounded p-1 hover:bg-white/15" title="Play / pause (space)" data-viewer-playpause>
+        {t.paused ? <Play className="size-4" /> : <Pause className="size-4" />}
+      </button>
+      <button type="button" onClick={() => onFrame(1)} className="rounded p-1 hover:bg-white/15" title="A frame forward (.)" data-viewer-frame-next>
+        <SkipForward className="size-4" />
+      </button>
+      <input
+        type="range"
+        min={0}
+        max={t.len || 1}
+        step={1 / 30}
+        value={t.at}
+        onChange={(e) => {
+          const v = get();
+          if (v) v.currentTime = Number(e.target.value);
+        }}
+        className="flex-1 accent-white"
+        aria-label="Position"
+      />
+      <span className="w-24 text-right tabular-nums" data-viewer-time>
+        {t.at.toFixed(2)} / {t.len.toFixed(2)} s
+      </span>
     </div>
   );
 }

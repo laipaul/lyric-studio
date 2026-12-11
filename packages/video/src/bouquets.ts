@@ -55,6 +55,36 @@ export function estimate(views: ViewId[], choice: ModelChoice, featured: boolean
   return { usd, pictures, models, lines };
 }
 
+// ---- videos (11 Dec 2026, Paul: "i need video too not static images") ----------------------------------------------
+// Image-to-video on WaveSpeed from the pack's pictures, with a first and a last frame. The clips are not part of Lock
+// (a locked version can still get clips) and are never sent to the website until Paul has seen them on the card.
+export const CLIPS = [
+  { id: "opening", label: "Opening", hint: "Wrapped to open: the moment the card is opened.", from: "closed", to: "open" },
+  { id: "loop", label: "Loop", hint: "The open bouquet breathing, ends where it starts: for the card and Reels.", from: "open", to: "open" },
+  { id: "held", label: "Held by the bride", hint: "The held picture in motion, for Reels.", from: "held", to: null },
+] as const;
+export type ClipKind = (typeof CLIPS)[number]["id"];
+export const isClipKind = (v: unknown): v is ClipKind => CLIPS.some((x) => x.id === v);
+// Prices: WaveSpeed's model pages, 11 Dec 2026 (720p). Kling 4.0 is the cheapest with a last frame.
+export const VIDEO_MODELS = {
+  kling: { id: "kling", label: "Kling 4.0", path: "kwaivgi/kling-v4.0/image-to-video", usdPerSecond: 0.1413 },
+  "seedance-flash": { id: "seedance-flash", label: "Seedance 2.5 Flash", path: "bytedance/seedance-2.5-flash/image-to-video", usdPerSecond: 0.216 },
+  seedance: { id: "seedance", label: "Seedance 2.5", path: "bytedance/seedance-2.5/image-to-video", usdPerSecond: 0.324 },
+} as const;
+export type VideoModelId = keyof typeof VIDEO_MODELS;
+export const isVideoModel = (v: unknown): v is VideoModelId => typeof v === "string" && Object.hasOwn(VIDEO_MODELS, v);
+export const CLIP_SECONDS = 5;
+export const clipCost = (model: VideoModelId, seconds = CLIP_SECONDS) => Math.round(VIDEO_MODELS[model].usdPerSecond * seconds * 100) / 100;
+export type Clip = { kind: ClipKind; k: number; model: VideoModelId; file: string; poster: string; seconds: number; at: string; usd: number; requestId?: string; prompt?: string; heldBy?: string };
+
+export function clipPrompt(kind: ClipKind, b: Pick<BouquetFile, "flowers">): string {
+  const flowers = b.flowers ? ` The bouquet: ${b.flowers}.` : "";
+  const rules = " Plain flat very dark charcoal background throughout, no text, no logo, no extra objects. Photorealistic, elegant, romantic, true colours, no flicker, no morphing of the flowers into other flowers.";
+  if (kind === "opening") return `A florist's hand-tied bouquet, wrapped in soft ivory tissue paper, gently and gracefully opens: the tissue unfolds and slips down, the flowers lift, breathe and open into the full bouquet of the last frame, the ivory silk ribbon settles. One slow continuous movement, locked-off camera, no hands, no people.${flowers}${rules}`;
+  if (kind === "loop") return `The bouquet stays in place while it gently breathes: petals and leaves stir in a faint breeze, the long ivory silk ribbon sways softly, a very slow subtle camera drift. Calm and seamless: the clip ends exactly as it starts. No hands, no people.${flowers}${rules}`;
+  return `The bride holds the bouquet close in front of her, breathes softly, a small natural sway, a gentle look down at the flowers and a slight smile, the ribbon moves a little. Slow, tender, cinematic, shallow depth of field, locked-off camera. She does not speak.${flowers} Photorealistic, true colours, no text.`;
+}
+
 // ---- the bouquet file -------------------------------------------------------------------------------------------
 
 export const SEASONS = ["any", "winter", "christmas", "new-year", "valentine", "spring", "summer", "autumn"] as const;
@@ -62,7 +92,7 @@ export type Season = (typeof SEASONS)[number];
 export const SEASON_LABEL: Record<Season, string> = { any: "Any time", winter: "Winter", christmas: "Christmas", "new-year": "New Year", valentine: "Valentine's", spring: "Spring", summer: "Summer", autumn: "Autumn" };
 
 export type Try = { view: ViewId; k: number; model: ModelId | "website" | "own"; file: string; at: string; usd: number; requestId?: string; prompt?: string; heldBy?: string; label?: string };
-export type Version = { n: number; status: "draft" | "locked"; created_at: string; locked_at?: string; tries: Try[]; chosen: Partial<Record<ViewId, number>> };
+export type Version = { n: number; status: "draft" | "locked"; created_at: string; locked_at?: string; tries: Try[]; chosen: Partial<Record<ViewId, number>>; clips?: Clip[]; chosenClips?: Partial<Record<ClipKind, number>> };
 export type Job = { status: "running" | "done" | "failed" | "interrupted"; label: string; current: string; started_at: string; finished_at?: string; error?: string; usd: number; pid: number };
 export type Stats = { sends?: number; previews?: number; updated_at?: string }; // filled later by the site's best-seller counts
 
