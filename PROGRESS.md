@@ -4,6 +4,12 @@
 
 _The most recent steps (keep about 5). Everything earlier, in full: docs/history.md._
 
+### Update button in the app (no more .cmd files) ✅ (to verify on the PC)
+Paul, 11 Dec 2026: "how would i remember all these cmds". The header shows **Update (N new)** when a newer Lyric Studio
+is on GitHub, with what is new; **Update now** does what Get Latest did (your changes kept, keys rescued, install,
+rebuild, restart) in its own window, and the page reloads by itself on the new version. Day to day: the desktop
+"Lyric Studio" shortcut to start it, and this button. Details: docs/launcher.md.
+
 ### Bouquets: "Don't use this video"; Animate all switched off ✅ (to verify on the PC)
 Paul, 11 Dec 2026: "how do i unselect the video of one of the bouquet". Under a video in use: "Don't use this
 video" (the card and Preview on card go back to the pictures' cross-fade; every take is kept, "use the newest again"

@@ -51,6 +51,8 @@ if not "%RUNNING%"=="%CODE%" (
 echo Lyric Studio is ready (commit %RUNCOMMIT%).
 
 :open
+rem The in-app Update button (LYRIC_NO_OPEN=1): the window that is already open reloads by itself.
+if "%LYRIC_NO_OPEN%"=="1" exit /b 0
 rem Edge's app mode gives Lyric Studio its own window (or use the installed app, see README).
 start "" msedge --app=http://localhost:3000
 exit /b 0

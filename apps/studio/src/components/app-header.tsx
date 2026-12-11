@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { TasksMenu } from "@/components/tasks-menu";
+import { UpdateButton } from "@/components/update-button";
 import { FeatureIcon, type Feature } from "@/lib/feature-icons";
 import { cn } from "@/lib/utils";
 
@@ -45,7 +46,10 @@ export function AppHeader() {
           );
         })}
       </nav>
-      <TasksMenu />
+      <div className="ml-auto flex items-center gap-2">
+        <UpdateButton />
+        <TasksMenu />
+      </div>
     </header>
   );
 }
