@@ -667,8 +667,9 @@ export async function runSharpen(wsDir: string, slug: string, deps: { painter?: 
     const b = readBouquet(wsDir, slug);
     const v = usable(b);
     const dir = versionDir(wsDir, slug, v.n);
-    for (const view of WEB_VIEWS) {
-      change(wsDir, slug, (x) => x.job && ((x.job.current = `${VIEWS.find((y) => y.id === view)!.label}: upscale and cutout`), (x.job.usd = spent)));
+    // The three pictures at the same time (each takes a few minutes, mostly waiting for WaveSpeed).
+    change(wsDir, slug, (x) => x.job && (x.job.current = "Wrapped, half-open and open: upscale and cutout"));
+    await Promise.all(WEB_VIEWS.map(async (view) => {
       const png = path.join(dir, `${view}.png`);
       const src = await onCharcoal(existsSync(png) ? png : path.join(dir, `${view}_cut.webp`), path.join(tmp, `${view}.jpg`));
       const big = path.join(tmp, `${view}-4k.png`);
@@ -683,7 +684,7 @@ export async function runSharpen(wsDir: string, slug: string, deps: { painter?: 
       if (existsSync(path.join(dir, `${view}_cut.webp`))) keepAside(dir, `${view}_cut.webp`);
       await webCut(cut, path.join(dir, `${view}_cut.webp`));
       if (view === "open") await thumb(path.join(dir, "open_cut.webp"), path.join(dir, "thumb.webp"));
-    }
+    }));
     change(wsDir, slug, (x) => {
       if (x.sentVersion === v.n) delete x.sentVersion; // the website has the older pictures: Send to website again
       if (x.job) Object.assign(x.job, { status: "done", current: "Done", finished_at: new Date().toISOString(), usd: Math.round(spent * 1000) / 1000 });
@@ -697,6 +698,7 @@ export async function runSharpen(wsDir: string, slug: string, deps: { painter?: 
 }
 // Every bouquet whose version in use has no sharp copies yet, one after another (the list page shows each running).
 let sharpeningAll = false;
+export const SHARPEN_AT_ONCE = 4;
 export const isSharpeningAll = () => sharpeningAll;
 export function sharpenAllPlan(ws: Workspace): { slugs: string[]; usd: number } {
   const slugs = listBouquets(ws).bouquets.filter((s) => {
@@ -710,14 +712,19 @@ export async function sharpenAll(wsDir: string, slugs: string[], env: NodeJS.Pro
   if (sharpeningAll) throw new Error("Sharp copies are already being made.");
   sharpeningAll = true;
   try {
-    for (const slug of slugs) {
-      try {
-        startSharpen(wsDir, slug, env);
-        await runSharpen(wsDir, slug, { env });
-      } catch {
-        // one that cannot be done (removed, running) is skipped; its card says why
+    // A few bouquets at a time (11 Dec 2026: one after another took about 5 minutes each).
+    const queue = [...slugs];
+    const worker = async () => {
+      for (let slug = queue.shift(); slug; slug = queue.shift()) {
+        try {
+          startSharpen(wsDir, slug, env);
+          await runSharpen(wsDir, slug, { env });
+        } catch {
+          // one that cannot be done (removed, running) is skipped; its card says why
+        }
       }
-    }
+    };
+    await Promise.all(Array.from({ length: SHARPEN_AT_ONCE }, worker));
   } finally {
     sharpeningAll = false;
   }

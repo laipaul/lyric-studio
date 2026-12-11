@@ -112,7 +112,7 @@ export function BouquetsList() {
             </Button>
             {/* Animate all is switched off (11 Dec 2026, Paul: "Stop the AI videos, we keep the original crossfade"). */}
             {data?.sharpen.count || data?.sharpen.running ? (
-              <Button size="sm" variant="secondary" disabled={!!busy || data.sharpen.running} onClick={() => void act("sharpen", { action: "sharpen-all" })} title="A 1620 × 1820 copy of the three website pictures for sharp phone screens (WaveSpeed upscaler and cutout), one bouquet after another; each shows in Tasks" data-sharpen-all>
+              <Button size="sm" variant="secondary" disabled={!!busy || data.sharpen.running} onClick={() => void act("sharpen", { action: "sharpen-all" })} title="A 1620 × 1820 copy of the three website pictures for sharp phone screens (WaveSpeed upscaler and cutout), four bouquets at a time; each shows in Tasks" data-sharpen-all>
                 <Sparkles /> {data.sharpen.running ? "Making sharp copies…" : `Sharp copies for ${data.sharpen.count} · ${money(data.sharpen.usd)}`}
               </Button>
             ) : null}
