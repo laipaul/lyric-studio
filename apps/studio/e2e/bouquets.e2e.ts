@@ -230,6 +230,14 @@ async function main() {
     check((await page.locator("[data-bouquet]").count()) === 1, "the With videos filter shows only it");
     await shot("7 Bouquets - badges and filters");
 
+    // A locked bouquet still gets its Reels pictures (close-up, held by the bride): they are not part of Lock.
+    await page.goto(`${base}/bouquets/red-rose`);
+    await page.waitForSelector("[data-bouquet-page=red-rose]");
+    check((await page.locator("[data-empty-view=held]").count()) === 1 && (await page.locator("a[href='/characters']:has-text('Lock a character first')").count()) === 1, "Held by the bride on a locked bouquet: clickable, says to lock a character first");
+    await page.click("[data-make-view=closeup]");
+    await page.waitForSelector("[data-view=closeup] img", { timeout: 60_000 });
+    check((await page.locator("[data-bouquet-status=locked]").count()) >= 1, "a close-up is made on the locked v1, which stays locked");
+
     // The song's bouquets (imported from the site's page) on Prepare → Assets.
     await page.goto(`${base}/songs/${id}?tab=assets`);
     await page.waitForSelector("[data-song-bouquets]");

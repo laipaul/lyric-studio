@@ -4,6 +4,11 @@
 
 _The most recent steps (keep about 5). Everything earlier, in full: docs/history.md._
 
+### Bouquets: Held by the bride and Close-up on a locked bouquet ✅ (to verify on the PC)
+Paul, 11 Dec 2026: "the held by the bride is not clickable". The Reels pictures (Close-up, Held by the bride) are not
+part of Lock, so a locked version can get them too (Make under each, the try picker, Use this one). An empty tile is
+clickable and points to the controls; with no locked character it links to Characters ("Lock a character first").
+
 ### Bouquets: videos side by side, in Tasks; sharp copies for phone screens ✅ (to verify on the PC)
 Paul, 11 Dec 2026: "do i have to wait for each panel"; "add it to the tasks like the others"; "when you try to see
 the bouquet enlarged the quality is a bit blurry".

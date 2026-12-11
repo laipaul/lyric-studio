@@ -492,8 +492,10 @@ export function startMake(ws: Workspace, slug: string, o: MakeOptions, env: Node
   const b = readBouquet(ws.dir, slug);
   if (b.job?.status === "running") throw new Error("A make is already running for this bouquet.");
   const v = latest(b);
-  if (v.status === "locked") throw new Error(`v${v.n} is locked: press New version to change it.`);
   const views = VIEWS.map((x) => x.id).filter((id) => o.views.includes(id));
+  // The Reels pictures (close-up, held by the bride) are not part of Lock: a locked version can still get them
+  // (11 Dec 2026, Paul: "the held by the bride is not clickable").
+  if (v.status === "locked" && views.some(isWebView)) throw new Error(`v${v.n} is locked: press New version to change its website pictures.`);
   if (!views.length) throw new Error("Choose what to make.");
   if (!views.includes("open") && views.some((x) => x !== "open") && !viewFile(ws.dir, slug, v, "open")) throw new Error("Make the open bouquet first: the other pictures are made from it.");
   if (views.includes("held") && !o.heldBy) throw new Error("Choose who holds the bouquet (a locked character).");
@@ -881,7 +883,7 @@ export function startChoose(ws: Workspace, slug: string, view: unknown, k: unkno
   if (!isView(view)) throw new Error("Unknown picture.");
   const b = readBouquet(ws.dir, slug);
   if (b.job?.status === "running") throw new Error("Wait until the make has finished.");
-  if (latest(b).status === "locked") throw new Error("This version is locked: press New version to change it.");
+  if (latest(b).status === "locked" && isWebView(view)) throw new Error("This version is locked: press New version to change its website pictures.");
   const painter = isWebView(view) ? painterFor(env) : stubPainter();
   running.add(slug);
   change(ws.dir, slug, (x) => (x.job = { status: "running", label: `Use another ${VIEWS.find((y) => y.id === view)!.label.toLowerCase()}`, current: "Starting", started_at: new Date().toISOString(), usd: 0, pid: process.pid }));

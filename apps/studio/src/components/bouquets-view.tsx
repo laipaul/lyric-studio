@@ -730,7 +730,7 @@ export function BouquetPage({ slug }: { slug: string }) {
         src: bouquetFile(slug, `v${v.n}/${t.file}`, stamp),
         label: `${x.label} · ${modelName(t)} · try ${t.k}${t.k === v.chosen[x.id] ? " (in use)" : ""}`,
         note: new Date(t.at).toLocaleString(),
-        action: editable && !running && t.k !== v.chosen[x.id] ? { label: "Use this one", body: { action: "choose", view: x.id, k: t.k } } : undefined,
+        action: (editable || (v.n === newest.n && (x.id === "held" || x.id === "closeup"))) && !running && t.k !== v.chosen[x.id] ? { label: "Use this one", body: { action: "choose", view: x.id, k: t.k } } : undefined,
       });
   }
   for (const c of v.clips ?? [])
@@ -927,6 +927,7 @@ export function BouquetPage({ slug }: { slug: string }) {
               const tries = v.tries.filter((t) => t.view === x.id);
               const chosen = v.chosen[x.id];
               const reels = x.id === "closeup" || x.id === "held";
+              const canMake = editable || (reels && v.n === newest.n); // the Reels pictures are not part of Lock
               return (
                 <div key={x.id} className="flex flex-col gap-1.5" data-view={x.id}>
                   <div className="flex items-center justify-between text-xs">
@@ -938,6 +939,11 @@ export function BouquetPage({ slug }: { slug: string }) {
                       <button type="button" className="size-full cursor-zoom-in" onClick={() => viewAt(`c-${x.id}`)} title="See it big" data-view-big={x.id}>
                         {/* eslint-disable-next-line @next/next/no-img-element -- the chosen picture */}
                         <img src={bouquetFile(slug, f.rel, stamp)} alt="" className={cn("size-full", f.cut ? "object-contain" : "object-cover")} />
+                      </button>
+                    ) : canMake ? (
+                      <button type="button" className="text-muted-foreground hover:text-foreground flex size-full flex-col items-center justify-center gap-1 p-2 text-center text-[11px]" onClick={() => document.querySelector<HTMLElement>(`[data-view="${x.id}"] select, [data-view="${x.id}"] [data-make-view]`)?.focus()} data-empty-view={x.id}>
+                        {x.hint}
+                        <span className="underline">{x.id === "held" ? "Choose who holds it below" : "Make it below"}</span>
                       </button>
                     ) : (
                       <span className="text-muted-foreground flex size-full items-center justify-center p-2 text-center text-[11px]">{x.hint}</span>
@@ -960,7 +966,7 @@ export function BouquetPage({ slug }: { slug: string }) {
                       ))}
                     </div>
                   ) : null}
-                  {editable ? (
+                  {canMake ? (
                     x.id === "held" ? (
                       <div className="flex flex-col gap-1">
                         <select aria-label="Held by" className={cn(field, "py-1 text-xs")} value={held} onChange={(e) => setHeldBy(e.target.value)} disabled={!d.characters.length}>
@@ -971,9 +977,14 @@ export function BouquetPage({ slug }: { slug: string }) {
                             </option>
                           ))}
                         </select>
-                        <Button size="sm" variant="secondary" disabled={!!busy || running || !hasOpen || !held || !d.keyReady} onClick={() => make(["held"])} data-make-view="held">
+                        <Button size="sm" variant="secondary" disabled={!!busy || running || !hasOpen || !held || !d.keyReady} onClick={() => make(["held"])} data-make-view="held" title={!d.characters.length ? "Lock a character on the Characters page first: the bride holding the bouquet is one of your locked characters" : !hasOpen ? "Make the open bouquet first" : "A locked character holding this bouquet, for Reels (also on a locked version: it is not a website picture)"}>
                           {f ? "Again" : "Make"} · {money(cost(["held"]).usd)}
                         </Button>
+                        {!d.characters.length ? (
+                          <Link href="/characters" className="text-brand text-[11px] underline">
+                            Lock a character first →
+                          </Link>
+                        ) : null}
                       </div>
                     ) : (
                       <Button size="sm" variant="secondary" disabled={!!busy || running || (x.id !== "open" && !hasOpen) || !d.keyReady} onClick={() => make([x.id])} data-make-view={x.id}>
