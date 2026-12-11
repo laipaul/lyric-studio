@@ -160,7 +160,8 @@ export function github(token: string, repo: string, f: Fetch = (...a) => globalT
 
 export function githubProblem(status: number, repo: string, text = ""): string {
   if (status === 401) return "GitHub refused the token: it is wrong or has expired. Make a new one (see the steps under the button) and put it in D:\\videomaker\\.env as WEBSITE_GITHUB_TOKEN, then restart Lyric Studio.";
-  if (status === 403 || status === 404) return `The token cannot write to ${repo}: give it access to that repository with Contents "Read and write" (GitHub → Settings → Developer settings → Fine-grained tokens), then try again.`;
+  if (status === 404) return `The token cannot see ${repo}: on GitHub open the token (Settings → Developer settings → Fine-grained tokens), set Repository access to "Only select repositories" with ${repo.split("/").pop()} (Resource owner ${repo.split("/")[0]}) and Contents to "Read and write", save, then try again (no restart needed).`;
+  if (status === 403) return `The token cannot write to ${repo}: give it Contents "Read and write" on that repository (GitHub → Settings → Developer settings → Fine-grained tokens), then try again.`;
   return `GitHub answered ${status}${text ? `: ${text.slice(0, 200)}` : ""}`;
 }
 
