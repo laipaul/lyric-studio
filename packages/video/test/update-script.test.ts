@@ -9,7 +9,7 @@ import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
 // @ts-expect-error -- a plain .mjs script
-import { keysToMove, rescueEnvExample, settings, updateArgs } from "../../../scripts/update.mjs";
+import { keysToMove, pullKeepingLocal, rescueEnvExample, settings, updateArgs } from "../../../scripts/update.mjs";
 
 const dirs: string[] = [];
 afterAll(() => dirs.forEach((d) => rmSync(d, { recursive: true, force: true })));
@@ -70,5 +70,64 @@ describe("Get Latest Lyric Studio.cmd (22 Nov 2026)", () => {
     expect(updateArgs(["--from", "lyric", "--copy-to", "origin"])).toEqual({ from: "lyric", copyTo: "origin" });
     expect(updateArgs([])).toEqual({ from: null, copyTo: null });
     expect(updateArgs(["--from", "--copy-to", "origin"])).toEqual({ from: null, copyTo: "origin" });
+  });
+});
+
+describe("files changed on this PC (11 Dec 2026)", () => {
+  // A GitHub copy (bare), the PC's clone, and a new version pushed from elsewhere.
+  function setup() {
+    const up = mkdtempSync(path.join(os.tmpdir(), "lyric-up-"));
+    dirs.push(up);
+    git(up, "init", "-q", "--bare", "-b", "main");
+    const pc = repo("A=1\n");
+    writeFileSync(path.join(pc, "app.ts"), "one\ntwo\nthree\n");
+    git(pc, "add", ".");
+    git(pc, "commit", "-qm", "app");
+    git(pc, "branch", "-M", "main");
+    git(pc, "remote", "add", "origin", up);
+    git(pc, "push", "-q", "origin", "main");
+    git(pc, "branch", "--set-upstream-to=origin/main");
+    const other = mkdtempSync(path.join(os.tmpdir(), "lyric-other-"));
+    dirs.push(other);
+    git(other, "clone", "-q", up, ".");
+    git(other, "config", "user.email", "t@t");
+    git(other, "config", "user.name", "t");
+    return { pc, other };
+  }
+  const push = (other: string, file: string, text: string) => {
+    writeFileSync(path.join(other, file), text);
+    git(other, "add", ".");
+    git(other, "commit", "-qm", "new");
+    git(other, "push", "-q", "origin", "main");
+  };
+  it("put aside, the new version pulled, and put back on top (untracked files too); nothing committed", () => {
+    const { pc, other } = setup();
+    push(other, "new.ts", "new\n");
+    writeFileSync(path.join(pc, "app.ts"), "one\ntwo\nthree\nmine\n");
+    writeFileSync(path.join(pc, "mine.ts"), "x\n");
+    const r = pullKeepingLocal(pc, ["pull", "--ff-only"]);
+    expect(r.ok).toBe(true);
+    expect(r.said.join(" ")).toMatch(/back on top/);
+    expect(existsSync(path.join(pc, "new.ts"))).toBe(true);
+    expect(readFileSync(path.join(pc, "app.ts"), "utf8")).toContain("mine");
+    expect(existsSync(path.join(pc, "mine.ts"))).toBe(true);
+    expect(git(pc, "stash", "list")).toBe("");
+    expect(git(pc, "log", "--oneline").trim().split("\n")).toHaveLength(3);
+  });
+  it("a clash: the new version is installed, the PC's changes stay whole in the stash", () => {
+    const { pc, other } = setup();
+    push(other, "app.ts", "one\nTWO\nthree\n");
+    writeFileSync(path.join(pc, "app.ts"), "one\nmy two\nthree\n");
+    const r = pullKeepingLocal(pc, ["pull", "--ff-only"], new Date("2026-12-11T18:00:00Z"));
+    expect(r.ok).toBe(true);
+    expect(r.kept).toBe("Kept by the update 2026-12-11 18:00");
+    expect(readFileSync(path.join(pc, "app.ts"), "utf8")).toBe("one\nTWO\nthree\n");
+    expect(git(pc, "stash", "list")).toContain("Kept by the update 2026-12-11 18:00");
+    expect(git(pc, "stash", "show", "-p")).toContain("my two");
+  });
+  it("nothing changed here: a plain pull", () => {
+    const { pc, other } = setup();
+    push(other, "new.ts", "new\n");
+    expect(pullKeepingLocal(pc, ["pull", "--ff-only"])).toEqual({ ok: true, said: [] });
   });
 });

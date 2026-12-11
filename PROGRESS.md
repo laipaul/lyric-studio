@@ -4,6 +4,13 @@
 
 _The most recent steps (keep about 5). Everything earlier, in full: docs/history.md._
 
+### Get Latest keeps changes made on this PC ✅ (to verify on the PC)
+11 Dec 2026: Get Latest stopped because three app files had been changed on the PC (the release date work of 9 Dec,
+never sent to GitHub). Now scripts/update.mjs puts the PC's changes aside (git stash, new files too), gets the new
+version and puts them back on top. If they clash, the new version is installed and the changes stay whole in
+"git stash list" ("Kept by the update <date>") for Claude to bring back. Nothing is committed or lost.
+Test: packages/video/test/update-script.test.ts.
+
 ### Bouquets: a card per bouquet, the weekly collections, Send to website ✅ (to verify on the PC; needs WAVESPEED_API_KEY to paint, WEBSITE_GITHUB_TOKEN to send)
 Paul, 11 Dec 2026: "add that in videomaker as Bouquets like characters"; "I like everything in one place to manage";
 "build everything there and exportable to my website"; "keep the website lean"; "like characters same principle, a

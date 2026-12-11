@@ -5,7 +5,7 @@
 //      does not have) is moved into .env (the file the app reads, never sent to GitHub) unless .env already has it.
 //      Other settings are NOT moved (.env.example is never read by the app, so moving them would change how it runs).
 //      The edited file is kept as .env.example.mine-<date> (ignored by git), and .env.example is put back as GitHub has it.
-//   2. git pull --ff-only (other files changed on this PC: it stops and says which, nothing is lost).
+//   2. git pull --ff-only; files changed on this PC are put aside first and put back after (pullKeepingLocal).
 //   3. pnpm install, then Start Lyric Studio.cmd (it rebuilds the new code and restarts the app).
 // Nothing is ever committed from here. "Get Latest Lyric Studio.cmd" (22 Nov 2026) runs it with --from lyric --copy-to
 // origin: the newest code comes from the lyric-studio copy on GitHub (where Claude pushes), and once it is here it is
@@ -80,6 +80,38 @@ export function rescueEnvExample(cwd = ROOT, now = new Date()) {
   return said;
 }
 
+// Step 2 (11 Dec 2026: an update stopped on code changed on the PC by an earlier session, the release date): the PC's
+// own changes are put aside (git stash, untracked files too), the new version is pulled, and the changes are put back
+// on top. When they clash with the new version, the new version stays, and the changes stay safe in the stash (named,
+// with the date) for Claude to bring back. Nothing is ever lost or committed. Returns what it said and whether it worked.
+export function pullKeepingLocal(cwd = ROOT, pullArgs = ["pull", "--ff-only"], now = new Date()) {
+  const said = [];
+  const changed = git(["status", "--porcelain"], cwd).trim();
+  const name = `Kept by the update ${now.toISOString().slice(0, 16).replace("T", " ")}`;
+  if (changed) {
+    git(["stash", "push", "--include-untracked", "-m", name], cwd);
+    said.push(`Files changed on this PC were put aside first ("${name}"):\n${changed}`);
+  }
+  try {
+    git(pullArgs, cwd);
+  } catch (e) {
+    if (changed) git(["stash", "pop"], cwd);
+    said.push(`git could not get the new version: ${String(e.stderr || e.message).trim().split("\n").slice(-3).join(" ")}`);
+    return { ok: false, said };
+  }
+  if (!changed) return { ok: true, said };
+  try {
+    git(["stash", "pop"], cwd);
+    said.push("They are back on top of the new version.");
+    return { ok: true, said };
+  } catch {
+    const clash = git(["diff", "--name-only", "--diff-filter=U"], cwd).trim();
+    git(["reset", "--hard", "HEAD"], cwd); // the new version as GitHub has it; the PC's changes stay whole in the stash
+    said.push(`They clash with the new version${clash ? ` in:\n${clash}` : ""}\nThe new version is installed, and your changes are kept safe in "git stash list" as "${name}". Send this window to Claude to bring them back.`);
+    return { ok: true, said, kept: name };
+  }
+}
+
 export const LYRIC_REPO = "https://github.com/laipaul/lyric-studio.git";
 
 // --from <remote> (pull from it, its main branch) and --copy-to <remote> (push main there afterwards). Pure.
@@ -106,13 +138,10 @@ async function main() {
       run("git", ["remote", "add", "lyric", LYRIC_REPO]); // the first time on this PC
     }
   }
-  try {
-    run("git", from ? ["pull", "--ff-only", from, "main"] : ["pull", "--ff-only"]);
-  } catch {
-    const files = git(["status", "--porcelain"], ROOT).trim();
-    console.log("\nThe update stopped: files of the app were changed on this PC, and git will not overwrite them (nothing is lost).");
-    if (files) console.log(`Changed files:\n${files}`);
-    console.log('Send this window to Claude, or put a file back as GitHub has it with:  git checkout -- "<file>"');
+  const pulled = pullKeepingLocal(ROOT, from ? ["pull", "--ff-only", from, "main"] : ["pull", "--ff-only"]);
+  for (const line of pulled.said) console.log(`\n${line}`);
+  if (!pulled.ok) {
+    console.log("\nThe update stopped (nothing is lost). Send this window to Claude.");
     process.exit(1);
   }
   if (copyTo) {
