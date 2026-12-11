@@ -4,6 +4,12 @@
 
 _The most recent steps (keep about 5). Everything earlier, in full: docs/history.md._
 
+### Bouquets: Send to website includes the sharp copies ✅ (to verify on the PC)
+Paul, 11 Dec 2026: "Stop the AI videos, we keep the original crossfade, just sharpen the bouquet picture". Send to
+website now also sends each sharp copy next to its picture as "<name>@2x.webp" (public/media/card); the website uses
+it as the 2x source on high-resolution screens (site change ready, live after Paul's OK). The video tools stay in
+Lyric Studio but nothing sends videos to the site.
+
 ### Bouquets: a natural Opening (the paper falls away, no shrinking) ✅ (to verify on the PC)
 Paul, 11 Dec 2026: "the paper disappears like shrinking, so unnatural"; "the opening is fine with little animation,
 just to see the flowers move a little, just to feel real". The Opening video now:

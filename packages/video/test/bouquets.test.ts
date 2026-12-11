@@ -201,12 +201,18 @@ describe("the cards", () => {
     expect(preview.notReady).toContain("Gone soon");
     expect(preview.songs).toEqual(["Wedding Day"]);
     expect(calls.some((c) => c.method === "POST")).toBe(false);
+    // A sharp copy goes next to its picture as "@2x" (the site uses it for high-resolution screens).
+    const wb = readBouquet(ws.dir, "winter-blue");
+    const wv = wb.versions.find((x) => x.status === "locked") ?? wb.versions[0];
+    writeFileSync(path.join(ws.dir, "bouquets", "winter-blue", `v${wv.n}`, "open_cut2x.webp"), "sharp");
     const r = await sendToWebsite(ws, {}, { fetch: fake, env });
     expect(r.status).toBe("sent");
     const treeCall = calls.find((c) => c.method === "POST" && c.url.endsWith("/git/trees"))!;
     const paths = (treeCall.body!.tree as { path: string }[]).map((t) => t.path);
     expect(paths).toContain("public/media/card/bouquet-red-half.webp"); // the site's own name kept
     expect(paths).toContain("public/media/card/winter-blue-open.webp");
+    expect(paths).toContain("public/media/card/winter-blue-open@2x.webp");
+    expect(paths).not.toContain("public/media/card/winter-blue-half@2x.webp");
     expect(paths).toContain("content/weekly/2026-12-21.json");
     expect(paths).toContain("content/songs/wedding-day.json");
   });

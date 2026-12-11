@@ -1257,6 +1257,11 @@ export async function sendToWebsite(ws: Workspace, o: { preview?: boolean } = {}
     const at = (k: keyof typeof names) => (typeof existing?.[k] === "string" && String(existing[k]).startsWith("/media/card/") ? String(existing[k]) : `/media/card/${names[k]}`);
     let pics = 0;
     for (const view of WEB_VIEWS) if (put(`public${at(view)}`, readFileSync(path.join(dir, `${view}_cut.webp`)))) pics++;
+    // The sharp copies go next to them as "<name>@2x.webp": the site uses them for high-resolution screens.
+    for (const view of WEB_VIEWS) {
+      const x2 = path.join(dir, `${view}_cut2x.webp`);
+      if (existsSync(x2) && put(`public${at(view).replace(/\.webp$/, "@2x.webp")}`, readFileSync(x2))) pics++;
+    }
     if (existsSync(path.join(dir, "thumb.webp")) && put(`public${at("thumb")}`, readFileSync(path.join(dir, "thumb.webp")))) pics++;
     const json = siteBouquet(b, existing);
     for (const k of [...WEB_VIEWS, "thumb"] as const) json[k] = at(k);
