@@ -113,3 +113,55 @@ export function matchesSong(artist: string, title: string, slug: string, j: Reco
   if (typeof src === "string") return src.toLowerCase() === `${artist}/${title}`.toLowerCase();
   return fileSlug === slug || j.slug === slug;
 }
+
+// ---- Ask Jen (12 Dec 2026, Paul: "link that into Stories") ------------------------------------------------------
+// Jen (ChatGPT, OPENAI_API_KEY, the same as Sound Check) suggests a story from Paul's inspiration sentence and the
+// lyrics, or critiques the story written. Paul's editorial rules (12 Dec 2026) are part of the prompt; the hard one:
+// nothing about Paul beyond his sentence and the lyrics.
+export type JenMode = "suggest" | "critique";
+export type JenAnswer = { mode: JenMode; at: string; model: string; text: string };
+export type JenInput = {
+  mode: JenMode;
+  kind: "song" | "ep";
+  title: string;
+  ep?: string | null;
+  inspiration: string;
+  story: string;
+  lyrics?: string | null; // a song's lyrics
+  songs?: { title: string; inspiration: string; lyrics?: string | null }[]; // an EP's songs, in order
+};
+
+export const STORY_RULES = [
+  "Write in the first person, in the songwriter's voice (Paul, who writes as Life Lyrics).",
+  "80 to 150 words for a song (an EP may be a little longer).",
+  "Open with an observation, a memory, a question or the original inspiration; do not start with \"I wanted to\".",
+  "Explain the creative decisions behind the song where the material shows them (its structure, its point of view).",
+  "Include at least one concrete, everyday detail taken from the lyrics.",
+  "For an EP: the personal why behind it, not a track-by-track synopsis.",
+  "End with one carefully chosen line quoted WORD FOR WORD from the lyrics, on its own paragraph starting with \"> \".",
+  "No promotional or search-engine language, no track numbers, no genre labels in the story.",
+  "NEVER invent experiences, memories, people, places or intentions that are not in Paul's sentence or the lyrics. Keep what Paul experienced apart from what he imagined.",
+  "Each song is the centre of its own world: the story is about the song and the people in it, not about the artist's career.",
+];
+
+const strip = (lyrics: string | null | undefined) => (lyrics ?? "").replace(/\r/g, "").split("\n").map((l) => l.replace(/^\*\s*/, "")).join("\n").trim();
+
+export function jenStoryPrompt(i: JenInput): { system: string; user: string } {
+  const system = "You are Jen, the artistic director of the music artist Life Lyrics (songwriter Paul). Life Lyrics writes cinematic love songs: brides, flowers, love. You are warm, honest and precise, and you write in plain words.";
+  const what = i.kind === "ep" ? `the EP "${i.title}"` : `the song "${i.title}"${i.ep ? ` (from the EP ${i.ep})` : ""}`;
+  const out: string[] = [];
+  if (i.mode === "suggest") out.push(`Please write the story behind ${what} for its page on lifelyricsmusic.com. Answer with the story only, ready to paste: paragraphs separated by an empty line, no title, no notes before or after.`);
+  else out.push(`Please critique the story behind ${what} written below, as its artistic director. Say what works, what does not, and give concrete line-level suggestions. Check it against the rules, and flag anything that is not supported by Paul's sentence or the lyrics (invented facts). If a rewrite helps, give it at the end under "Suggested version:".`);
+  out.push(`\nTHE RULES\n${STORY_RULES.map((r) => `- ${r}`).join("\n")}`);
+  out.push(`\nPAUL'S INSPIRATION (his own words, the only facts about him you may use)\n${i.inspiration.trim() || "(none given: write only from the lyrics, and say nothing about Paul)"}`);
+  if (i.kind === "song") out.push(`\nLYRICS\n${strip(i.lyrics) || "(no lyrics in Lyric Studio)"}`);
+  else for (const s of i.songs ?? []) out.push(`\nSONG: ${s.title}\nPaul's inspiration: ${s.inspiration.trim() || "(none)"}\n${strip(s.lyrics) || "(no lyrics)"}`);
+  if (i.mode === "critique") out.push(`\nTHE STORY AS WRITTEN\n${i.story.trim()}`);
+  else if (i.story.trim()) out.push(`\nTHE CURRENT STORY (for reference; write a better one)\n${i.story.trim()}`);
+  return { system, user: out.join("\n") };
+}
+
+// The story out of Jen's answer: fences and a leading title dropped.
+export function storyFromAnswer(text: string): string {
+  return text.replace(/^```[a-z]*\n?|```$/g, "").replace(/^#+ .*\n+/, "").trim();
+}

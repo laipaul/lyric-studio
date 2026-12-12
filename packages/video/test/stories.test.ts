@@ -1,7 +1,7 @@
 // Stories (12 Dec 2026): the pure rules for the inspiration, the story and its status.
 import { describe, expect, it } from "vitest";
 
-import { applyToSite, emptyStory, fromSite, matchesRelease, matchesSong, mergeImport, storyHash, storyState } from "../src/stories";
+import { applyToSite, emptyStory, fromSite, jenStoryPrompt, storyFromAnswer, matchesRelease, matchesSong, mergeImport, storyHash, storyState } from "../src/stories";
 
 describe("stories (pure)", () => {
   it("import fills only what is empty here, and the status comes with the story", () => {
@@ -32,5 +32,17 @@ describe("stories (pure)", () => {
     expect(matchesRelease("Perfect Day (The Wedding EP)", { title: "Perfect Day", match: "Perfect Day (The Wedding EP)" })).toBe(true);
     expect(matchesRelease("In The Mood For Life", { title: "In The Mood For Life", match: "" })).toBe(true);
     expect(matchesRelease("", { title: "" })).toBe(false);
+  });
+  it("Ask Jen: the rules, Paul's sentence as the only facts, the lyrics without hook marks", () => {
+    const p = jenStoryPrompt({ mode: "suggest", kind: "song", title: "Just Your Hand", ep: "Perfect Day", inspiration: "Expressing the love before the I do.", story: "", lyrics: "* I don't need castles\nI don't need gold" });
+    expect(p.user).toContain("NEVER invent experiences");
+    expect(p.user).toContain("PAUL'S INSPIRATION (his own words, the only facts about him you may use)\nExpressing the love before the I do.");
+    expect(p.user).toContain("LYRICS\nI don't need castles\nI don't need gold");
+    expect(p.user).toContain("Answer with the story only");
+    const c = jenStoryPrompt({ mode: "critique", kind: "ep", title: "Perfect Day", inspiration: "", story: "My story", songs: [{ title: "Wedding Day", inspiration: "The morning", lyrics: "la" }] });
+    expect(c.user).toContain("(none given: write only from the lyrics, and say nothing about Paul)");
+    expect(c.user).toContain("SONG: Wedding Day\nPaul's inspiration: The morning");
+    expect(c.user).toContain("THE STORY AS WRITTEN\nMy story");
+    expect(storyFromAnswer("```\n# Title\n\nStory.\n\n> Line\n```")).toBe("Story.\n\n> Line");
   });
 });

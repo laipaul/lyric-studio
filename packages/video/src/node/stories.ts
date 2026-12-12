@@ -11,11 +11,13 @@ import path from "node:path";
 
 import { absPath, project as projectTable, safeName, type Workspace } from "@lyric/db";
 
-import { applyToSite, asStatus, cleanPatch, emptyStory, fromSite, hasStory, matchesRelease, matchesSong, mergeImport, storyHash, storyState, type StoryState, type StoryText } from "../stories";
+import { titleKey } from "../soundcheck";
+import { applyToSite, asStatus, cleanPatch, emptyStory, fromSite, hasStory, jenStoryPrompt, matchesRelease, matchesSong, mergeImport, storyHash, storyState, type JenAnswer, type JenMode, type StoryState, type StoryText } from "../stories";
 import { slugify } from "../website";
 import { githubSite } from "./bouquets";
 import { songEp } from "./project-settings";
-import { isRemovedSong } from "./song-folder";
+import { openaiKey, pickOpenAiModel, readCatalog, readSongReviews } from "./soundcheck";
+import { isRemovedSong, songPathsById } from "./song-folder";
 import { github, readWebsiteFile, websiteConfig, writeWebsiteFile } from "./website";
 
 const DIR = "stories";
@@ -23,7 +25,7 @@ const EPS = "eps";
 const SITE_SONGS = "content/songs";
 const SITE_RELEASES = "content/releases";
 
-type Saved = { inspiration?: string; story?: string; storyStatus?: string; storySent?: string; sitePages?: string[] };
+type Saved = { inspiration?: string; story?: string; storyStatus?: string; storySent?: string; sitePages?: string[]; storyJen?: JenAnswer };
 type EpFile = Saved & { ep: string };
 type Library = { lastImport?: { at: string; summary: string }; lastSend?: { at: string; summary: string; commitUrl: string | null } };
 
@@ -56,8 +58,10 @@ function writeEp(ws: Workspace, ep: string, change: Partial<EpFile>): EpFile {
 
 // ---- the page --------------------------------------------------------------------------------------------------
 
-type Row = StoryText & { state: StoryState; sitePages: string[] | null };
-export type StorySong = Row & { id: string; title: string; ep: string | null };
+type Row = StoryText & { state: StoryState; sitePages: string[] | null; jen: JenAnswer | null };
+// The song's notes from Sound Check (packages/video/src/node/soundcheck.ts), read only.
+export type SoundCheckNotes = { key: string; reviews: { reviewer: string; date: string; basis: string; summary: string }[] };
+export type StorySong = Row & { id: string; title: string; ep: string | null; soundCheck: SoundCheckNotes | null };
 export type StoryEp = Row & { ep: string; songs: string[] };
 export type StoriesPage = { artist: string; ready: boolean; eps: StoryEp[]; songs: StorySong[]; lastImport: Library["lastImport"] | null; lastSend: Library["lastSend"] | null };
 
@@ -71,12 +75,30 @@ function artistSongs(ws: Workspace, artist: string) {
 const row = (s: Saved): Row => {
   const t = textOf(s);
   const pages = Array.isArray(s.sitePages) ? s.sitePages : null;
-  return { ...t, sitePages: pages, state: storyState(t, { onSite: pages ? pages.length > 0 : null, sentHash: s.storySent }) };
+  return { ...t, sitePages: pages, jen: s.storyJen ?? null, state: storyState(t, { onSite: pages ? pages.length > 0 : null, sentHash: s.storySent }) };
 };
+
+// Sound Check's catalog row for a song: the Master folder whose title matches (titleKey, as Sound Check does).
+function soundCheckNotes(ws: Workspace): (title: string) => SoundCheckNotes | null {
+  let rows: { key: string; folder: string }[] = [];
+  try {
+    rows = readCatalog(ws).rows;
+  } catch {
+    return () => null;
+  }
+  const byTitle = new Map(rows.map((r) => [titleKey(r.folder), r.key]));
+  return (title) => {
+    const key = byTitle.get(titleKey(title));
+    if (!key) return null;
+    const reviews = readSongReviews(ws, key).reviews.map((r) => ({ reviewer: r.reviewer, date: r.date, basis: r.basis, summary: (r.summary ?? "").trim() })).filter((r) => r.summary);
+    return { key, reviews };
+  };
+}
 
 export function storiesPage(ws: Workspace, env: NodeJS.ProcessEnv = process.env): StoriesPage {
   const cfg = websiteConfig(env);
-  const songs = artistSongs(ws, cfg.artist).map((s) => ({ ...s, ...row(readWebsiteFile(ws, s.id)) }));
+  const notes = soundCheckNotes(ws);
+  const songs = artistSongs(ws, cfg.artist).map((s) => ({ ...s, ...row(readWebsiteFile(ws, s.id)), soundCheck: notes(s.title) }));
   const names = [...new Set(songs.map((s) => s.ep).filter((e): e is string => !!e))];
   // EPs written here whose songs are gone stay listed.
   if (existsSync(path.join(root(ws), EPS))) for (const f of readdirSync(path.join(root(ws), EPS)).filter((f) => f.endsWith(".json"))) {
@@ -217,6 +239,55 @@ export async function sendStories(ws: Workspace, o: { preview?: boolean } = {}, 
   const summary = `Sent ${what}. Live on the website in about a minute.${noPage}`;
   writeLibrary(ws, { lastSend: { at: new Date().toISOString(), summary, commitUrl } });
   return { ...out, status: "sent", summary, commitUrl };
+}
+
+// ---- Ask Jen ---------------------------------------------------------------------------------------------------
+
+const songLyrics = (ws: Workspace, id: string): string | null => {
+  try {
+    const f = songPathsById(ws, id).lyricsTxt;
+    return existsSync(f) ? readFileSync(f, "utf8") : null;
+  } catch {
+    return null;
+  }
+};
+
+// Jen suggests a story (from the inspiration and the lyrics) or critiques the one written. Her answer is kept with the
+// song or EP (storyJen) and shown under the story; it never replaces the story by itself ("Use as the story" does).
+export async function askJenStory(ws: Workspace, target: { kind: "song"; id: string } | { kind: "ep"; ep: string }, mode: JenMode, deps: { env?: NodeJS.ProcessEnv; fetch?: typeof fetch; now?: () => Date } = {}): Promise<JenAnswer> {
+  const env = deps.env ?? process.env;
+  const f = deps.fetch ?? ((...a: Parameters<typeof fetch>) => globalThis.fetch(...a));
+  const apiKey = env.OPENAI_API_KEY?.trim() || openaiKey();
+  if (!apiKey) throw new Error("No OPENAI_API_KEY in D:\\videomaker\\.env (the same key as Sound Check's Ask Jen): add it, then restart Lyric Studio.");
+  const cfg = websiteConfig(env);
+  const songs = artistSongs(ws, cfg.artist);
+  let input;
+  if (target.kind === "song") {
+    const s = songs.find((x) => x.id === target.id);
+    if (!s) throw new Error("Song not found");
+    const t = textOf(readWebsiteFile(ws, s.id));
+    input = { mode, kind: "song" as const, title: s.title, ep: s.ep, inspiration: t.inspiration, story: t.story, lyrics: songLyrics(ws, s.id) };
+  } else {
+    const t = textOf(readEp(ws, target.ep));
+    const list = songs.filter((s) => s.ep === target.ep).map((s) => ({ title: s.title, inspiration: textOf(readWebsiteFile(ws, s.id)).inspiration, lyrics: songLyrics(ws, s.id) }));
+    input = { mode, kind: "ep" as const, title: target.ep, inspiration: t.inspiration, story: t.story, songs: list };
+  }
+  if (mode === "critique" && !input.story.trim()) throw new Error("There is no story yet to critique: ask Jen to suggest one first.");
+  const prompt = jenStoryPrompt(input);
+  const model = env.OPENAI_JEN_MODEL?.trim() || (await pickOpenAiModel(apiKey, f));
+  const r = await f("https://api.openai.com/v1/chat/completions", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ model, messages: [{ role: "system", content: prompt.system }, { role: "user", content: prompt.user }] }),
+  });
+  const d = (await r.json()) as { choices?: { message?: { content?: string } }[]; error?: { message?: string } };
+  if (d.error?.message) throw new Error(`OpenAI: ${d.error.message}`);
+  const text = d.choices?.[0]?.message?.content?.trim() ?? "";
+  if (!text) throw new Error("Jen gave no answer. Try again.");
+  const answer: JenAnswer = { mode, at: (deps.now?.() ?? new Date()).toISOString(), model, text };
+  if (target.kind === "song") writeWebsiteFile(ws, target.id, { storyJen: answer });
+  else writeEp(ws, target.ep, { storyJen: answer });
+  return answer;
 }
 
 export { emptyStory };

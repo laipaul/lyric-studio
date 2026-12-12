@@ -2,7 +2,8 @@
 // and the last import / send. POST (JSON) { action, ... } answers with the same page:
 //   save-song { id, inspiration?, story?, storyStatus? } · save-ep { ep, inspiration?, story?, storyStatus? }
 //   import (the website's stories fill what is empty here) · send { preview? } (Send to website, one commit)
-import { importStories, saveEpStory, saveSongStory, sendStories, storiesPage } from "@lyric/video/stories-node";
+//   jen { mode: suggest | critique, id (a song) | ep } (Ask Jen: her answer is kept with the song or EP)
+import { askJenStory, importStories, saveEpStory, saveSongStory, sendStories, storiesPage } from "@lyric/video/stories-node";
 
 import { withWorkspace, withWorkspaceAsync } from "@/lib/workspace";
 
@@ -34,6 +35,12 @@ export async function POST(request: Request) {
       case "send": {
         const send = await withWorkspaceAsync((ws) => sendStories(ws, { preview: !!body.preview }));
         return Response.json({ ...page(), send });
+      }
+      case "jen": {
+        const mode = body.mode === "critique" ? "critique" : "suggest";
+        const target = typeof body.ep === "string" && body.ep ? { kind: "ep" as const, ep: body.ep } : { kind: "song" as const, id: String(body.id ?? "") };
+        await withWorkspaceAsync((ws) => askJenStory(ws, target, mode));
+        return Response.json(page());
       }
       default:
         return fail(new Error(`Unknown action: ${String(body.action)}`));

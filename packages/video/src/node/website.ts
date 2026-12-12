@@ -59,6 +59,7 @@ export type WebsiteFile = {
   storyStatus?: string;
   storySent?: string;
   sitePages?: string[];
+  storyJen?: { mode: "suggest" | "critique"; at: string; model: string; text: string }; // Ask Jen's last answer in Stories
   behindTheScenes?: string;
   sent?: LastSent;
   last?: { at: string; summary: string; commitUrl: string | null; pageUrl: string };

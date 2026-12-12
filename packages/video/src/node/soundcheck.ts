@@ -478,7 +478,7 @@ export const startGeminiListen = (ws: Workspace, key: string) => inBackground(ws
 
 export const openaiKey = () => process.env.OPENAI_API_KEY?.trim() || null;
 
-async function pickOpenAiModel(key: string, fetchImpl: typeof fetch): Promise<string> {
+export async function pickOpenAiModel(key: string, fetchImpl: typeof fetch): Promise<string> {
   const fixed = process.env.OPENAI_JEN_MODEL?.trim();
   if (fixed) return fixed;
   try {

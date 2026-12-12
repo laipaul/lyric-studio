@@ -20,7 +20,9 @@ Paul, 12 Dec 2026: "the stories ... managed from lyric studio please", "a new se
 Top menu **Stories**: each EP's story, then its songs, then singles. Open one to write the **Inspiration** (one
 sentence), the **story**, and its **status** (Suggestion from Claude = hidden on the website · Draft · Final).
 **Import from website** brings the stories already on the site (fills only what is empty here); **Send to website**
-sends every changed story in one commit. Publish no longer sends the story (it links to Stories). Tests:
+sends every changed story in one commit. Publish no longer sends the story (it links to Stories). Under each story:
+**Ask Jen** (Suggest a story / Critique this story, from your sentence and the lyrics only; "Use as the story") and the
+song's **Sound Check notes**. Tests:
 packages/video/test/stories.test.ts, website.test.ts "Stories", apps/studio/e2e/stories.e2e.ts.
 
 ### Update button in the app (no more .cmd files) ✅ (to verify on the PC)

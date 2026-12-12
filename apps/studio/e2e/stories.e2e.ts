@@ -80,6 +80,7 @@ async function main() {
     await page.click(`[data-story-name="Just Your Hand"] [data-story-status=final]`);
     await page.waitForSelector(`[data-story-name="Just Your Hand"] [data-story-status=final][aria-pressed=true]`);
     check(JSON.parse(readFileSync(wf(ids["Just Your Hand"]), "utf8")).storyStatus === "final", "Final is saved with the song");
+    check(!!(await page.$(`[data-story-name="Just Your Hand"] [data-jen-ask=suggest]`)), "Ask Jen is under the story");
     if (shots) await page.screenshot({ path: path.join(shots, "Stories page.png") });
 
     await page.click(`[data-story-name="Promise Me"] [data-story-toggle]`);

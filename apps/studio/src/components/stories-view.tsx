@@ -5,12 +5,12 @@
 // the lyrics; its status says whether the website shows it (Suggestion from Claude: hidden · Draft · Final).
 // Import from website fills what is empty here; Send to website sends every changed story in one commit.
 // packages/video/src/node/stories.ts.
-import { ChevronDown, ChevronRight, Download, ExternalLink, Loader2, Search, Upload } from "lucide-react";
+import { ChevronDown, ChevronRight, Download, ExternalLink, Loader2, MessageSquareQuote, Search, Sparkles, Upload } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { StoriesPage, StoriesSend, StoryEp, StorySong } from "@lyric/video/stories-node";
-import { STATUS_HINT, STATUS_LABEL, STORY_STATUSES, type StoryState, type StoryStatus } from "@lyric/video/stories";
+import { STATUS_HINT, STATUS_LABEL, STORY_STATUSES, storyFromAnswer, type JenMode, type StoryState, type StoryStatus } from "@lyric/video/stories";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -162,9 +162,9 @@ export function StoriesList() {
         groups.map((g) => (
           <section key={g.epName ?? "_singles"} className="flex flex-col gap-2" data-stories-group={g.epName ?? "singles"}>
             <h2 className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">{g.epName ? `EP · ${g.epName}` : "Singles and songs without an EP"}</h2>
-            {g.ep ? <StoryItem key={`ep:${g.ep.ep}`} kind="ep" name={g.ep.ep} item={g.ep} onSave={(b) => save({ action: "save-ep", ep: g.ep!.ep, ...b })} /> : null}
+            {g.ep ? <StoryItem key={`ep:${g.ep.ep}`} kind="ep" name={g.ep.ep} item={g.ep} onSave={(b) => save({ action: "save-ep", ep: g.ep!.ep, ...b })} onJen={(mode) => save({ action: "jen", mode, ep: g.ep!.ep })} /> : null}
             {g.songs.map((s) => (
-              <StoryItem key={s.id} kind="song" name={s.title} href={`/songs/${s.id}`} item={s} onSave={(b) => save({ action: "save-song", id: s.id, ...b })} />
+              <StoryItem key={s.id} kind="song" name={s.title} href={`/songs/${s.id}`} item={s} onSave={(b) => save({ action: "save-song", id: s.id, ...b })} onJen={(mode) => save({ action: "jen", mode, id: s.id })} />
             ))}
           </section>
         ))
@@ -176,7 +176,8 @@ export function StoriesList() {
 }
 
 // One song or EP: a line, opened to write.
-function StoryItem({ kind, name, href, item, onSave }: { kind: "song" | "ep"; name: string; href?: string; item: StorySong | StoryEp; onSave: (b: Record<string, unknown>) => Promise<boolean> }) {
+type Jen = (mode: JenMode) => Promise<boolean>;
+function StoryItem({ kind, name, href, item, onSave, onJen }: { kind: "song" | "ep"; name: string; href?: string; item: StorySong | StoryEp; onSave: (b: Record<string, unknown>) => Promise<boolean>; onJen: Jen }) {
   const [open, setOpen] = useState(false);
   const state = STATE[item.state];
   const first = item.inspiration.trim() || item.story.trim().split("\n")[0] || "";
@@ -196,12 +197,12 @@ function StoryItem({ kind, name, href, item, onSave }: { kind: "song" | "ep"; na
           {state.label}
         </span>
       </button>
-      {open ? <StoryEditor kind={kind} href={href} item={item} onSave={onSave} /> : null}
+      {open ? <StoryEditor kind={kind} href={href} item={item} onSave={onSave} onJen={onJen} /> : null}
     </div>
   );
 }
 
-function StoryEditor({ kind, href, item, onSave }: { kind: "song" | "ep"; href?: string; item: StorySong | StoryEp; onSave: (b: Record<string, unknown>) => Promise<boolean> }) {
+function StoryEditor({ kind, href, item, onSave, onJen }: { kind: "song" | "ep"; href?: string; item: StorySong | StoryEp; onSave: (b: Record<string, unknown>) => Promise<boolean>; onJen: Jen }) {
   const [inspiration, setInspiration] = useState(item.inspiration);
   const [story, setStory] = useState(item.story);
   const saved = useRef({ inspiration: item.inspiration, story: item.story });
@@ -213,6 +214,24 @@ function StoryEditor({ kind, href, item, onSave }: { kind: "song" | "ep"; href?:
       setSavedNote(true);
     }
   };
+  const [asking, setAsking] = useState<JenMode | null>(null);
+  const ask = async (mode: JenMode) => {
+    await blur("inspiration", inspiration);
+    await blur("story", story);
+    setAsking(mode);
+    await onJen(mode);
+    setAsking(null);
+  };
+  const useJen = async () => {
+    const text = storyFromAnswer(item.jen?.text ?? "");
+    if (!text) return;
+    setStory(text);
+    if (await onSave({ story: text, storyStatus: "suggested" })) {
+      saved.current.story = text;
+      setSavedNote(true);
+    }
+  };
+  const sc = "soundCheck" in item ? item.soundCheck : null;
   const setStatus = (s: StoryStatus) => void onSave({ storyStatus: s, story }).then((ok) => ok && ((saved.current.story = story), setSavedNote(true)));
   return (
     <div className="flex flex-col gap-3 border-t p-3" data-story-editor>
@@ -240,6 +259,58 @@ function StoryEditor({ kind, href, item, onSave }: { kind: "song" | "ep"; href?:
           </Link>
         ) : null}
       </div>
+
+      <div className="flex flex-col gap-2 rounded-lg border border-violet-300/20 bg-violet-300/5 p-3" data-story-jen>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-sm font-medium text-violet-100">Ask Jen</span>
+          <span className="text-muted-foreground text-xs">your artistic director (ChatGPT). Only your sentence and the lyrics: nothing invented about you.</span>
+          <span className="flex-1" />
+          <Button size="sm" variant="secondary" disabled={!!asking} onClick={() => void ask("suggest")} data-jen-ask="suggest">
+            {asking === "suggest" ? <Loader2 className="animate-spin" /> : <Sparkles />} Suggest a story
+          </Button>
+          <Button size="sm" variant="secondary" disabled={!!asking || !story.trim()} onClick={() => void ask("critique")} data-jen-ask="critique">
+            {asking === "critique" ? <Loader2 className="animate-spin" /> : <MessageSquareQuote />} Critique this story
+          </Button>
+        </div>
+        {asking ? <p className="text-muted-foreground text-xs">Jen is reading… (about a minute)</p> : null}
+        {item.jen ? (
+          <div className="flex flex-col gap-2" data-jen-answer={item.jen.mode}>
+            <p className="text-muted-foreground text-xs">
+              Jen&apos;s {item.jen.mode === "suggest" ? "suggestion" : "critique"}, {when(item.jen.at)} · {item.jen.model}
+            </p>
+            <div className="bg-background max-h-80 overflow-auto rounded-md border p-3 text-sm leading-relaxed whitespace-pre-line">{item.jen.text}</div>
+            {item.jen.mode === "suggest" ? (
+              <div>
+                <Button size="sm" variant="outline" onClick={() => void useJen()} data-jen-use>
+                  Use as the story (as a Suggestion)
+                </Button>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+
+      {sc ? (
+        <details className="rounded-lg border p-3" data-story-soundcheck>
+          <summary className="cursor-pointer text-sm font-medium">
+            Sound Check notes <span className="text-muted-foreground text-xs font-normal">· {sc.reviews.length ? `${sc.reviews.length} review${sc.reviews.length === 1 ? "" : "s"}` : "no review yet"}</span>
+          </summary>
+          <div className="mt-2 flex flex-col gap-3">
+            {sc.reviews.map((r, i) => (
+              <div key={i} className="text-sm">
+                <p className="text-muted-foreground text-xs">
+                  {r.reviewer} · {r.date}
+                  {r.basis === "lyrics" ? " · from the lyrics" : r.basis === "listened" ? " · listened" : ""}
+                </p>
+                <p className="leading-relaxed whitespace-pre-line">{r.summary.length > 900 ? `${r.summary.slice(0, 900).trimEnd()}…` : r.summary}</p>
+              </div>
+            ))}
+            <Link href={`/soundcheck/${encodeURIComponent(sc.key)}`} className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-xs underline">
+              Open in Sound Check <ExternalLink className="size-3" />
+            </Link>
+          </div>
+        </details>
+      ) : null}
     </div>
   );
 }

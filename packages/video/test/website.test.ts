@@ -9,7 +9,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { findOrCreateSongProject, readRecipe, songPathsById, writeRecipe } from "../src/node";
-import { importStories, saveEpStory, saveSongStory, sendStories, storiesPage } from "../src/node/stories";
+import { askJenStory, importStories, saveEpStory, saveSongStory, sendStories, storiesPage } from "../src/node/stories";
 import { publishToWebsite, publishStatus, setWebsiteTexts, websiteView } from "../src/node/website";
 import { convertLyrics, describeChanges, missingRequired, noLastSent, planSiteSong, publishChecklist, slugify, type SiteSong } from "../src/website";
 import { makeSong } from "./media-helpers";
@@ -264,5 +264,19 @@ describe("Stories (12 Dec 2026)", () => {
     const after = storiesPage(ws, env);
     expect(after.songs.find((s) => s.id === id)!.state).toBe("on-site");
     expect(after.eps[0].state).toBe("to-review");
+  });
+  it("Ask Jen: one call with the song's sentence and lyrics, her answer kept with the song", async () => {
+    let sent = "";
+    const fake = (async (url: string, init?: RequestInit) => {
+      sent = String(init?.body ?? "");
+      return new Response(JSON.stringify({ choices: [{ message: { content: "Story by Jen.\n\n> And today is yours" } }] }));
+    }) as unknown as typeof fetch;
+    await expect(askJenStory(ws, { kind: "song", id }, "suggest", { env: {}, fetch: fake })).rejects.toThrow(/OPENAI_API_KEY/);
+    const a = await askJenStory(ws, { kind: "song", id }, "suggest", { env: { OPENAI_API_KEY: "k", OPENAI_JEN_MODEL: "gpt-test" }, fetch: fake });
+    expect(a).toMatchObject({ mode: "suggest", model: "gpt-test", text: "Story by Jen.\n\n> And today is yours" });
+    expect(sent).toContain("The morning she gets ready.");
+    expect(sent).toContain("And today is yours");
+    expect(storiesPage(ws, env).songs.find((s) => s.id === id)!.jen?.text).toBe("Story by Jen.\n\n> And today is yours");
+    expect(storiesPage(ws, env).songs.find((s) => s.id === id)!.story).toBe("From the site"); // never replaced by itself
   });
 });
