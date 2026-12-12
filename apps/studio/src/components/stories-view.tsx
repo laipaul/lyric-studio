@@ -107,9 +107,13 @@ export function StoriesList() {
     const out: { ep: StoryEp | null; songs: StorySong[] }[] = data.eps.map((ep) => ({ ep, songs: ep.songs.map((id) => byId.get(id)).filter((s): s is StorySong => !!s) }));
     out.push({ ep: null, songs: data.songs.filter((s) => !s.ep) });
     return out
-      .map((g) => ({ ep: g.ep && show(g.ep, g.ep.ep) ? g.ep : null, epName: g.ep?.ep ?? null, songs: g.songs.filter((s) => show(s, s.title)) }))
+      // Searching an EP's name shows all its songs (12 Dec 2026, Paul searched "the night" and saw only some of them).
+      .map((g) => {
+        const epHit = !!q && !!g.ep && g.ep.ep.toLowerCase().includes(q);
+        return { ep: g.ep && show(g.ep, g.ep.ep) ? g.ep : null, epName: g.ep?.ep ?? null, songs: g.songs.filter((s) => (epHit ? FILTERS[filter].test(s) : show(s, s.title))) };
+      })
       .filter((g) => g.ep || g.songs.length);
-  }, [data, show]);
+  }, [data, show, q, filter]);
   const counts = useMemo(() => {
     const all = [...(data?.eps ?? []), ...(data?.songs ?? [])];
     return Object.fromEntries((Object.keys(FILTERS) as Filter[]).map((f) => [f, all.filter(FILTERS[f].test).length])) as Record<Filter, number>;
