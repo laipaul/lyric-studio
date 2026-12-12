@@ -660,6 +660,27 @@ export function ShapeTools({ projectId, onLook, onSaved, planned, only }: { proj
         />
       );
     }
+    // Track number (12 Dec 2026): its place on the EP or album; the Library's Release date sort follows it.
+    if (f.field === "track") {
+      return (
+        <input
+          type="number"
+          min={1}
+          max={99}
+          aria-label={f.label}
+          data-edit={key}
+          className={`${select} w-24`}
+          defaultValue={value ? String(value) : ""}
+          key={`${key}-${String(value)}`}
+          onBlur={(e) => {
+            const v = e.target.value.trim();
+            if (v === (value ? String(value) : "")) return;
+            if (!v || v === "0") void act({ action: "reset", field: f.field });
+            else void set(Number(v));
+          }}
+        />
+      );
+    }
     // Card texts and EP (11 Nov 2026): full width, growing to a second line; the card texts with their fit hint.
     if ((CARD_TEXT_FIELDS as readonly string[]).includes(f.field) || f.field === "ep") {
       const card = f.field === "ep" ? null : data.cardFit?.cards[f.field as "tagline" | "hookText" | "endText"];
@@ -1250,7 +1271,7 @@ export function ShapeTools({ projectId, onLook, onSaved, planned, only }: { proj
             />
             {rows(pick(CARD_TEXT_FIELDS))}
           </div>
-          {rows(pick(["ep", "released"]))}
+          {rows(pick(["ep", "released", "track"]))}
         </Block>
       ) : null}
 

@@ -94,11 +94,12 @@ export const SONG_SORTS: { id: SongSort; label: string }[] = [
   { id: "released", label: "Release date" },
 ];
 
-export function sortSongs<T extends { title: string; createdAt: string; lastRun: string | null; released?: string | null }>(songs: readonly T[], by: SongSort): T[] {
+export function sortSongs<T extends { title: string; createdAt: string; lastRun: string | null; released?: string | null; track?: number | null }>(songs: readonly T[], by: SongSort): T[] {
   const list = [...songs];
-  // Release date (9 Dec 2026): newest release first; songs without a date after them, by title.
+  // Release date (9 Dec 2026): newest release first; songs without a date after them, by title. Songs of one
+  // release (same date) in track order (12 Dec 2026), songs without a track number after them.
   if (by === "released")
-    return list.sort((a, b) => (b.released ?? "").localeCompare(a.released ?? "") || a.title.localeCompare(b.title, undefined, { sensitivity: "base", numeric: true }));
+    return list.sort((a, b) => (b.released ?? "").localeCompare(a.released ?? "") || (a.track || 999) - (b.track || 999) || a.title.localeCompare(b.title, undefined, { sensitivity: "base", numeric: true }));
   if (by === "title") return list.sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: "base", numeric: true }));
   if (by === "added") return list.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   return list.sort((a, b) => (b.lastRun ?? b.createdAt).localeCompare(a.lastRun ?? a.createdAt));

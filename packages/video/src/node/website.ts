@@ -125,6 +125,7 @@ export function songForSite(ws: Workspace, projectId: string): SongForSite & { s
     instrumental: paths.instrumental,
     ep: recipe.ep || undefined,
     released: recipe.released || undefined,
+    track: recipe.track || undefined,
     lyrics,
     links: recipe.links ?? [],
     story: texts.story ?? "",

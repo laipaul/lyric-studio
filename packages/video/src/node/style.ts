@@ -73,6 +73,7 @@ export const FIELD_LABELS: Record<RecipeField, string> = {
   tagline: "Credits", // on screen since 11 Nov 2026 (song.json keeps "tagline")
   ep: "EP",
   released: "Release date",
+  track: "Track number",
   youtubeLayout: "YouTube layout",
   textColour: "Text colour",
   grade: "Colour grade",

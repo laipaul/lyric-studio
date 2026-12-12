@@ -184,6 +184,26 @@ export function setSongReleased(ws: Workspace, projectId: string, date: string |
   writeRecipe(paths.recipe, next);
 }
 
+// The song's track number on its EP or album (song.json "track"; Song Details), or undefined.
+export function songTrack(ws: Workspace, projectId: string): number | undefined {
+  const paths = songPathsById(ws, projectId);
+  try {
+    return (paths.recipe ? readRecipe(paths.recipe).track : undefined) || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function setSongTrack(ws: Workspace, projectId: string, track: number | undefined): void {
+  const paths = songPathsById(ws, projectId);
+  if (!paths.recipe) throw new Error("This song has no folder yet: run the migration first (pnpm songs:migrate).");
+  if (track !== undefined && !(Number.isInteger(track) && track >= 1 && track <= 99)) throw new Error(`The track number must be from 1 to 99 (got ${track}).`);
+  const next = { ...readRecipe(paths.recipe) };
+  if (track) next.track = track;
+  else delete next.track;
+  writeRecipe(paths.recipe, next);
+}
+
 // The shared collections a song uses: song.json, else the one it used last time.
 export function songCollections(ws: Workspace, projectId: string): string[] {
   const paths = songPathsById(ws, projectId);

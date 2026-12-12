@@ -15,7 +15,7 @@ import { brandDir, DEFAULT_ARTIST, loadBrand } from "./brand";
 import { loadFontCatalog } from "./font-catalog";
 import { loadPairings } from "./pairings";
 import { renderingPlatforms, SHORT_LABELS, songRuns, type PlatformRun } from "./exports";
-import { keepReplaced, setSongEp, songCollections, songEp, songReleased, storeCover, storeLyricsTxt } from "./project-settings";
+import { keepReplaced, setSongEp, songCollections, songEp, songReleased, songTrack, storeCover, storeLyricsTxt } from "./project-settings";
 import { projectLyricsTxt } from "./runs";
 import { cachedFileHash, SOURCE_FILE } from "./collection";
 import { readRecipe, resolveRecipe, studioCounts, writeRecipe } from "./recipe";
@@ -46,6 +46,7 @@ export type SongCard = {
   artist: string;
   ep: string | null;
   released: string | null; // the release date, YYYY-MM-DD (song.json "released"; Song Details)
+  track: number | null; // its track number on the EP or album (song.json "track"; Song Details)
   theme: string | null; // the song's theme (song.json "theme")
   filmLook: string | null; // the song's Film look (song.json "filmLook")
   styleCode: string | null; // the song's Midjourney Style code (song.json "styleCode")
@@ -126,6 +127,7 @@ export function songCard(ws: Workspace, p: typeof projectTable.$inferSelect, lab
     artist: p.artist,
     ep: songEp(ws, p.id) ?? null,
     released: songReleased(ws, p.id) ?? null,
+    track: songTrack(ws, p.id) ?? null,
     theme: songTheme(ws, p.id),
     filmLook: songFilmLook(ws, p.id),
     styleCode: styleCodeOf(ws, p.id),

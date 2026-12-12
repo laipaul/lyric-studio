@@ -18,3 +18,13 @@ describe("song.json released", () => {
     expect(recipe.released).toBeUndefined();
   });
 });
+
+describe("song.json track", () => {
+  it("keeps a track number and names anything else", () => {
+    expect(checkRecipe({ track: 3 }).recipe.track).toBe(3);
+    expect(checkRecipe({ track: "2" }).recipe.track).toBe(2);
+    expect(checkRecipe({ track: 0 }).problems).toEqual([]);
+    expect(checkRecipe({ track: 1.5 }).problems).toEqual(["track must be a track number from 1 to 99"]);
+    expect(checkRecipe({ track: "A" }).problems).toEqual(["track must be a track number from 1 to 99"]);
+  });
+});

@@ -78,5 +78,11 @@ describe("sorting", () => {
       { title: "New", createdAt: "2026-10-01T00:00:00Z", lastRun: null, released: "2026-06-19" },
     ];
     expect(sortSongs(dated, "released").map((s) => s.title)).toEqual(["New", "Old", "Alpha", "Zed"]);
+    const ep = [
+      { title: "Bee", createdAt: "x", lastRun: null, released: "2026-06-19", track: 2 },
+      { title: "Ant", createdAt: "x", lastRun: null, released: "2026-06-19", track: null },
+      { title: "Cat", createdAt: "x", lastRun: null, released: "2026-06-19", track: 1 },
+    ];
+    expect(sortSongs(ep, "released").map((s) => s.title)).toEqual(["Cat", "Bee", "Ant"]);
   });
 });

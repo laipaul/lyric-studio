@@ -43,6 +43,9 @@ describe("the site's song (pure)", () => {
   it("sends the release date (the site sorts songs newest first by it)", () => {
     const plan = planSiteSong({ title: "A", artist: "Life Lyrics", released: "2026-08-14" }, { title: "A", slug: "a", releaseDate: "" }, () => true);
     expect(plan.song.releaseDate).toBe("2026-08-14");
+    const withTrack = planSiteSong({ title: "A", artist: "Life Lyrics", track: 3 }, { title: "A", slug: "a" }, () => true);
+    expect(withTrack.song.track).toBe(3);
+    expect(withTrack.changes).toContain("track number");
     expect(plan.changes).toContain("release date");
     expect(planSiteSong({ title: "A", artist: "Life Lyrics", released: "soon" }, { title: "A", slug: "a", releaseDate: "" }, () => true).song.releaseDate).toBe("");
   });
