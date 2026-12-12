@@ -271,6 +271,51 @@ export async function publishToWebsite(ws: Workspace, projectId: string, choice:
   }
 }
 
+// ---- Which songs are on the website (12 Dec 2026, Paul: a "Website" chip on the Library cards) -----------------
+// The site's public sitemap lists every song page (/songs/<slug>/). Read at most every 10 minutes (kept in memory
+// and in workspace\.cache\site-songs.json, so a Library without internet still shows the last known state); a
+// song counts as on the website when its slug (from the title) is there, or Publish sent its page.
+const SITE_SONGS_TTL = 10 * 60_000;
+let siteSongsMemo: { at: number; slugs: string[] } | null = null;
+
+export async function siteSongSlugs(ws: Workspace, deps: { fetch?: Fetch; env?: NodeJS.ProcessEnv; now?: () => number } = {}): Promise<Set<string> | null> {
+  const now = deps.now?.() ?? Date.now();
+  const cacheFile = path.join(ws.dir, ".cache", "site-songs.json");
+  if (!siteSongsMemo && existsSync(cacheFile)) {
+    try {
+      siteSongsMemo = JSON.parse(readFileSync(cacheFile, "utf8")) as { at: number; slugs: string[] };
+    } catch {
+      siteSongsMemo = null;
+    }
+  }
+  if (siteSongsMemo && now - siteSongsMemo.at < SITE_SONGS_TTL) return new Set(siteSongsMemo.slugs);
+  try {
+    const f = deps.fetch ?? ((...a: Parameters<Fetch>) => globalThis.fetch(...a));
+    const r = await f(`${websiteConfig(deps.env).url}/sitemap.xml`, { signal: AbortSignal.timeout(4000) });
+    if (!r.ok) throw new Error(String(r.status));
+    const slugs = [...new Set([...(await r.text()).matchAll(/\/songs\/([a-z0-9-]+)\//g)].map((m) => m[1]))];
+    siteSongsMemo = { at: now, slugs };
+    mkdirSync(path.dirname(cacheFile), { recursive: true });
+    writeFileSync(cacheFile, JSON.stringify(siteSongsMemo));
+  } catch {
+    // offline: the last known list, if any
+  }
+  return siteSongsMemo ? new Set(siteSongsMemo.slugs) : null;
+}
+
+// Each song of the website's artist: its page URL when it is on the website, else null. Songs of other artists are left out.
+export function onWebsite(ws: Workspace, songs: readonly { id: string; title: string; artist: string }[], slugs: Set<string> | null, env: NodeJS.ProcessEnv = process.env): Record<string, string | null> {
+  const cfg = websiteConfig(env);
+  const out: Record<string, string | null> = {};
+  for (const s of songs) {
+    if (s.artist !== cfg.artist) continue;
+    const slug = slugify(s.title);
+    const sent = readWebsiteFile(ws, s.id).last?.pageUrl ?? null;
+    out[s.id] = slugs?.has(slug) ? `${cfg.url}/songs/${slug}/` : sent;
+  }
+  return out;
+}
+
 // ---- Ready for the website: the live page's checklist (12 Dec 2026) --------------------------------------------
 // Reads the site's own copy of the song and of its release from GitHub (read only, the same token), so Publish can
 // tick what the live page has. Nothing is written anywhere.

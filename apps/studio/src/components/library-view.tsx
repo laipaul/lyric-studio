@@ -33,7 +33,7 @@ export function EpSelect({ eps, value, onChange }: { eps: string[]; value: strin
 
 const filtersOf = (s: Song) => songSummary(cardPlatforms(s).map((p) => chipState(p))).filters;
 
-export function LibraryView({ songs, artists, banner, removed = [] }: { songs: Song[]; artists: string[]; banner?: React.ReactNode; removed?: RemovedSong[] }) {
+export function LibraryView({ songs, artists, banner, removed = [], website = {} }: { songs: Song[]; artists: string[]; banner?: React.ReactNode; removed?: RemovedSong[]; website?: Record<string, string | null> }) {
   const [query, setQuery] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
   const [filter, setFilter] = useState<SongFilter>("all");
@@ -118,7 +118,7 @@ export function LibraryView({ songs, artists, banner, removed = [] }: { songs: S
       <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-5" data-songs-grid>
         <NewSongDialog artists={artists} onDone={setNotice} tile />
         {shown.map((s) => (
-          <SongCard key={s.id} song={s} />
+          <SongCard key={s.id} song={s} website={s.id in website ? website[s.id] : undefined} />
         ))}
       </div>
       {removed.length ? <DeletedSongs removed={removed} /> : null}

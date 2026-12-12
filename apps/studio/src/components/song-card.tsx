@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, Eye, RotateCw, Sparkles, Wrench } from "lucide-react";
+import { AlertTriangle, Eye, Globe, RotateCw, Sparkles, Wrench } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -37,7 +37,8 @@ export function cardPlatforms(song: Song) {
     .filter((p) => (wanted ? wanted.includes(p.name) || p.state !== "none" : p.name !== "standard" || p.state !== "none"));
 }
 
-export function SongCard({ song }: { song: Song }) {
+// website: the song's page URL on the website, null when it has none yet, undefined for another artist's song.
+export function SongCard({ song, website }: { song: Song; website?: string | null }) {
   const length = minutes(song.durationMs);
   const platforms = cardPlatforms(song);
   const summary = songSummary(platforms.map((p) => p.state));
@@ -166,6 +167,19 @@ export function SongCard({ song }: { song: Song }) {
               </li>
             );
           })}
+          {website !== undefined ? (
+            <li data-website={website ? "published" : "none"}>
+              {website ? (
+                <a href={website} target="_blank" rel="noreferrer" title="On the website: open the song's page" className={cn("flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] whitespace-nowrap", CHIP_STYLE.ready)}>
+                  <Globe className="size-3" /> Website <span className="font-medium">✓</span>
+                </a>
+              ) : (
+                <Link href={`/songs/${song.id}?tab=publish`} title="Not on the website yet: open Publish" className={cn("flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] whitespace-nowrap", CHIP_STYLE.none)}>
+                  <Globe className="size-3" /> Website <span className="font-medium">—</span>
+                </Link>
+              )}
+            </li>
+          ) : null}
         </ul>
         {song.sameCover.length ? (
           <p className="flex items-center gap-1 text-[11px] text-amber-200" data-same-cover title="Two songs with the same cover look alike in the Library and on your profile.">
