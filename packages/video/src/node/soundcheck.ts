@@ -162,8 +162,13 @@ export function soundCheckList(ws: Workspace): { rows: SoundCheckRow[]; updatedA
   const cat = readCatalog(ws);
   const studio = studioSongs(ws);
   const aud = readAudience(ws);
+  const rows = cat.rows.map((r) => buildRow(ws, r, studio, aud));
+  return { rows, updatedAt: cat.updatedAt, root: cat.root, audienceImportedAt: aud.importedAt ?? null, running: auditRunning() };
+}
+
+function buildRow(ws: Workspace, r: CatalogRow, studio: Map<string, { id: string; title: string }>, aud: ReturnType<typeof readAudience>): SoundCheckRow {
   const byTitle = new Map(aud.rows.map((a) => [titleKey(a.title), a]));
-  const rows = cat.rows.map((r): SoundCheckRow => {
+  {
     const f = r.status === "measured" ? readFacts(ws, r.key) : null;
     const h = readHistory(ws, r.key);
     const sr = readSongReviews(ws, r.key);
@@ -185,8 +190,7 @@ export function soundCheckList(ws: Workspace): { rows: SoundCheckRow[]; updatedA
       inStudio: !!st, reviews: sr.reviews.length, paul: sr.paul?.score ?? null,
       artistic, production, response, exposure, action: recommendation(artistic.level, production.level, response.level, exposure.level),
     };
-  });
-  return { rows, updatedAt: cat.updatedAt, root: cat.root, audienceImportedAt: aud.importedAt ?? null, running: auditRunning() };
+  }
 }
 
 // ---- one song --------------------------------------------------------------------------------------
@@ -203,11 +207,13 @@ export type SoundCheckSong = SoundCheckRow & {
 };
 
 export async function soundCheckSong(ws: Workspace, key: string): Promise<SoundCheckSong> {
-  const row = soundCheckList(ws).rows.find((r) => r.key === key);
-  if (!row) throw new Error(`No song "${key}" in Sound Check`);
+  const cat = readCatalog(ws).rows.find((r) => r.key === key);
+  if (!cat) throw new Error(`No song "${key}" in Sound Check`);
+  const studio = studioSongs(ws);
+  const row = buildRow(ws, cat, studio, readAudience(ws));
   const facts = readFacts(ws, key);
   const data = readSongReviews(ws, key);
-  const st = studioSongs(ws).get(titleKey(row.folder)) ?? null;
+  const st = studio.get(titleKey(row.folder)) ?? null;
   const lines = st ? await lyricLines(ws, st.id) : [];
   const curve = facts?.facts.curve ?? [];
   const avg = (a: number, b: number) => {

@@ -73,6 +73,7 @@ export function SoundCheckList() {
     if (!data) return [];
     const q = query.trim().toLowerCase();
     const list = data.rows.filter((r) => {
+      if (r.status === "no audio") return false; // album-art and other folders without a song
       if (q && !r.folder.toLowerCase().includes(q)) return false;
       if (filter === "action") return !!r.action;
       if (filter === "listen") return r.hints > 0;
@@ -152,7 +153,7 @@ export function SoundCheckList() {
           <div className="flex flex-wrap items-center gap-2 text-sm">
             {(
               [
-                ["all", `All ${data.rows.length}`],
+                ["all", `All ${data.rows.filter((r) => r.status !== "no audio").length}`],
                 ["action", `With a suggested action ${counts?.action ?? 0}`],
                 ["listen", `Something to listen for ${counts?.listen ?? 0}`],
                 ["reviewed", `Reviewed ${counts?.reviewed ?? 0}`],
@@ -166,7 +167,7 @@ export function SoundCheckList() {
             <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find a song" className="ml-auto h-8 w-56" />
           </div>
           <p className="text-muted-foreground text-xs">
-            {measured} of {data.rows.length} song folders measured{data.updatedAt ? ` (last run ${data.updatedAt.replace("T", " ").slice(0, 16)})` : ""}. Spotify numbers: {data.audienceImportedAt ? `imported ${data.audienceImportedAt.slice(0, 10)}` : "not imported yet"}. Hover an indicator to see what it is built from.
+            {measured} songs measured ({data.rows.filter((r) => r.status === "no audio").length} folders without audio, such as album art, are left out; {data.rows.filter((r) => r.status === "failed").length} could not be read){data.updatedAt ? ` (last run ${data.updatedAt.replace("T", " ").slice(0, 16)})` : ""}. Spotify numbers: {data.audienceImportedAt ? `imported ${data.audienceImportedAt.slice(0, 10)}` : "not imported yet"}. Hover an indicator to see what it is built from.
           </p>
           <div className="overflow-x-auto rounded-xl border">
             <table className="w-full text-sm" data-soundcheck-table>

@@ -333,9 +333,25 @@ def score(f: dict[str, Any], hs: list[dict[str, Any]]) -> dict[str, Any]:
 # ---- one file ------------------------------------------------------------------------------------
 
 
+def _read(path: Path) -> tuple[Any, np.ndarray, int]:
+    """The audio as float32. A file soundfile cannot open (e.g. AAC named .wav) is decoded by ffmpeg into memory;
+    its subtype then says what it really is."""
+    try:
+        info = sf.info(str(path))
+        x, fs = sf.read(str(path), dtype="float32", always_2d=True)
+        return info, x, fs
+    except Exception:
+        probe = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=codec_name,sample_rate,channels", "-of", "json", str(path)], capture_output=True, text=True, check=True)
+        st = json.loads(probe.stdout)["streams"][0]
+        fs, ch = int(st["sample_rate"]), int(st["channels"])
+        raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-f", "f32le", "-acodec", "pcm_f32le", "-"], capture_output=True, check=True).stdout
+        x = np.frombuffer(raw, dtype=np.float32).reshape(-1, ch).copy()
+        info = argparse.Namespace(format=st["codec_name"].upper(), subtype=f"{st['codec_name'].upper()} (named {path.suffix})", channels=ch)
+        return info, x, fs
+
+
 def measure(path: Path) -> dict[str, Any]:
-    info = sf.info(str(path))
-    x, fs = sf.read(str(path), dtype="float32", always_2d=True)
+    info, x, fs = _read(path)
     dur = len(x) / fs
     power = _weighted_power(x, fs)
     integ = integrated_loudness(power, fs)

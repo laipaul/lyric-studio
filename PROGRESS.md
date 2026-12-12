@@ -4,6 +4,17 @@
 
 _The most recent steps (keep about 5). Everything earlier, in full: docs/history.md._
 
+### Sound Check: every master measured, four indicators per song, Gemini listens, Jen advises ✅ (to verify on the PC)
+Paul, 12 Dec 2026, with Jen (ChatGPT) and Gemini: "Build Sound Check in Lyric Studio", "Technical audit of 334 masters".
+Top menu **Sound Check**: every song folder of D:\LifeLyrics\Master measured (read only, ~10 min for 321 masters:
+`pnpm soundcheck`, or Measure new songs): loudness (BS.1770, checked against ffmpeg), true peak, range, tone,
+stereo, silence, clipping; BPM and key as estimates; possible AI artefacts with where to listen and the lyric sung
+there. Four separate indicators per song (artistic, production, audience, exposure) and Jen's suggested action.
+**Ask Gemini to listen** (blind: the WAV only), **Ask Jen** (artistic director, on OPENAI_API_KEY; her notes never
+count in the scores), Copy for Jen / Paste Jen's answer, your own score /10, production history (found on disk +
+your answers), Spotify for Artists CSV for audience and exposure. Tests: packages/video/test/soundcheck.test.ts,
+services/audio/tests/test_soundcheck.py.
+
 ### Stories: the story behind every song and EP, sent to the website ✅ (to verify on the PC)
 Paul, 12 Dec 2026: "the stories ... managed from lyric studio please", "a new section called Stories like Bouquets".
 Top menu **Stories**: each EP's story, then its songs, then singles. Open one to write the **Inspiration** (one
@@ -964,24 +975,6 @@ locked cards can't be edited").
 - Compare shows it in full under each video (data-compare-tag), the picture's name smaller below; Creation's take row
   shows what made it (data-take-source) above its facts. Hover: service and model, facts, Film look, Feel, pictures sent.
 - Tests: test/take-tag.test.ts; creation-production, pictures and singer e2e.
-
-### Character sheet: side profile, full body with face, one picture of the views ✅ (to verify on the PC)
-- Paul (25 Nov 2026, from the tutorial's worksheet: "several shots in one character picture"; "characters only").
-- Characters → a character card gets two more extra views next to the teeth close-up, each one picture made from the
-  card on its model (Gemini on Paul's key), outdoors in soft daylight like every view, also on a locked card:
-  **Side profile** (a true side view) and **Full body with face** (head to toe, not cropped at the neck). Their face
-  check only informs ("judge by eye"); they are never made again for it.
-- **Character sheet**: the card's views side by side in one clean picture (close-up, side profile, 3/4, full body;
-  the neck-cropped front until the full body with face is made), made on the PC with FFmpeg (free), v<n>\character_sheet.png,
-  with **Save** (for Midjourney or Higgsfield). The contact sheet with scores stays as it was.
-- Make with references: the face sheet now includes the side profile when it is made.
-- Tests: characters-cards.test.ts (views, check, sheet), characters.e2e.ts (make both, the sheet, Save).
-- Creation: **Who is this** on each picture (Who: nobody / one of the characters with a close-up). With a character,
-  Animate sends the picture AND that character's face sheet (close-up, side profile, 3/4, teeth) to Seedance 2.5
-  reference-to-video: "@Image 1 is the picture to bring to life … @Image 2 is Jennifer's face reference sheet … never
-  change the clothes", then the usual prompt (realism rules, Feeling, Film look, mood). The model line shows "Seedance 2.5 ·
-  with Jennifer's face" and the cost uses its price (about $1.62 for 5 s; no Draft for this route yet). Nobody: as before.
-  picture-character.ts; pictures.json "who" (the card id); test/picture-character.test.ts.
 
 
 ## Nextgen sprint, step 2: Lip-sync readiness ✅ (to verify on the PC; thresholds to calibrate on your clips)
