@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  artisticQuality, audienceIndicators, moments, parseAudienceCsv, parseRange, parseReviews, productionQuality, recommendation, titleKey,
+  artisticQuality, audienceIndicators, matchTitles, moments, parseAudienceCsv, parseRange, parseReviews, productionQuality, recommendation, titleKey,
 } from "../src/soundcheck";
 import { splitNotes, sungBetween } from "../src/node/soundcheck";
 
@@ -90,6 +90,20 @@ describe("indicators", () => {
     expect(c.response.level).toBe("High");
     expect(audienceIndicators(all, all[3]).response.level).toBe("Unknown");
     expect(audienceIndicators(all, null).exposure.level).toBe("Unknown");
+  });
+  it("links Spotify titles to master folders", () => {
+    const folders = [{ key: "a", folder: "TaVieEstPoeme" }, { key: "b", folder: "Salamat Sayo" }, { key: "c", folder: "She doesnt speak to me anymore" },
+      { key: "d", folder: "Without You" }, { key: "e", folder: "Highs and Lows" }, { key: "f", folder: "I'm not" }, { key: "g", folder: "I'm not the One" }];
+    expect(matchTitles(["Ta vie est poème", "Salamat Sa'Yo", "She Doesn't Speak To Me", "Without You", "Without You Remix", "Highs & Lows", "I'm Not", "Unknown song"], folders))
+      .toEqual(["a", "b", "c", "d", null, "e", "f", null]);
+  });
+  it("an export with streams only: zero columns become missing, exposure from streams", () => {
+    const rows = parseAudienceCsv('\uFEFFsong,listeners,streams,saves,release_date\n"A",0,300000,0,2025-05-05\n"B",0,900,0,2024-01-01\n"C",0,70,0,2024-01-01\n');
+    expect(rows[0]).toMatchObject({ title: "A", listeners: null, streams: 300000, saves: null, released: "2025-05-05" });
+    const a = audienceIndicators(rows, rows[0]);
+    expect(a.exposure.level).toBe("High");
+    expect(a.response.level).toBe("Unknown");
+    expect(audienceIndicators(rows, rows[2]).exposure.level).toBe("Low");
   });
   it("Jen's table of actions", () => {
     expect(recommendation("High", "High", "High", "High")).toBe("Reference song");

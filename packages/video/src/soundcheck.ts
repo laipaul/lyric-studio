@@ -178,7 +178,7 @@ export function moments(curve: number[], integrated: number): Moment[] {
 
 export type Level = "High" | "Medium" | "Low" | "Unknown";
 export type Indicator = { level: Level; percent: number | null; from: string };
-export type Audience = { title: string; streams: number | null; listeners: number | null; saves: number | null; playlistAdds?: number | null; released?: string | null };
+export type Audience = { title: string; key?: string | null; streams: number | null; listeners: number | null; saves: number | null; playlistAdds?: number | null; released?: string | null };
 export type ClaudeScore = { technicalMastering: number; aiArtefacts: number };
 
 const level = (p: number | null): Level => (p === null ? "Unknown" : p >= 80 ? "High" : p >= 60 ? "Medium" : "Low");
@@ -228,7 +228,15 @@ export const MIN_LISTENERS = 100; // below this the ratios say little
 
 export function audienceIndicators(all: Audience[], one: Audience | null): { response: Indicator; exposure: Indicator } {
   const none = { level: "Unknown" as Level, percent: null, from: "no Spotify for Artists numbers yet" };
-  if (!one || one.listeners === null) return { response: none, exposure: none };
+  if (!one || (one.listeners === null && one.streams === null)) return { response: none, exposure: none };
+  if (one.listeners === null) {
+    // An export with streams only (no listeners or saves): exposure from streams, response needs listeners.
+    const er = rank(all.map((a) => a.streams ?? 0), one.streams ?? 0);
+    return {
+      response: { level: "Unknown", percent: null, from: "this export has streams only: listeners and saves are needed to judge the response" },
+      exposure: { level: third(er), percent: Math.round(er * 100), from: `${(one.streams ?? 0).toLocaleString("en")} streams (more than ${Math.round(er * 100)} % of your songs)` },
+    };
+  }
   const reach = all.map((a) => a.listeners ?? 0);
   const er = rank(reach, one.listeners);
   const exposure: Indicator = { level: third(er), percent: Math.round(er * 100), from: `${one.listeners.toLocaleString("en")} listeners (more than ${Math.round(er * 100)} % of your songs)` };
@@ -294,7 +302,7 @@ export function parseAudienceCsv(text: string): Audience[] {
   const pa = col(/playlist/);
   const rd = col(/release/);
   if (ti < 0 || (li < 0 && si < 0)) throw new Error(`This does not look like the Songs table of Spotify for Artists (columns: ${head.join(", ")})`);
-  return lines.slice(1).map((l) => {
+  const rows: Audience[] = lines.slice(1).map((l) => {
     const c = splitCsvLine(l);
     return {
       title: c[ti] ?? "",
@@ -305,7 +313,28 @@ export function parseAudienceCsv(text: string): Audience[] {
       ...(rd >= 0 ? { released: c[rd] || null } : {}),
     };
   }).filter((a) => a.title);
+  // Some exports carry a listeners or saves column that is 0 on every row: that means "not given", not "nobody".
+  for (const k of ["listeners", "saves"] as const) if (rows.every((a) => !a[k])) for (const a of rows) a[k] = null;
+  return rows;
 }
 
 // Song titles match across folders, Spotify and reviews when their words match ("If love is all" = "If Love Is All").
-export const titleKey = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\(.*?\)|\[.*?\]|-\s*(life lyrics|remaster(ed)?|single|radio edit).*$/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+export const titleKey = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/['\u2019`]/g, "").replace(/&/g, " and ").replace(/\(.*?\)|\[.*?\]|-\s*(life lyrics|remaster(ed)?|single|radio edit).*$/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+
+// Which master folder each Spotify title belongs to: same words first, then the same letters without spaces
+// ("TaVieEstPoeme"), then one title that starts with the other ("She doesnt speak to me anymore"), when only one fits
+// and no other title already took that folder. Returns the folder's key, or null.
+export function matchTitles(titles: string[], folders: { key: string; folder: string }[]): (string | null)[] {
+  const tight = (s: string) => titleKey(s).replace(/ /g, "");
+  const exact = new Map(folders.map((f) => [titleKey(f.folder), f.key]));
+  const close = new Map(folders.map((f) => [tight(f.folder), f.key]));
+  const out = titles.map((t) => exact.get(titleKey(t)) ?? close.get(tight(t)) ?? null);
+  const taken = new Set(out.filter(Boolean));
+  return out.map((k, i) => {
+    if (k) return k;
+    const t = tight(titles[i]);
+    if (t.length < 6) return null;
+    const fits = folders.filter((f) => { const ft = tight(f.folder); return ft.length >= 6 && (t.startsWith(ft) || ft.startsWith(t)); });
+    return fits.length === 1 && !taken.has(fits[0].key) ? fits[0].key : null;
+  });
+}

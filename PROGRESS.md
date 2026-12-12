@@ -12,7 +12,7 @@ stereo, silence, clipping; BPM and key as estimates; possible AI artefacts with 
 there. Four separate indicators per song (artistic, production, audience, exposure) and Jen's suggested action.
 **Ask Gemini to listen** (blind: the WAV only), **Ask Jen** (artistic director, on OPENAI_API_KEY; her notes never
 count in the scores), Copy for Jen / Paste Jen's answer, your own score /10, production history (found on disk +
-your answers), Spotify for Artists CSV for audience and exposure. Tests: packages/video/test/soundcheck.test.ts,
+your answers), Spotify for Artists CSV for audience and exposure (Paul's all-time Songs export imported 12 Dec: 164 songs, 156 linked to a master; that export has streams only, so exposure is ranked by streams and Audience response waits for listeners and saves). Tests: packages/video/test/soundcheck.test.ts,
 services/audio/tests/test_soundcheck.py.
 
 ### Stories: the story behind every song and EP, sent to the website ✅ (to verify on the PC)

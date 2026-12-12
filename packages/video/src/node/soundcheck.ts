@@ -16,7 +16,7 @@ import { REPO_ROOT, openWorkspace, project as projectTable, type Workspace, envK
 
 import {
   SCORE_PARTS, artisticQuality, audienceIndicators, averageScores, clock, moments, parseAudienceCsv, parseRange, parseReviews,
-  productionQuality, recommendation, titleKey, type Audience, type ClaudeScore, type Indicator, type Moment, type Review, type Scores,
+  productionQuality, recommendation, matchTitles, titleKey, type Audience, type ClaudeScore, type Indicator, type Moment, type Review, type Scores,
 } from "../soundcheck";
 import { GEMINI_API } from "./characters/gemini";
 import { songReleased } from "./project-settings";
@@ -167,7 +167,6 @@ export function soundCheckList(ws: Workspace): { rows: SoundCheckRow[]; updatedA
 }
 
 function buildRow(ws: Workspace, r: CatalogRow, studio: Map<string, { id: string; title: string }>, aud: ReturnType<typeof readAudience>): SoundCheckRow {
-  const byTitle = new Map(aud.rows.map((a) => [titleKey(a.title), a]));
   {
     const f = r.status === "measured" ? readFacts(ws, r.key) : null;
     const h = readHistory(ws, r.key);
@@ -176,7 +175,7 @@ function buildRow(ws: Workspace, r: CatalogRow, studio: Map<string, { id: string
     const scores = averageScores(counted);
     const st = studio.get(titleKey(r.folder));
     const c = f ? claudeScore(f, sr.heard) : null;
-    const a = byTitle.get(titleKey(r.folder)) ?? null;
+    const a = audienceFor(aud.rows, r) ;
     const artistic = artisticQuality(scores, sr.paul?.score ?? null, [...new Set(counted.map((x) => x.reviewer))].join(", "));
     const production = productionQuality(scores, c);
     const { response, exposure } = audienceIndicators(aud.rows, a);
@@ -239,7 +238,7 @@ export async function soundCheckSong(ws: Workspace, key: string): Promise<SoundC
     ...row, facts, history: readHistory(ws, key), data, file: readCatalog(ws).rows.find((r) => r.key === key)?.file ?? null,
     scores: averageScores(data.reviews.filter(countsInScores)), studioId: st?.id ?? null,
     moments: ms, hintsSung, reviewChecks,
-    audience: aud.rows.find((a) => titleKey(a.title) === titleKey(row.folder)) ?? null,
+    audience: audienceFor(aud.rows, row),
     hasPictures: { waveform: existsSync(path.join(dir, "waveform.png")), spectrogram: existsSync(path.join(dir, "spectrogram.png")) },
     geminiReady: !!geminiKey(),
   };
@@ -330,9 +329,15 @@ export function setHistory(ws: Workspace, key: string, answers: Record<string, s
 
 export function importAudience(ws: Workspace, csv: string, file?: string) {
   const rows = parseAudienceCsv(csv);
-  const cat = new Set(readCatalog(ws).rows.map((r) => titleKey(r.folder)));
+  const keys = matchTitles(rows.map((r) => r.title), readCatalog(ws).rows);
+  rows.forEach((r, i) => (r.key = keys[i]));
   writeJson(path.join(scDir(ws), "audience.json"), { importedAt: new Date().toISOString(), file: file ?? null, rows });
-  return { rows: rows.length, matched: rows.filter((r) => cat.has(titleKey(r.title))).length, unmatched: rows.filter((r) => !cat.has(titleKey(r.title))).map((r) => r.title).slice(0, 30) };
+  return { rows: rows.length, matched: rows.filter((r) => r.key).length, unmatched: rows.filter((r) => !r.key).map((r) => r.title).slice(0, 30) };
+}
+
+// A song's Spotify row: the one the import linked to its folder (older imports: the same title).
+function audienceFor(rows: Audience[], r: { key: string; folder: string }): Audience | null {
+  return rows.find((a) => a.key === r.key) ?? rows.find((a) => a.key === undefined && titleKey(a.title) === titleKey(r.folder)) ?? null;
 }
 
 // ---- for Jen (ChatGPT, artistic director): everything about one song in one text to paste ----------------
