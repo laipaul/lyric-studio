@@ -2,10 +2,11 @@
 
 // Publish (the song page's 5th stage, 8 Dec 2026, Paul's design): the song's page on the artist's website.
 // A checklist decides when the song can go up (required: cover, lyrics, Spotify link, a Canvas / Reels / YouTube
-// video; recommended: Apple Music and YouTube links; optional: the story and behind the scenes, written here), then
+// video; recommended: Apple Music and YouTube links; optional: behind the scenes, written here; the story is written in Stories), then
 // one button sends it (packages/video/src/node/website.ts). What was changed on the website's admin is never replaced
 // without asking: such fields are listed with "Keep the website's" / "Use the app's".
 import { Check, ChevronRight, Circle, ExternalLink, Globe, Loader2, Upload } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -215,14 +216,20 @@ export function PublishStage({ projectId }: { projectId: string }) {
         ))}
       </section>
 
-      <StoryBox projectId={projectId} field="story" title="The story" hint="What the song is about, what inspired it. Shown on the song's page." initial={view.story} onSaved={load} />
+      <p data-publish-stories className="text-muted-foreground rounded-md border border-dashed p-3 text-xs">
+        The story behind the song is written and sent in{" "}
+        <Link href="/stories" className="text-foreground underline">
+          Stories
+        </Link>{" "}
+        (top menu): the inspiration in one sentence, then the story, with its own Send to website.
+      </p>
       <StoryBox projectId={projectId} field="behindTheScenes" title="Behind the scenes" hint="How it was written, recorded or filmed." initial={view.behindTheScenes} onSaved={load} />
     </div>
   );
 }
 
 // A text for the website, saved when the box is left (like every setting of the song).
-function StoryBox({ projectId, field, title, hint, initial, onSaved }: { projectId: string; field: "story" | "behindTheScenes"; title: string; hint: string; initial: string; onSaved: () => void }) {
+function StoryBox({ projectId, field, title, hint, initial, onSaved }: { projectId: string; field: "behindTheScenes"; title: string; hint: string; initial: string; onSaved: () => void }) {
   const [text, setText] = useState(initial);
   const saved = useRef(initial);
   const [note, setNote] = useState<string | null>(null);
@@ -251,11 +258,11 @@ function StoryBox({ projectId, field, title, hint, initial, onSaved }: { project
         value={text}
         onChange={(e) => (setText(e.target.value), setNote(null))}
         onBlur={save}
-        rows={field === "story" ? 6 : 4}
+        rows={4}
         maxLength={20000}
         data-story-input={field}
         className="bg-background border-input focus-visible:ring-brand/40 rounded-md border px-3 py-2 text-sm leading-relaxed outline-none focus-visible:ring-2"
-        placeholder={field === "story" ? "It began with a coffee cup turned toward her…" : "Written at the piano in one evening…"}
+        placeholder="Written at the piano in one evening…"
       />
       {note ? <span className="text-muted-foreground text-xs" data-story-note={field}>{note}</span> : null}
     </section>

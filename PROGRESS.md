@@ -4,6 +4,14 @@
 
 _The most recent steps (keep about 5). Everything earlier, in full: docs/history.md._
 
+### Stories: the story behind every song and EP, sent to the website ✅ (to verify on the PC)
+Paul, 12 Dec 2026: "the stories ... managed from lyric studio please", "a new section called Stories like Bouquets".
+Top menu **Stories**: each EP's story, then its songs, then singles. Open one to write the **Inspiration** (one
+sentence), the **story**, and its **status** (Suggestion from Claude = hidden on the website · Draft · Final).
+**Import from website** brings the stories already on the site (fills only what is empty here); **Send to website**
+sends every changed story in one commit. Publish no longer sends the story (it links to Stories). Tests:
+packages/video/test/stories.test.ts, website.test.ts "Stories", apps/studio/e2e/stories.e2e.ts.
+
 ### Update button in the app (no more .cmd files) ✅ (to verify on the PC)
 Paul, 11 Dec 2026: "how would i remember all these cmds". The header shows **Update (N new)** when a newer Lyric Studio
 is on GitHub, with what is new; **Update now** does what Get Latest did (your changes kept, keys rescued, install,

@@ -4,7 +4,7 @@
 //
 // What goes where (the site's fields):
 //   title, release (the EP), lyrics ("*" hook stanzas become [Chorus]), links.spotify / links.apple / links.youtube
-//   (Song Details → Links), story and behindTheScenes (written in Publish), cover, youtubeThumb, motion (the Canvas
+//   (Song Details → Links), behindTheScenes (written in Publish; the story is sent from Stories), cover, youtubeThumb, motion (the Canvas
 //   loop: the page's moving background) and the first Reel's cover.
 // The rules, per field (Paul, 8 Dec 2026: "never lose what I typed on the website"):
 //   - empty in the app: the site keeps its own value;
@@ -121,7 +121,7 @@ export function publishChecklist(s: SongForSite): CheckItem[] {
     { id: "video", label: "A Canvas, Reels or YouTube video", done: video, level: "required", hint: "Make one in Make (the Canvas loop becomes the page's moving background).", tab: "generate" },
     { id: "apple", label: "Apple Music link", done: !!songLink(s.links, "apple"), level: "recommended", hint: "Paste it in Prepare → Song Details → Links.", tab: "details" },
     { id: "youtube", label: "YouTube link", done: !!songLink(s.links, "youtube"), level: "recommended", hint: "Paste the posted video's link in Prepare → Song Details → Links.", tab: "details" },
-    { id: "story", label: "The story", done: !!s.story?.trim(), level: "optional", hint: "What the song is about, what inspired it.", tab: null },
+    { id: "story", label: "The story", done: !!s.story?.trim(), level: "optional", hint: "Write it in Stories (top menu): the inspiration in one sentence, then the story.", tab: null },
     { id: "behindTheScenes", label: "Behind the scenes", done: !!s.behindTheScenes?.trim(), level: "optional", hint: "How it was written, recorded or filmed.", tab: null },
   ];
   return items;
@@ -197,7 +197,7 @@ export function planSiteSong(input: SongForSite, existing: SiteSong | null, onSi
   text("release", input.ep);
   if (!input.instrumental && input.lyrics?.trim()) text("lyrics", convertLyrics(input.lyrics));
   for (const k of ["spotify", "apple", "youtube"] as const) text(`links.${k}`, songLink(input.links, k));
-  if (text("story", input.story?.trim())) song.storyStatus = "final"; // written by Paul in the app
+  // The story is not sent from here: Stories (node/stories.ts) is where it is written and sent (12 Dec 2026).
   text("behindTheScenes", input.behindTheScenes?.trim());
   file("cover", input.cover, `public/media/covers/${slug}.jpg`, "image", 1000, song.cover ?? "", (v) => (song.cover = v));
   file("youtubeThumb", input.youtubeThumb, `public/media/video/${slug}-youtube.jpg`, "image", 1280, song.youtubeThumb ?? "", (v) => (song.youtubeThumb = v));

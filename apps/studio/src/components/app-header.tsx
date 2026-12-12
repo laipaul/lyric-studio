@@ -17,6 +17,7 @@ const NAV: { href: string; label: string; feature: Feature }[] = [
   { href: "/collections", label: "Collections", feature: "collection" },
   { href: "/characters", label: "Characters", feature: "character" },
   { href: "/bouquets", label: "Bouquets", feature: "bouquet" },
+  { href: "/stories", label: "Stories", feature: "story" },
   { href: "/releases", label: "Releases", feature: "post" },
   { href: "/soundcheck", label: "Sound Check", feature: "soundCheck" },
 ];

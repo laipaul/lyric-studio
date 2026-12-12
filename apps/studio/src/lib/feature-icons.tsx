@@ -1,4 +1,4 @@
-import { Aperture, AudioWaveform, Flower2, CircleCheckBig, Clapperboard, Diamond, Eye, Film, Layers, Music, Palette, Send, Type, UserRound, Wand2, type LucideIcon } from "lucide-react";
+import { Aperture, AudioWaveform, BookOpen, Flower2, CircleCheckBig, Clapperboard, Diamond, Eye, Film, Layers, Music, Palette, Send, Type, UserRound, Wand2, type LucideIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
@@ -14,6 +14,7 @@ export const FEATURE = {
   collection: { icon: Layers, colour: "text-teal-300" },
   character: { icon: UserRound, colour: "text-violet-300" }, // characters and scene cards (C1)
   bouquet: { icon: Flower2, colour: "text-pink-300" }, // bouquets for the love card and Reels, 11 Dec 2026
+  story: { icon: BookOpen, colour: "text-rose-200" }, // the stories behind the songs and EPs, 12 Dec 2026
   lyrics: { icon: Type, colour: "text-amber-300" },
   soundCheck: { icon: AudioWaveform, colour: "text-sky-300" }, // Sound Check: the audit of the masters, 12 Dec 2026
   prepare: { icon: CircleCheckBig, colour: "" },

@@ -61,13 +61,14 @@ async function main() {
     check(state === "cover=false lyrics=true spotify=false video=false apple=false youtube=false story=false behindTheScenes=false", `the checklist (${state})`);
     check(await page.isDisabled("[data-publish-button]"), "Publish is off (no token, checklist not done)");
     check(!!(await page.$("[data-publish-setup]")), "the one-time setup is shown");
-    await page.fill("[data-story-input=story]", "It began with a coffee cup.");
-    await page.click("[data-story-input=behindTheScenes]"); // leaving the box saves it
-    await page.waitForSelector("[data-story-note=story]");
+    check(!!(await page.$("[data-publish-stories] a[href='/stories']")), "the story is written in Stories");
+    await page.fill("[data-story-input=behindTheScenes]", "Written at the piano.");
+    await page.click("[data-publish-stories]"); // leaving the box saves it
+    await page.waitForSelector("[data-story-note=behindTheScenes]");
     const file = path.join(paths.root, ".studio", "website.json");
-    check(existsSync(file) && JSON.parse(readFileSync(file, "utf8")).story === "It began with a coffee cup.", "the story is saved with the song");
-    await page.waitForSelector("[data-check=story][data-done=true]");
-    check(true, "the story is ticked");
+    check(existsSync(file) && JSON.parse(readFileSync(file, "utf8")).behindTheScenes === "Written at the piano.", "behind the scenes is saved with the song");
+    await page.waitForSelector("[data-check=behindTheScenes][data-done=true]");
+    check(true, "behind the scenes is ticked");
     if (process.env.E2E_SHOT) await page.screenshot({ path: process.env.E2E_SHOT, fullPage: true });
     await page.click("[data-check-fix=spotify]");
     await page.waitForSelector("[data-links]");

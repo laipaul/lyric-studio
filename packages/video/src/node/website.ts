@@ -53,6 +53,12 @@ export function chosenVideo(videos: readonly VideoInfo[]): VideoInfo | null {
 // sent last time (to tell its own values from what was changed on the website) and the last publish.
 export type WebsiteFile = {
   story?: string;
+  // Stories (12 Dec 2026, node/stories.ts): the one-sentence inspiration, the story's status, a hash of what Send to
+  // website last sent, and the site pages found for this song (null: not looked yet).
+  inspiration?: string;
+  storyStatus?: string;
+  storySent?: string;
+  sitePages?: string[];
   behindTheScenes?: string;
   sent?: LastSent;
   last?: { at: string; summary: string; commitUrl: string | null; pageUrl: string };
@@ -71,7 +77,7 @@ export function readWebsiteFile(ws: Workspace, projectId: string): WebsiteFile {
     return {};
   }
 }
-function writeWebsiteFile(ws: Workspace, projectId: string, change: Partial<WebsiteFile>): WebsiteFile {
+export function writeWebsiteFile(ws: Workspace, projectId: string, change: Partial<WebsiteFile>): WebsiteFile {
   const f = websiteFilePath(ws, projectId);
   if (!f) throw new Error("This song has no folder yet: run the migration first (pnpm songs:migrate).");
   const next = { ...readWebsiteFile(ws, projectId), ...change };
