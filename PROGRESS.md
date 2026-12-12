@@ -22,7 +22,10 @@ sentence), the **story**, and its **status** (Suggestion from Claude = hidden on
 **Import from website** brings the stories already on the site (fills only what is empty here); **Send to website**
 sends every changed story in one commit. Publish no longer sends the story (it links to Stories). Under each story:
 **Ask Jen** (Suggest a story / Critique this story, from your sentence and the lyrics only; "Use as the story") and the
-song's **Sound Check notes**. Tests:
+song's **Sound Check notes**. Jen's closing quote is checked against the lyrics (word for word, a complete thought, not
+cut at a dash): a problem shows in amber under her suggestion (12 Dec). The Update banner no longer says "Update
+stopped" once the app runs the newest code built after the update began (12 Dec: the update's window was stopped after
+"Stopping Lyric Studio...", the desktop shortcut finished it). Tests:
 packages/video/test/stories.test.ts, website.test.ts "Stories", apps/studio/e2e/stories.e2e.ts.
 
 ### Update button in the app (no more .cmd files) ✅ (to verify on the PC)

@@ -301,6 +301,11 @@ function StoryEditor({ kind, href, item, onSave, onJen }: { kind: "song" | "ep";
               Jen&apos;s {item.jen.mode === "suggest" ? "suggestion" : "critique"}, {when(item.jen.at)} · {item.jen.model}
             </p>
             <div className="bg-background max-h-80 overflow-auto rounded-md border p-3 text-sm leading-relaxed whitespace-pre-line">{item.jen.text}</div>
+            {item.jen.check ? (
+              <p className="rounded-md border border-amber-300/30 bg-amber-300/10 p-2 text-xs text-amber-100" data-jen-check>
+                {item.jen.check} Fix the last line before you use it, or ask Jen again.
+              </p>
+            ) : null}
             {item.jen.mode === "suggest" ? (
               <div>
                 <Button size="sm" variant="outline" onClick={() => void useJen()} data-jen-use>

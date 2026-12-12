@@ -12,7 +12,7 @@ import path from "node:path";
 import { absPath, project as projectTable, safeName, type Workspace } from "@lyric/db";
 
 import { titleKey } from "../soundcheck";
-import { applyToSite, asStatus, cleanPatch, emptyStory, fromSite, hasStory, jenStoryPrompt, matchesRelease, matchesSong, mergeImport, storyHash, storyState, type JenAnswer, type JenMode, type StoryState, type StoryText } from "../stories";
+import { applyToSite, asStatus, cleanPatch, emptyStory, fromSite, hasStory, jenStoryPrompt, matchesRelease, matchesSong, mergeImport, quoteProblem, storyFromAnswer, storyHash, storyState, type JenAnswer, type JenMode, type StoryState, type StoryText } from "../stories";
 import { slugify } from "../website";
 import { githubSite } from "./bouquets";
 import { songEp } from "./project-settings";
@@ -284,7 +284,8 @@ export async function askJenStory(ws: Workspace, target: { kind: "song"; id: str
   if (d.error?.message) throw new Error(`OpenAI: ${d.error.message}`);
   const text = d.choices?.[0]?.message?.content?.trim() ?? "";
   if (!text) throw new Error("Jen gave no answer. Try again.");
-  const answer: JenAnswer = { mode, at: (deps.now?.() ?? new Date()).toISOString(), model, text };
+  const lyrics = input.kind === "song" ? [input.lyrics] : input.songs.map((x) => x.lyrics);
+  const answer: JenAnswer = { mode, at: (deps.now?.() ?? new Date()).toISOString(), model, text, ...(mode === "suggest" ? { check: quoteProblem(storyFromAnswer(text), lyrics) } : {}) };
   if (target.kind === "song") writeWebsiteFile(ws, target.id, { storyJen: answer });
   else writeEp(ws, target.ep, { storyJen: answer });
   return answer;

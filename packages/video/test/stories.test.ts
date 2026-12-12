@@ -1,7 +1,7 @@
 // Stories (12 Dec 2026): the pure rules for the inspiration, the story and its status.
 import { describe, expect, it } from "vitest";
 
-import { applyToSite, emptyStory, fromSite, jenStoryPrompt, storyFromAnswer, matchesRelease, matchesSong, mergeImport, storyHash, storyState } from "../src/stories";
+import { applyToSite, emptyStory, fromSite, jenStoryPrompt, storyFromAnswer, matchesRelease, matchesSong, mergeImport, quoteProblem, storyHash, storyState, STORY_RULES } from "../src/stories";
 
 describe("stories (pure)", () => {
   it("import fills only what is empty here, and the status comes with the story", () => {
@@ -44,5 +44,14 @@ describe("stories (pure)", () => {
     expect(c.user).toContain("SONG: Wedding Day\nPaul's inspiration: The morning");
     expect(c.user).toContain("THE STORY AS WRITTEN\nMy story");
     expect(storyFromAnswer("```\n# Title\n\nStory.\n\n> Line\n```")).toBe("Story.\n\n> Line");
+  });
+  it("the closing quote must be a complete lyric, word for word (12 Dec: Jen stopped at a dash)", () => {
+    const lyrics = ["I don\u2019t have to heal before daylight\u2014\nIt can be me and my broken heart tonight.", "* The morning may be far away\nBut I'll be there with you"];
+    expect(quoteProblem("Story.\n\n> The morning may be far away, but I\u2019ll be there with you.", lyrics)).toBeNull();
+    expect(quoteProblem("Story.\n\n> I don't have to heal before daylight\u2014 it can be me and my broken heart tonight.", lyrics)).toBeNull();
+    expect(quoteProblem("Story.\n\n> I don\u2019t have to heal before daylight\u2014", lyrics)).toMatch(/mid-sentence/);
+    expect(quoteProblem("Story.\n\n> The night is long and I am here", lyrics)).toMatch(/word for word/);
+    expect(quoteProblem("Story without a quote.", lyrics)).toMatch(/does not end/);
+    expect(STORY_RULES.join(" ")).toMatch(/Never stop a quote mid-sentence/);
   });
 });
