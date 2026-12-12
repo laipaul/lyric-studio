@@ -15,7 +15,7 @@ import { titleKey } from "../soundcheck";
 import { applyToSite, asStatus, cleanPatch, emptyStory, fromSite, hasStory, jenStoryPrompt, matchesRelease, matchesSong, mergeImport, quoteProblem, storyFromAnswer, storyHash, storyState, type JenAnswer, type JenMode, type StoryState, type StoryText } from "../stories";
 import { slugify } from "../website";
 import { githubSite } from "./bouquets";
-import { songEp } from "./project-settings";
+import { songEp, songTrack } from "./project-settings";
 import { openaiKey, pickOpenAiModel, readCatalog, readSongReviews } from "./soundcheck";
 import { isRemovedSong, songPathsById } from "./song-folder";
 import { github, readWebsiteFile, websiteConfig, writeWebsiteFile } from "./website";
@@ -69,8 +69,10 @@ export type StoriesPage = { artist: string; ready: boolean; eps: StoryEp[]; song
 function artistSongs(ws: Workspace, artist: string) {
   return ws.db.select().from(projectTable).all()
     .filter((p) => p.artist === artist && !isRemovedSong(p.folder))
-    .map((p) => ({ id: p.id, title: p.title, ep: songEp(ws, p.id) ?? null }))
-    .sort((a, b) => a.title.localeCompare(b.title));
+    .map((p) => ({ id: p.id, title: p.title, ep: songEp(ws, p.id) ?? null, track: songTrack(ws, p.id) || 999 }))
+    // An EP's songs in track order (12 Dec 2026, Paul: "the EP is in wrong order"), then by title.
+    .sort((a, b) => (a.ep ?? "").localeCompare(b.ep ?? "") || a.track - b.track || a.title.localeCompare(b.title))
+    .map(({ track: _track, ...s }) => s);
 }
 const row = (s: Saved): Row => {
   const t = textOf(s);
