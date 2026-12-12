@@ -15,6 +15,22 @@ import { FeatureIcon } from "@/lib/feature-icons";
 import { cn } from "@/lib/utils";
 
 // The filters each song appears under ("Needs review", "Errors", ...), from its card's chips.
+export const NO_EP = "\u0000none";
+// The EP picker of the Library and Stories: every EP by name, or songs without one.
+export function EpSelect({ eps, value, onChange }: { eps: string[]; value: string; onChange: (v: string) => void }) {
+  return (
+    <select value={value} onChange={(e) => onChange(e.target.value)} data-ep-filter aria-label="EP" className="bg-background text-foreground h-9 max-w-56 rounded-md border px-2 text-sm">
+      <option value="">All EPs</option>
+      {eps.map((e) => (
+        <option key={e} value={e}>
+          {e}
+        </option>
+      ))}
+      <option value={NO_EP}>No EP</option>
+    </select>
+  );
+}
+
 const filtersOf = (s: Song) => songSummary(cardPlatforms(s).map((p) => chipState(p))).filters;
 
 export function LibraryView({ songs, artists, banner, removed = [] }: { songs: Song[]; artists: string[]; banner?: React.ReactNode; removed?: RemovedSong[] }) {
@@ -22,6 +38,9 @@ export function LibraryView({ songs, artists, banner, removed = [] }: { songs: S
   const [notice, setNotice] = useState<string | null>(null);
   const [filter, setFilter] = useState<SongFilter>("all");
   const [sort, setSort] = useState<SongSort>("last");
+  // EP filter (12 Dec 2026, Paul: "I need a search by EP or by song"): "" = every song, NO_EP = songs without an EP.
+  const [ep, setEp] = useState("");
+  const eps = useMemo(() => [...new Set(songs.map((s) => s.ep?.trim()).filter((x): x is string => !!x))].sort((a, b) => a.localeCompare(b)), [songs]);
   const counts = useMemo(() => {
     const out: Record<SongFilter, number> = { all: songs.length, none: 0, review: 0, errors: 0, ready: 0 };
     for (const s of songs) for (const f of filtersOf(s)) out[f] += 1;
@@ -29,9 +48,14 @@ export function LibraryView({ songs, artists, banner, removed = [] }: { songs: S
   }, [songs]);
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const matching = songs.filter((s) => (!q || [s.title, s.artist, s.ep ?? ""].some((t) => t.toLowerCase().includes(q))) && (filter === "all" || filtersOf(s).includes(filter)));
+    const matching = songs.filter(
+      (s) =>
+        (!ep || (ep === NO_EP ? !s.ep?.trim() : s.ep?.trim() === ep)) &&
+        (!q || [s.title, s.artist, s.ep ?? ""].some((t) => t.toLowerCase().includes(q))) &&
+        (filter === "all" || filtersOf(s).includes(filter)),
+    );
     return sortSongs(matching, sort);
-  }, [songs, query, filter, sort]);
+  }, [songs, query, filter, sort, ep]);
 
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 p-8">
@@ -43,6 +67,7 @@ export function LibraryView({ songs, artists, banner, removed = [] }: { songs: S
           </p>
         </div>
         <div className="flex items-center gap-3">
+          {eps.length ? <EpSelect eps={eps} value={ep} onChange={setEp} /> : null}
           <div className="relative w-64">
             <Search className="text-muted-foreground absolute top-2.5 left-2.5 size-4" />
             <Input placeholder="Search songs, artists, EPs" className="pl-8" value={query} onChange={(e) => setQuery(e.target.value)} />
@@ -87,7 +112,7 @@ export function LibraryView({ songs, artists, banner, removed = [] }: { songs: S
       ) : null}
 
       {songs.length > 0 && shown.length === 0 ? (
-        <p className="text-muted-foreground text-sm">{query.trim() ? `No song matches “${query}”` : "No song here"}{filter !== "all" ? ` under “${SONG_FILTERS.find((f) => f.id === filter)?.label}”` : ""}.</p>
+        <p className="text-muted-foreground text-sm">{query.trim() ? `No song matches “${query}”` : "No song here"}${ep ? ` in ${ep === NO_EP ? "songs without an EP" : `the EP ${ep}`}` : ""}{filter !== "all" ? ` under “${SONG_FILTERS.find((f) => f.id === filter)?.label}”` : ""}.</p>
       ) : null}
       {/* "New song" is the first tile (1 Nov 2026), like Themes, Collections and Releases. */}
       <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-5" data-songs-grid>

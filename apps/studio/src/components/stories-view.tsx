@@ -12,6 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { StoriesPage, StoriesSend, StoryEp, StorySong } from "@lyric/video/stories-node";
 import { STATUS_HINT, STATUS_LABEL, STORY_STATUSES, storyFromAnswer, type JenMode, type StoryState, type StoryStatus } from "@lyric/video/stories";
 
+import { EpSelect, NO_EP } from "@/components/library-view";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
@@ -51,6 +52,7 @@ export function StoriesList() {
   const [busy, setBusy] = useState<string | null>(null);
   const [preview, setPreview] = useState<StoriesSend | null>(null);
   const [query, setQuery] = useState("");
+  const [epPick, setEpPick] = useState(""); // the EP picker: "" = all, NO_EP = songs without an EP
   const [filter, setFilter] = useState<Filter>("all");
 
   const load = useCallback(() => call<StoriesPage>("/api/stories").then(setData).catch((e: Error) => setError(e.message)), []);
@@ -107,13 +109,14 @@ export function StoriesList() {
     const out: { ep: StoryEp | null; songs: StorySong[] }[] = data.eps.map((ep) => ({ ep, songs: ep.songs.map((id) => byId.get(id)).filter((s): s is StorySong => !!s) }));
     out.push({ ep: null, songs: data.songs.filter((s) => !s.ep) });
     return out
+      .filter((g) => !epPick || (epPick === NO_EP ? !g.ep : g.ep?.ep === epPick))
       // Searching an EP's name shows all its songs (12 Dec 2026, Paul searched "the night" and saw only some of them).
       .map((g) => {
         const epHit = !!q && !!g.ep && g.ep.ep.toLowerCase().includes(q);
         return { ep: g.ep && show(g.ep, g.ep.ep) ? g.ep : null, epName: g.ep?.ep ?? null, songs: g.songs.filter((s) => (epHit ? FILTERS[filter].test(s) : show(s, s.title))) };
       })
       .filter((g) => g.ep || g.songs.length);
-  }, [data, show, q, filter]);
+  }, [data, show, q, filter, epPick]);
   const counts = useMemo(() => {
     const all = [...(data?.eps ?? []), ...(data?.songs ?? [])];
     return Object.fromEntries((Object.keys(FILTERS) as Filter[]).map((f) => [f, all.filter(FILTERS[f].test).length])) as Record<Filter, number>;
@@ -165,6 +168,7 @@ export function StoriesList() {
           <Search className="text-muted-foreground absolute top-2.5 left-2 size-4" />
           <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search songs and stories" className="h-9 w-64 pl-8" />
         </div>
+        {data?.eps.length ? <EpSelect eps={data.eps.map((e) => e.ep).sort((a, b) => a.localeCompare(b))} value={epPick} onChange={setEpPick} /> : null}
         {(Object.keys(FILTERS) as Filter[]).map((f) => (
           <button key={f} type="button" onClick={() => setFilter(f)} data-stories-filter={f} aria-pressed={filter === f} className={cn("rounded-full border px-3 py-1 text-xs", filter === f ? "border-brand bg-brand/10 text-foreground" : "text-muted-foreground hover:bg-accent")}>
             {FILTERS[f].label} <span className="opacity-60">{counts[f]}</span>

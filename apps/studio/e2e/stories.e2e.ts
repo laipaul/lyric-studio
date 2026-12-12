@@ -90,6 +90,26 @@ async function main() {
     check(JSON.parse(readFileSync(wf(ids["Promise Me"]), "utf8")).inspiration === "A night on the Pont des Arts.", "the inspiration is saved as typed");
     check((await badge("Promise Me")) === "Inspiration only", "then the song waits for its story");
 
+    // The EP picker and an EP's name in the search show all its songs (12 Dec 2026, Paul: "search by EP or by song").
+    await page.selectOption("[data-ep-filter]", "Perfect Day (The Wedding EP)");
+    const inEp = await page.$$eval("[data-story-item]", (e: Element[]) => e.map((x) => x.getAttribute("data-story-name")).join(" | "));
+    check(inEp === "Perfect Day (The Wedding EP) | Just Your Hand | Wedding Day", `the EP picker shows that EP and its songs (${inEp})`);
+    if (shots) await page.screenshot({ path: path.join(shots, "Stories - EP picker.png") });
+    await page.selectOption("[data-ep-filter]", "");
+    await page.fill("[data-stories-page] input[placeholder^=Search]", "wedding ep");
+    const byName = await page.locator("[data-story-item]").count();
+    check(byName === 3, `typing the EP's name shows all its songs (${byName})`);
+    await page.fill("[data-stories-page] input[placeholder^=Search]", "");
+    await page.goto(`${base}/`);
+    await page.waitForSelector("[data-ep-filter]");
+    await page.selectOption("[data-ep-filter]", "Perfect Day (The Wedding EP)");
+    await sleep(300);
+    const libText = await page.innerText("main");
+    check(!!libText?.includes("Wedding Day") && !!libText?.includes("Just Your Hand") && !libText?.includes("Promise Me"), "the Library's EP picker shows only that EP's songs");
+    if (shots) await page.screenshot({ path: path.join(shots, "Library - EP picker.png") });
+    await page.goto(`${base}/stories`);
+    await page.waitForSelector("[data-stories-page]");
+
     await page.click("[data-stories-filter=write]");
     const toWrite = await page.locator("[data-story-item]").count();
     check(toWrite === 1, `To write shows only the songs without a story (${toWrite})`);
