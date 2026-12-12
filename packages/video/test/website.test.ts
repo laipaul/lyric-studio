@@ -40,6 +40,12 @@ describe("the site's song (pure)", () => {
     expect(plan.song.story).toBe("");
     expect(plan.changes).not.toContain("story");
   });
+  it("sends the release date (the site sorts songs newest first by it)", () => {
+    const plan = planSiteSong({ title: "A", artist: "Life Lyrics", released: "2026-08-14" }, { title: "A", slug: "a", releaseDate: "" }, () => true);
+    expect(plan.song.releaseDate).toBe("2026-08-14");
+    expect(plan.changes).toContain("release date");
+    expect(planSiteSong({ title: "A", artist: "Life Lyrics", released: "soon" }, { title: "A", slug: "a", releaseDate: "" }, () => true).song.releaseDate).toBe("");
+  });
   it("fills empty fields, keeps what was changed on the website and asks about it", () => {
     const existing: SiteSong = { title: "Wedding Day", slug: "wedding-day", behindTheScenes: "Typed in the admin", lyrics: "", cover: "/media/covers/wedding-day.jpg", links: { spotify: "https://open.spotify.com/track/mine", apple: "" }, reels: [] };
     const plan = planSiteSong(

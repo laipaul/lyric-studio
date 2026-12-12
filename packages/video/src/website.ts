@@ -38,6 +38,7 @@ export type SongForSite = {
   artist: string;
   instrumental?: boolean;
   ep?: string;
+  released?: string; // the release date, YYYY-MM-DD (Song Details): the site sorts songs newest first by it
   lyrics?: string | null; // the lyrics file's text
   links?: { service: string; url: string }[];
   story?: string;
@@ -140,7 +141,7 @@ export function newSiteSong(title: string, slug: string, artist: string): SiteSo
 }
 
 const FIELD_LABEL: Record<string, string> = {
-  release: "release", lyrics: "lyrics", story: "story", behindTheScenes: "behind the scenes",
+  release: "release", releaseDate: "release date", lyrics: "lyrics", story: "story", behindTheScenes: "behind the scenes",
   "links.spotify": "Spotify link", "links.apple": "Apple Music link", "links.youtube": "YouTube link",
   cover: "cover", youtubeThumb: "YouTube thumbnail", motion: "Canvas loop", reel: "Reel cover",
 };
@@ -195,6 +196,7 @@ export function planSiteSong(input: SongForSite, existing: SiteSong | null, onSi
   };
 
   text("release", input.ep);
+  text("releaseDate", /^\d{4}-\d{2}-\d{2}/.test(input.released ?? "") ? input.released!.slice(0, 10) : undefined); // 12 Dec 2026
   if (!input.instrumental && input.lyrics?.trim()) text("lyrics", convertLyrics(input.lyrics));
   for (const k of ["spotify", "apple", "youtube"] as const) text(`links.${k}`, songLink(input.links, k));
   // The story is not sent from here: Stories (node/stories.ts) is where it is written and sent (12 Dec 2026).
