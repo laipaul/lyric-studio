@@ -22,7 +22,7 @@ import { promisify } from "node:util";
 import { absPath, ffmpegBin, project as projectTable, type Workspace } from "@lyric/db";
 import { eq } from "drizzle-orm";
 
-import { describeChanges, missingRequired, noLastSent, planSiteSong, publishChecklist, siteJson, slugify, type CheckItem, type Conflict, type LastSent, type MediaFile, type MediaJob, type SiteSong, type SongForSite } from "../website";
+import { describeChanges, liveChecklist, missingRequired, noLastSent, planSiteSong, publishChecklist, siteJson, slugify, type CheckItem, type LiveItem, type LiveSiteSong, type Conflict, type LastSent, type MediaFile, type MediaJob, type SiteSong, type SongForSite } from "../website";
 import { songRuns, type VideoInfo } from "./exports";
 import { readRecipe } from "./recipe";
 import { songPathsById } from "./song-folder";
@@ -268,6 +268,33 @@ export async function publishToWebsite(ws: Workspace, projectId: string, choice:
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
+}
+
+// ---- Ready for the website: the live page's checklist (12 Dec 2026) --------------------------------------------
+// Reads the site's own copy of the song and of its release from GitHub (read only, the same token), so Publish can
+// tick what the live page has. Nothing is written anywhere.
+export type LiveCheck = { status: "checked"; pageUrl: string; items: LiveItem[]; missing: number } | { status: "no-token" | "other-artist" };
+
+export async function checkLivePage(ws: Workspace, projectId: string, deps: { fetch?: Fetch; env?: NodeJS.ProcessEnv } = {}): Promise<LiveCheck> {
+  const cfg = websiteConfig(deps.env);
+  if (!cfg.token) return { status: "no-token" };
+  const song = songForSite(ws, projectId);
+  if (song.artist !== cfg.artist) return { status: "other-artist" };
+  const gh = github(cfg.token, cfg.repo, deps.fetch);
+  const read = async <T>(file: string): Promise<T | null> => {
+    try {
+      const r = await gh.call<{ content: string; encoding: string }>("GET", `/contents/${file}?ref=${encodeURIComponent(cfg.branch)}`);
+      return JSON.parse(Buffer.from(r.content, r.encoding === "base64" ? "base64" : "utf8").toString("utf8")) as T;
+    } catch (e) {
+      if ((e as { status?: number }).status === 404) return null;
+      throw e;
+    }
+  };
+  const site = await read<LiveSiteSong>(`content/songs/${song.slug}.json`);
+  const relName = typeof site?.release === "string" ? site.release.trim() : "";
+  const release = relName ? await read<{ layers?: unknown }>(`content/releases/${slugify(relName)}.json`) : null;
+  const items = liveChecklist(site, release);
+  return { status: "checked", pageUrl: `${cfg.url}/songs/${song.slug}/`, items, missing: items.filter((i) => !i.done).length };
 }
 
 // ---- what Publish shows (local only: no network) --------------------------------------------------------------

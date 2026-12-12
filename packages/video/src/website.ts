@@ -130,6 +130,43 @@ export function publishChecklist(s: SongForSite): CheckItem[] {
 }
 export const missingRequired = (items: CheckItem[]) => items.filter((i) => i.level === "required" && !i.done);
 
+// ---- Ready for the website (12 Dec 2026, Paul: "maybe I need a checklist to go through") ------------------------
+// What the LIVE page has, read from the site's own copy of the song (and its release, for the layered hero), so
+// what was added on the website or by Claude counts too. Paul's list: a 30-second preview, lyrics that light up,
+// a hero (layers or the cover), real Spotify / Apple Music / YouTube links, an Instagram link for each Reel, the
+// story reviewed (Final), bouquet lines, the release date and track number, a video.
+export type LiveSiteSong = Record<string, unknown> & { reels?: { url?: string }[]; links?: Record<string, string | undefined> };
+export type LiveItem = { id: string; label: string; done: boolean; hint: string; tab: string | null; href?: string };
+
+const isUrl = (v: unknown, host: RegExp) => typeof v === "string" && /^https?:\/\//.test(v.trim()) && host.test(v);
+const filled = (v: unknown) => (typeof v === "string" ? !!v.trim() : Array.isArray(v) ? v.length > 0 : v != null && v !== false && typeof v === "object" ? Object.values(v).some(filled) : false);
+
+export function liveChecklist(site: LiveSiteSong | null, release: { layers?: unknown } | null): LiveItem[] {
+  if (!site) return [{ id: "page", label: "The song's page", done: false, hint: "Not on the website yet: publish it with the button above.", tab: null }];
+  const links = site.links ?? {};
+  const reels = Array.isArray(site.reels) ? site.reels : [];
+  const reelsLinked = reels.filter((r) => isUrl(r?.url, /instagram\.com/)).length;
+  const lines = (Array.isArray(site.lyricOptions) && site.lyricOptions.some((o) => filled((o as { lines?: unknown })?.lines))) || filled(site.personalLines);
+  const hero = filled(site.layers) || filled(release?.layers);
+  const video = filled(site.youtubeThumb) || filled(site.motion) || reels.length > 0 || isUrl(links.youtube, /youtu\.?be/);
+  const items: LiveItem[] = [
+    { id: "page", label: "The song's page is on the website", done: site.published !== false, hint: "It is hidden: tick Published in the website's admin.", tab: null },
+    { id: "preview", label: "30-second preview", done: filled(site.preview), hint: "No preview on the page yet: ask Claude in the project to cut it from the master (it starts just before the first chorus).", tab: null },
+    { id: "syncedLyrics", label: "Lyrics that light up as they are sung", done: filled(site.syncedLyrics), hint: "Comes with the preview: align the lyrics in Prepare → Lyrics Sync, then ask Claude to send them.", tab: "lyrics" },
+    { id: "hero", label: hero ? "Hero picture (layered)" : "Hero picture", done: hero || filled(site.cover), hint: "Add the cover in Prepare → Assets.", tab: "assets" },
+    { id: "spotify", label: "Spotify link", done: isUrl(links.spotify, /open\.spotify\.com\/(intl-[a-z]+\/)?track\//), hint: "Paste the song's Spotify link (open.spotify.com/track/…) in Prepare → Song Details → Links, then Publish.", tab: "details" },
+    { id: "apple", label: "Apple Music link", done: isUrl(links.apple, /music\.apple\.com\//), hint: "Paste the Apple Music link in Prepare → Song Details → Links, then Publish.", tab: "details" },
+    { id: "youtube", label: "YouTube link", done: isUrl(links.youtube, /(youtube\.com|youtu\.be)\//), hint: "Paste the posted video's link in Prepare → Song Details → Links, then Publish.", tab: "details" },
+    ...(reels.length ? [{ id: "reels", label: `Instagram link for each Reel (${reelsLinked} of ${reels.length})`, done: reelsLinked === reels.length, hint: "Paste each Reel's Instagram link in the website's admin (Songs → this song → Instagram Reels).", tab: null }] : []),
+    { id: "story", label: "The story, reviewed", done: filled(site.story) && site.storyStatus === "final", hint: filled(site.story) ? "Read it and mark it Final in Stories." : "Write it in Stories (top menu).", tab: null, href: "/stories" },
+    { id: "bouquet", label: "Bouquet lines (lyric options)", done: lines, hint: "Pick the lines a bouquet can carry in Bouquets (top menu).", tab: null, href: "/bouquets" },
+    { id: "releaseDate", label: "Release date", done: filled(site.releaseDate), hint: "Set it in Prepare → Song Details, then Publish.", tab: "details" },
+    ...(filled(site.release) ? [{ id: "track", label: "Track number", done: Number(site.track) > 0, hint: "Set it in Prepare → Song Details, then Publish.", tab: "details" }] : []),
+    { id: "video", label: "A video (YouTube, Reel or Canvas)", done: video, hint: "Make one in Make, then Publish.", tab: "generate" },
+  ];
+  return items;
+}
+
 // ---- the site's page --------------------------------------------------------------------------------------------
 
 export function newSiteSong(title: string, slug: string, artist: string): SiteSong {

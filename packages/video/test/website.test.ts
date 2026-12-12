@@ -11,7 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { findOrCreateSongProject, readRecipe, songPathsById, writeRecipe } from "../src/node";
 import { askJenStory, importStories, saveEpStory, saveSongStory, sendStories, storiesPage } from "../src/node/stories";
 import { publishToWebsite, publishStatus, setWebsiteTexts, websiteView } from "../src/node/website";
-import { convertLyrics, describeChanges, missingRequired, noLastSent, planSiteSong, publishChecklist, slugify, type SiteSong } from "../src/website";
+import { convertLyrics, describeChanges, liveChecklist, missingRequired, noLastSent, planSiteSong, publishChecklist, slugify, type SiteSong } from "../src/website";
 import { makeSong } from "./media-helpers";
 
 const M = (path: string, hash = "h1") => ({ path, hash });
@@ -287,5 +287,29 @@ describe("Stories (12 Dec 2026)", () => {
     expect(sent).toContain("And today is yours");
     expect(storiesPage(ws, env).songs.find((s) => s.id === id)!.jen?.text).toBe("Story by Jen.\n\n> And today is yours");
     expect(storiesPage(ws, env).songs.find((s) => s.id === id)!.story).toBe("From the site"); // never replaced by itself
+  });
+});
+
+describe("Ready for the website (the live page's checklist)", () => {
+  const full = {
+    published: true, preview: "/media/previews/x.mp3", syncedLyrics: "/media/lyrics/x.lrc", cover: "/media/covers/x.jpg",
+    links: { spotify: "https://open.spotify.com/track/abc", apple: "https://music.apple.com/song/x/1", youtube: "https://youtu.be/abc" },
+    story: "Once.", storyStatus: "final", lyricOptions: [{ show: true, lines: "Hold on, {name}" }], releaseDate: "2026-08-14", release: "The Night Can Wait", track: 3,
+    reels: [{ url: "https://www.instagram.com/reel/abc/" }],
+  };
+  const ids = (items: { id: string; done: boolean }[]) => items.filter((i) => !i.done).map((i) => i.id);
+  it("ticks everything a complete page has", () => {
+    expect(ids(liveChecklist(full, { layers: { back: "/a.webp" } }))).toEqual([]);
+  });
+  it("lists what the page misses: no preview, a playlist link, a Reel without its link, a draft story, no track", () => {
+    const site = { ...full, preview: "", syncedLyrics: "", links: { ...full.links, spotify: "https://open.spotify.com/playlist/xyz" }, reels: [{ url: "" }], storyStatus: "draft", track: 0, lyricOptions: [] };
+    expect(ids(liveChecklist(site, null))).toEqual(["preview", "syncedLyrics", "spotify", "reels", "story", "bouquet", "track"]);
+  });
+  it("the cover counts as the hero; a song outside an EP needs no track; no page at all says so", () => {
+    const solo = { ...full, release: "", track: undefined };
+    const items = liveChecklist(solo, null);
+    expect(items.find((i) => i.id === "hero")?.done).toBe(true);
+    expect(items.some((i) => i.id === "track")).toBe(false);
+    expect(liveChecklist(null, null).map((i) => i.id)).toEqual(["page"]);
   });
 });

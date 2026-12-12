@@ -5,12 +5,12 @@
 // video; recommended: Apple Music and YouTube links; optional: behind the scenes, written here; the story is written in Stories), then
 // one button sends it (packages/video/src/node/website.ts). What was changed on the website's admin is never replaced
 // without asking: such fields are listed with "Keep the website's" / "Use the app's".
-import { Check, ChevronRight, Circle, ExternalLink, Globe, Loader2, Upload } from "lucide-react";
+import { Check, ChevronRight, Circle, ExternalLink, Globe, Loader2, RefreshCw, Upload } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import type { CheckItem, Conflict } from "@lyric/video/website";
+import type { CheckItem, Conflict, LiveItem } from "@lyric/video/website";
 
 import { useGoToTab } from "@/components/song-stages";
 import { Button } from "@/components/ui/button";
@@ -192,6 +192,8 @@ export function PublishStage({ projectId }: { projectId: string }) {
         </div>
       ) : null}
 
+      <LiveChecklist projectId={projectId} published={view.last?.at ?? null} />
+
       <section data-publish-checklist className="grid gap-4 md:grid-cols-3">
         {LEVELS.map(({ level, title }) => (
           <div key={level} className="bg-card flex flex-col gap-2 rounded-xl border p-3">
@@ -225,6 +227,76 @@ export function PublishStage({ projectId }: { projectId: string }) {
       </p>
       <StoryBox projectId={projectId} field="behindTheScenes" title="Behind the scenes" hint="How it was written, recorded or filmed." initial={view.behindTheScenes} onSaved={load} />
     </div>
+  );
+}
+
+// Ready for the website (12 Dec 2026, Paul): what the LIVE page has, read from the site's repo when Publish opens
+// (and again after a publish), so nothing is forgotten: preview, lyrics that light up, hero, real links, Reels'
+// links, the story reviewed, bouquet lines, release date and track, a video.
+type Live = { status: "checked"; pageUrl: string; items: LiveItem[]; missing: number } | { status: "no-token" | "other-artist" };
+function LiveChecklist({ projectId, published }: { projectId: string; published: string | null }) {
+  const goTo = useGoToTab();
+  const [live, setLive] = useState<Live | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const check = useCallback(async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await api(`/api/songs/${projectId}/website?live=1`);
+      const d = (await r.json()) as Live & { error?: string };
+      if (!r.ok || d.error) throw new Error(d.error ?? `The studio answered ${r.status}`);
+      setLive(d);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }, [projectId]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- read the live page once Publish is shown, and after a publish
+    void check();
+  }, [check, published]);
+  if (live && live.status !== "checked") return null;
+  const items = live?.status === "checked" ? live.items : [];
+  const missing = live?.status === "checked" ? live.missing : 0;
+  return (
+    <section data-live-checklist className="bg-card flex flex-col gap-3 rounded-xl border p-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="flex-1 text-sm font-medium">
+          Ready for the website{" "}
+          <span className="text-muted-foreground text-xs font-normal">
+            · {!live ? "reading the live page…" : missing ? `${missing} to go through on the live page` : "the live page has everything"}
+          </span>
+        </h3>
+        <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => void check()} disabled={busy} data-live-recheck>
+          {busy ? <Loader2 className="animate-spin" /> : <RefreshCw />} Check again
+        </Button>
+      </div>
+      {error ? <p className="text-xs text-red-300">{error}</p> : null}
+      <ul className="grid gap-x-6 gap-y-2 md:grid-cols-2">
+        {items.map((i) => (
+          <li key={i.id} data-live={i.id} data-done={i.done} className="flex items-start gap-2 text-sm">
+            {i.done ? <Check className="mt-0.5 size-4 shrink-0 text-emerald-300" /> : <Circle className="mt-0.5 size-4 shrink-0 text-amber-300" />}
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className={cn(!i.done && "text-amber-100")}>{i.label}</span>
+              {!i.done ? <span className="text-muted-foreground text-xs">{i.hint}</span> : null}
+            </span>
+            {!i.done && i.tab ? (
+              <Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => goTo(i.tab!)} data-live-fix={i.id}>
+                Open <ChevronRight />
+              </Button>
+            ) : !i.done && i.href ? (
+              <Button size="sm" variant="outline" className="h-7 px-2 text-xs" asChild>
+                <Link href={i.href}>
+                  Open <ChevronRight />
+                </Link>
+              </Button>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
