@@ -154,6 +154,8 @@
     "./characters": "./src/node/characters/index.ts",
     "./bouquets": "./src/bouquets.ts",
     "./bouquets-node": "./src/node/bouquets.ts",
-    "./bouquet-card": "./src/node/bouquet-card.ts"
+    "./bouquet-card": "./src/node/bouquet-card.ts",
+    "./soundcheck": "./src/soundcheck.ts",
+    "./soundcheck-node": "./src/node/soundcheck.ts"
   }
 }

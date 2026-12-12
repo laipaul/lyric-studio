@@ -18,6 +18,7 @@ const NAV: { href: string; label: string; feature: Feature }[] = [
   { href: "/characters", label: "Characters", feature: "character" },
   { href: "/bouquets", label: "Bouquets", feature: "bouquet" },
   { href: "/releases", label: "Releases", feature: "post" },
+  { href: "/soundcheck", label: "Sound Check", feature: "soundCheck" },
 ];
 
 // The header: the app's name and icon, navigation, and the Tasks menu (live progress of the runs).

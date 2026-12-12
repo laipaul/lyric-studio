@@ -54,7 +54,8 @@
     "build": "pnpm -r build",
     "test": "pnpm -r test && pnpm test:audio",
     "test:audio": "node services/audio/scripts/test.mjs",
-    "typecheck": "pnpm -r typecheck"
+    "typecheck": "pnpm -r typecheck",
+    "soundcheck": "node services/audio/scripts/soundcheck.mjs"
   },
   "devDependencies": {
     "concurrently": "^10.0.6",
