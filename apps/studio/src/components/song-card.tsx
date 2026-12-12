@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, Eye, Globe, RotateCw, Sparkles, Wrench } from "lucide-react";
+import { Eye, Globe, RotateCw, Sparkles, Wrench } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -181,11 +181,7 @@ export function SongCard({ song, website }: { song: Song; website?: string | nul
             </li>
           ) : null}
         </ul>
-        {song.sameCover.length ? (
-          <p className="flex items-center gap-1 text-[11px] text-amber-200" data-same-cover title="Two songs with the same cover look alike in the Library and on your profile.">
-            <AlertTriangle className="size-3 shrink-0" /> Same cover as {song.sameCover.join(", ")}
-          </p>
-        ) : null}
+        {/* No "Same cover as …" line (12 Dec 2026, Paul): the songs of an EP share its cover on purpose. */}
         <div className="mt-auto flex items-center justify-between gap-2">
           <p className="text-muted-foreground text-[11px]">{song.lastRun ? `Last made ${when(song.lastRun)}` : `Added ${when(song.createdAt)}`}</p>
           {action}
