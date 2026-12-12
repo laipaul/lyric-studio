@@ -37,7 +37,7 @@ export function LibraryView({ songs, artists, banner, removed = [] }: { songs: S
   const [query, setQuery] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
   const [filter, setFilter] = useState<SongFilter>("all");
-  const [sort, setSort] = useState<SongSort>("last");
+  const [sort, setSort] = useState<SongSort>("released"); // 12 Dec 2026, Paul: release date by default
   // EP filter (12 Dec 2026, Paul: "I need a search by EP or by song"): "" = every song, NO_EP = songs without an EP.
   const [ep, setEp] = useState("");
   const eps = useMemo(() => [...new Set(songs.map((s) => s.ep?.trim()).filter((x): x is string => !!x))].sort((a, b) => a.localeCompare(b)), [songs]);
