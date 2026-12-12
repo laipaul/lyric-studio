@@ -1,0 +1,115 @@
+// Stories (12 Dec 2026, Paul): the story behind each song and each EP, written in Lyric Studio and sent to the website
+// (content/songs/<slug>.json and content/releases/<slug>.json: inspiration, story, storyStatus). Lyric Studio is the
+// master; the website's admin only shows them. Pure: no files, no network (node/stories.ts does those).
+//
+// Paul gives one sentence of inspiration; the story is written from that sentence and the lyrics (by Claude, in his
+// voice), then Paul approves it. Status:
+//   suggested  a suggestion from Claude: kept off the site until Paul approves it
+//   draft      shown on the site, still to check
+//   final      approved
+
+export const STORY_STATUSES = ["suggested", "draft", "final"] as const;
+export type StoryStatus = (typeof STORY_STATUSES)[number];
+export const STATUS_LABEL: Record<StoryStatus, string> = {
+  suggested: "Suggestion from Claude",
+  draft: "Draft",
+  final: "Final",
+};
+export const STATUS_HINT: Record<StoryStatus, string> = {
+  suggested: "Hidden on the website until you choose Draft or Final.",
+  draft: "Shown on the website, still to check.",
+  final: "Approved.",
+};
+
+export type StoryText = { inspiration: string; story: string; storyStatus: StoryStatus };
+export const emptyStory = (): StoryText => ({ inspiration: "", story: "", storyStatus: "draft" });
+
+export const asStatus = (v: unknown, fallback: StoryStatus = "draft"): StoryStatus =>
+  (STORY_STATUSES as readonly string[]).includes(String(v)) ? (v as StoryStatus) : fallback;
+
+const clean = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\r/g, "").slice(0, max) : undefined);
+
+// A change typed in Stories (only the fields given).
+export function cleanPatch(raw: { inspiration?: unknown; story?: unknown; storyStatus?: unknown }): Partial<StoryText> {
+  const p: Partial<StoryText> = {};
+  const i = clean(raw.inspiration, 2000);
+  const s = clean(raw.story, 20000);
+  if (i !== undefined) p.inspiration = i;
+  if (s !== undefined) p.story = s;
+  if (raw.storyStatus !== undefined) p.storyStatus = asStatus(raw.storyStatus);
+  return p;
+}
+
+// What the site has for a song or a release (its JSON's own fields).
+export function fromSite(j: Record<string, unknown> | null | undefined): StoryText {
+  return {
+    inspiration: typeof j?.inspiration === "string" ? j.inspiration : "",
+    story: typeof j?.story === "string" ? j.story : "",
+    storyStatus: asStatus(j?.storyStatus),
+  };
+}
+
+export const hasStory = (s: Partial<StoryText> | null | undefined) => !!(s?.inspiration?.trim() || s?.story?.trim());
+
+// Import from website: the site's texts fill only what is EMPTY here (what Paul wrote here is never replaced). The
+// status comes with the story.
+export function mergeImport(local: StoryText, site: StoryText): { next: StoryText; took: ("inspiration" | "story")[] } {
+  const next = { ...local };
+  const took: ("inspiration" | "story")[] = [];
+  if (!local.inspiration.trim() && site.inspiration.trim()) {
+    next.inspiration = site.inspiration;
+    took.push("inspiration");
+  }
+  if (!local.story.trim() && site.story.trim()) {
+    next.story = site.story;
+    next.storyStatus = site.storyStatus;
+    took.push("story");
+  }
+  return { next, took };
+}
+
+// Send to website: the site's JSON with this story in it, or null when nothing changes. Empty texts here clear
+// nothing on the site (a story is taken off by choosing "Suggestion from Claude", which hides it).
+export function applyToSite<T extends Record<string, unknown>>(site: T, s: StoryText): T | null {
+  const out: Record<string, unknown> = { ...site };
+  if (s.inspiration.trim()) out.inspiration = s.inspiration.trim();
+  if (s.story.trim()) {
+    out.story = s.story.trim();
+    out.storyStatus = s.storyStatus;
+  }
+  const keys = ["inspiration", "story", "storyStatus"];
+  return keys.some((k) => out[k] !== site[k]) ? (out as T) : null;
+}
+
+// Where a song's or an EP's story stands, for the badges and filters.
+export type StoryState = "empty" | "needs-story" | "to-review" | "not-sent" | "on-site" | "no-page";
+// onSite null: not looked yet (before the first Import or Send).
+export function storyState(s: StoryText, o: { onSite: boolean | null; sentHash?: string }): StoryState {
+  if (!hasStory(s)) return "empty";
+  if (!s.story.trim()) return "needs-story";
+  if (o.onSite === false) return "no-page";
+  if (o.sentHash !== storyHash(s)) return "not-sent";
+  if (s.storyStatus === "suggested") return "to-review";
+  return "on-site";
+}
+
+// A short, stable hash of the three fields (FNV-1a): "still what was sent".
+export function storyHash(s: StoryText): string {
+  const t = `${s.inspiration.trim()}\u0000${s.story.trim()}\u0000${s.story.trim() ? s.storyStatus : ""}`;
+  let a = 0x811c9dc5;
+  for (let i = 0; i < t.length; i++) a = Math.imul(a ^ t.charCodeAt(i), 0x01000193) >>> 0;
+  return a.toString(16).padStart(8, "0");
+}
+
+// The site's release file for an EP: the one whose "match" (the release name on the songs) or title is the EP's name.
+export function matchesRelease(ep: string, j: Record<string, unknown>): boolean {
+  const n = (v: unknown) => String(v ?? "").trim().toLowerCase();
+  return !!ep.trim() && (n(j.match) === n(ep) || n(j.title) === n(ep));
+}
+
+// The site's song file for a Lyric Studio song: its source.lyricStudio is "<artist>/<title>", else the same slug.
+export function matchesSong(artist: string, title: string, slug: string, j: Record<string, unknown>, fileSlug: string): boolean {
+  const src = (j.source as { lyricStudio?: unknown } | undefined)?.lyricStudio;
+  if (typeof src === "string") return src.toLowerCase() === `${artist}/${title}`.toLowerCase();
+  return fileSlug === slug || j.slug === slug;
+}

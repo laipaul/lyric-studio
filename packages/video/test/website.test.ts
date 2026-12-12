@@ -9,6 +9,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { findOrCreateSongProject, readRecipe, songPathsById, writeRecipe } from "../src/node";
+import { importStories, saveEpStory, saveSongStory, sendStories, storiesPage } from "../src/node/stories";
 import { publishToWebsite, publishStatus, setWebsiteTexts, websiteView } from "../src/node/website";
 import { convertLyrics, describeChanges, missingRequired, noLastSent, planSiteSong, publishChecklist, slugify, type SiteSong } from "../src/website";
 import { makeSong } from "./media-helpers";
@@ -34,16 +35,21 @@ describe("the site's song (pure)", () => {
     expect(withLink.find((i) => i.id === "video")!.done).toBe(true); // a posted YouTube video counts
     expect(publishChecklist({ title: "A", artist: "Life Lyrics", instrumental: true }).some((i) => i.id === "lyrics")).toBe(false);
   });
+  it("never sends the story (Stories does)", () => {
+    const plan = planSiteSong({ title: "A", artist: "Life Lyrics", story: "From Publish" }, { title: "A", slug: "a", story: "" }, () => true);
+    expect(plan.song.story).toBe("");
+    expect(plan.changes).not.toContain("story");
+  });
   it("fills empty fields, keeps what was changed on the website and asks about it", () => {
-    const existing: SiteSong = { title: "Wedding Day", slug: "wedding-day", story: "Typed in the admin", lyrics: "", cover: "/media/covers/wedding-day.jpg", links: { spotify: "https://open.spotify.com/track/mine", apple: "" }, reels: [] };
+    const existing: SiteSong = { title: "Wedding Day", slug: "wedding-day", behindTheScenes: "Typed in the admin", lyrics: "", cover: "/media/covers/wedding-day.jpg", links: { spotify: "https://open.spotify.com/track/mine", apple: "" }, reels: [] };
     const plan = planSiteSong(
-      { title: "Wedding Day", artist: "Life Lyrics", ep: "Perfect Day", lyrics: "* Hello\nworld", story: "From the app", links: [{ service: "spotify", url: "https://open.spotify.com/track/app" }, { service: "appleMusic", url: "https://music.apple.com/x" }], cover: M("/c.jpg"), canvas: M("/v1.mp4") },
+      { title: "Wedding Day", artist: "Life Lyrics", ep: "Perfect Day", lyrics: "* Hello\nworld", behindTheScenes: "From the app", links: [{ service: "spotify", url: "https://open.spotify.com/track/app" }, { service: "appleMusic", url: "https://music.apple.com/x" }], cover: M("/c.jpg"), canvas: M("/v1.mp4") },
       existing,
       (p) => p === "public/media/video/wedding-day-loop.mp4" || p === "public/media/covers/wedding-day.jpg",
     );
-    expect(plan.song.story).toBe("Typed in the admin");
+    expect(plan.song.behindTheScenes).toBe("Typed in the admin");
     expect(plan.song.links?.spotify).toBe("https://open.spotify.com/track/mine");
-    expect(plan.conflicts.map((c) => c.field)).toEqual(["links.spotify", "story"]);
+    expect(plan.conflicts.map((c) => c.field)).toEqual(["links.spotify", "behindTheScenes"]);
     expect(plan.song.links?.apple).toBe("https://music.apple.com/x");
     expect(plan.song.lyrics).toBe("[Chorus]\nHello\nworld");
     expect(plan.song.motion).toBe("/media/video/wedding-day-loop.mp4");
@@ -51,19 +57,19 @@ describe("the site's song (pure)", () => {
     expect(plan.changes).toEqual(["release", "lyrics", "Apple Music link", "Canvas loop"]);
     expect(describeChanges(plan.changes, false)).toBe("release, lyrics, Apple Music link and Canvas loop");
 
-    const replaced = planSiteSong({ title: "Wedding Day", artist: "Life Lyrics", story: "From the app" }, existing, () => true, noLastSent(), new Set(["story"]));
-    expect(replaced.song).toMatchObject({ story: "From the app", storyStatus: "final" });
+    const replaced = planSiteSong({ title: "Wedding Day", artist: "Life Lyrics", behindTheScenes: "From the app" }, existing, () => true, noLastSent(), new Set(["behindTheScenes"]));
+    expect(replaced.song).toMatchObject({ behindTheScenes: "From the app" });
     expect(replaced.conflicts).toEqual([]);
   });
   it("updates what the app sent before, unless it was changed on the website since", () => {
-    const first = planSiteSong({ title: "A", artist: "Life Lyrics", story: "v1" }, null, () => false);
+    const first = planSiteSong({ title: "A", artist: "Life Lyrics", behindTheScenes: "v1" }, null, () => false);
     const site = first.song;
-    const second = planSiteSong({ title: "A", artist: "Life Lyrics", story: "v2" }, site, () => true, first.sent);
-    expect(second.song.story).toBe("v2");
+    const second = planSiteSong({ title: "A", artist: "Life Lyrics", behindTheScenes: "v2" }, site, () => true, first.sent);
+    expect(second.song.behindTheScenes).toBe("v2");
     expect(second.conflicts).toEqual([]);
-    const edited = planSiteSong({ title: "A", artist: "Life Lyrics", story: "v2" }, { ...site, story: "v1, edited on the site" }, () => true, first.sent);
-    expect(edited.conflicts.map((c) => c.field)).toEqual(["story"]);
-    expect(edited.song.story).toBe("v1, edited on the site");
+    const edited = planSiteSong({ title: "A", artist: "Life Lyrics", behindTheScenes: "v2" }, { ...site, behindTheScenes: "v1, edited on the site" }, () => true, first.sent);
+    expect(edited.conflicts.map((c) => c.field)).toEqual(["behindTheScenes"]);
+    expect(edited.song.behindTheScenes).toBe("v1, edited on the site");
   });
   it("media: new files go up, a changed file goes up again, another file on the site is asked about", () => {
     const first = planSiteSong({ title: "Just Your Hand", artist: "Life Lyrics", cover: M("/c.jpg", "aaa") }, null, () => false);
@@ -196,26 +202,26 @@ describe("publishToWebsite", () => {
     expect(publishStatus(websiteView(ws, id, env)).text).toMatch(/^Published /);
     expect((await go(gh)).status).toBe("up-to-date");
 
-    // The story written in Publish goes up; written again, it replaces the one the app sent.
-    setWebsiteTexts(ws, id, { story: "It began with a coffee cup." });
+    // Behind the scenes written in Publish goes up; written again, it replaces the one the app sent. The story does not (Stories sends it).
+    setWebsiteTexts(ws, id, { story: "Not sent from Publish", behindTheScenes: "Recorded at night." });
     await go(gh);
-    expect(JSON.parse(gh.state.file("content/songs/wedding-day.json")!)).toMatchObject({ story: "It began with a coffee cup.", storyStatus: "final" });
-    setWebsiteTexts(ws, id, { story: "It began with a coffee cup, turned toward her." });
+    expect(JSON.parse(gh.state.file("content/songs/wedding-day.json")!)).toMatchObject({ behindTheScenes: "Recorded at night.", story: "" });
+    setWebsiteTexts(ws, id, { behindTheScenes: "Recorded at night, in one take." });
     const again = await go(gh);
-    expect(again.status === "published" && again.changes).toEqual(["story"]);
+    expect(again.status === "published" && again.changes).toEqual(["behind the scenes"]);
 
     // Changed in the website's admin since: Paul picks.
     const page2 = JSON.parse(gh.state.file("content/songs/wedding-day.json")!);
-    gh.state.edit("content/songs/wedding-day.json", JSON.stringify({ ...page2, story: "Edited in the admin" }, null, 2) + "\n");
-    setWebsiteTexts(ws, id, { story: "A third version", behindTheScenes: "Recorded at night." });
+    gh.state.edit("content/songs/wedding-day.json", JSON.stringify({ ...page2, behindTheScenes: "Edited in the admin" }, null, 2) + "\n");
+    setWebsiteTexts(ws, id, { behindTheScenes: "A third version" });
     const ask = await go(gh);
     expect(ask.status).toBe("needs-choice");
-    expect(ask.status === "needs-choice" && ask.conflicts.map((c) => [c.field, c.site, c.app])).toEqual([["story", "Edited in the admin", "A third version"]]);
+    expect(ask.status === "needs-choice" && ask.conflicts.map((c) => [c.field, c.site, c.app])).toEqual([["behindTheScenes", "Edited in the admin", "A third version"]]);
     const keep = await go(gh, { decided: true, replace: [] });
-    expect(keep.status === "published" && keep.kept).toEqual(["story"]);
-    expect(JSON.parse(gh.state.file("content/songs/wedding-day.json")!)).toMatchObject({ story: "Edited in the admin", behindTheScenes: "Recorded at night." });
-    await go(gh, { decided: true, replace: ["story"] });
-    expect(JSON.parse(gh.state.file("content/songs/wedding-day.json")!).story).toBe("A third version");
+    expect((keep as { kept?: string[] }).kept).toEqual(["behind the scenes"]);
+    expect(JSON.parse(gh.state.file("content/songs/wedding-day.json")!)).toMatchObject({ behindTheScenes: "Edited in the admin" });
+    await go(gh, { decided: true, replace: ["behindTheScenes"] });
+    expect(JSON.parse(gh.state.file("content/songs/wedding-day.json")!).behindTheScenes).toBe("A third version");
   });
 
   it("an admin save while sending: starts again on top of it, losing nothing", async () => {
@@ -229,5 +235,34 @@ describe("publishToWebsite", () => {
 
   it("a song of another artist is not sent", async () => {
     await expect(go(fakeGitHub({}), {}, { ...env, WEBSITE_ARTIST: "Pômé" })).rejects.toThrow(/website is Pômé's/);
+  });
+});
+
+describe("Stories (12 Dec 2026)", () => {
+  it("imports the website's stories into what is empty, then sends only what changed, in one commit", async () => {
+    const song = { title: "Wedding Day", slug: "wedding-day", story: "From the site", storyStatus: "draft", inspiration: "", source: { lyricStudio: "Life Lyrics/Wedding Day" } };
+    const rel = { title: "Perfect Day", slug: "perfect-day", match: "Perfect Day", story: "" };
+    const gh = fakeGitHub({ "content/songs/wedding-day.json": JSON.stringify(song, null, 2) + "\n", "content/releases/perfect-day.json": JSON.stringify(rel, null, 2) + "\n" });
+    setWebsiteTexts(ws, id, { story: "" });
+    const imp = await importStories(ws, { env, fetch: gh.fetch });
+    expect(imp.songs).toEqual(["Wedding Day"]);
+    const page = storiesPage(ws, env);
+    const mine = page.songs.find((s) => s.id === id)!;
+    expect(mine).toMatchObject({ story: "From the site", storyStatus: "draft", state: "on-site", sitePages: ["wedding-day"] });
+    expect(page.eps.map((e) => e.ep)).toEqual(["Perfect Day"]);
+    expect((await sendStories(ws, {}, { env, fetch: gh.fetch })).status).toBe("up-to-date");
+
+    saveSongStory(ws, id, { inspiration: "The morning she gets ready.", storyStatus: "final" });
+    saveEpStory(ws, "Perfect Day", { inspiration: "One bride, one day.", story: "I wanted to tell a wedding day.", storyStatus: "suggested" });
+    expect(storiesPage(ws, env).songs.find((s) => s.id === id)!.state).toBe("not-sent");
+    const commits = gh.state.commits.size;
+    const sent = await sendStories(ws, {}, { env, fetch: gh.fetch });
+    expect(sent.status).toBe("sent");
+    expect(gh.state.commits.size).toBe(commits + 1);
+    expect(JSON.parse(gh.state.file("content/songs/wedding-day.json")!)).toMatchObject({ inspiration: "The morning she gets ready.", story: "From the site", storyStatus: "final" });
+    expect(JSON.parse(gh.state.file("content/releases/perfect-day.json")!)).toMatchObject({ story: "I wanted to tell a wedding day.", storyStatus: "suggested" });
+    const after = storiesPage(ws, env);
+    expect(after.songs.find((s) => s.id === id)!.state).toBe("on-site");
+    expect(after.eps[0].state).toBe("to-review");
   });
 });
