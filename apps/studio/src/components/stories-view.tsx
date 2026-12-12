@@ -189,7 +189,7 @@ export function StoriesList() {
 function jenProblem(error: string | null): string | null {
   if (!error) return null;
   if (/OPENAI_API_KEY/.test(error)) return error;
-  if (/incorrect api key|invalid api key|invalidated|revoked|401/i.test(error)) return "OpenAI refused the key in D:\\videomaker\\.env (it is wrong, revoked or expired). Make a new key at platform.openai.com → API keys, put it on the line OPENAI_API_KEY=… in D:\\videomaker\\.env, then restart Lyric Studio (the key is read when it starts).";
+  if (/incorrect api key|invalid api key|invalidated|revoked|401/i.test(error)) return "OpenAI refused the key in D:\\videomaker\\.env (it is wrong, revoked or expired). Make a new key at platform.openai.com → API keys, put it on the line OPENAI_API_KEY=… in D:\\videomaker\\.env, save it, and try again (no restart needed).";
   if (/quota|billing|insufficient/i.test(error)) return "OpenAI says the account has no credit left: add credit at platform.openai.com → Billing, then try again.";
   return `Jen could not answer: ${error}`;
 }

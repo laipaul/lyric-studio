@@ -12,7 +12,7 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { REPO_ROOT, openWorkspace, project as projectTable, type Workspace } from "@lyric/db";
+import { REPO_ROOT, openWorkspace, project as projectTable, type Workspace, envKey } from "@lyric/db";
 
 import {
   SCORE_PARTS, artisticQuality, audienceIndicators, averageScores, clock, moments, parseAudienceCsv, parseRange, parseReviews,
@@ -476,7 +476,7 @@ export const startGeminiListen = (ws: Workspace, key: string) => inBackground(ws
 // Jen reads the pack (lyrics, measurements, the listening reviews, history) and answers with notes and, at the end,
 // a JSON block. Kept as a review with basis "lyrics": shown, never counted in the scores (she cannot hear the song).
 
-export const openaiKey = () => process.env.OPENAI_API_KEY?.trim() || null;
+export const openaiKey = () => envKey("OPENAI_API_KEY"); // .env read fresh: a new key works without a restart
 
 export async function pickOpenAiModel(key: string, fetchImpl: typeof fetch): Promise<string> {
   const fixed = process.env.OPENAI_JEN_MODEL?.trim();

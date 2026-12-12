@@ -257,7 +257,7 @@ const songLyrics = (ws: Workspace, id: string): string | null => {
 export async function askJenStory(ws: Workspace, target: { kind: "song"; id: string } | { kind: "ep"; ep: string }, mode: JenMode, deps: { env?: NodeJS.ProcessEnv; fetch?: typeof fetch; now?: () => Date } = {}): Promise<JenAnswer> {
   const env = deps.env ?? process.env;
   const f = deps.fetch ?? ((...a: Parameters<typeof fetch>) => globalThis.fetch(...a));
-  const apiKey = env.OPENAI_API_KEY?.trim() || openaiKey();
+  const apiKey = deps.env ? env.OPENAI_API_KEY?.trim() || null : openaiKey();
   if (!apiKey) throw new Error("No OPENAI_API_KEY in D:\\videomaker\\.env (the same key as Sound Check's Ask Jen): add it, then restart Lyric Studio.");
   const cfg = websiteConfig(env);
   const songs = artistSongs(ws, cfg.artist);
@@ -274,7 +274,7 @@ export async function askJenStory(ws: Workspace, target: { kind: "song"; id: str
   }
   if (mode === "critique" && !input.story.trim()) throw new Error("There is no story yet to critique: ask Jen to suggest one first.");
   const prompt = jenStoryPrompt(input);
-  const model = env.OPENAI_JEN_MODEL?.trim() || (await pickOpenAiModel(apiKey, f));
+  const model = deps.env ? env.OPENAI_JEN_MODEL?.trim() || (await pickOpenAiModel(apiKey, f)) : await pickOpenAiModel(apiKey, f);
   const r = await f("https://api.openai.com/v1/chat/completions", {
     method: "POST",
     headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
