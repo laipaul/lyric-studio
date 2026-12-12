@@ -136,6 +136,7 @@ export function songForSite(ws: Workspace, projectId: string): SongForSite & { s
     canvas: media(rel(canvas?.mp4)),
     hasYoutubeVideo: !!yt,
     hasReelsVideo: !!reel,
+    hasVocalStem: !!paths.vocals && existsSync(paths.vocals),
   };
 }
 

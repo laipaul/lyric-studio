@@ -50,6 +50,7 @@ export type SongForSite = {
   canvas?: MediaFile | null;
   hasYoutubeVideo?: boolean; // a kept YouTube video in the app (its thumbnail may be missing)
   hasReelsVideo?: boolean;
+  hasVocalStem?: boolean; // Suno's vocal stem is in the song folder (12 Dec 2026, Paul: in the checklist; it times the lyrics)
 };
 
 // What the app sent last time (kept in the song's .studio\website.json): per field a hash of the site's value the
@@ -121,6 +122,7 @@ export function publishChecklist(s: SongForSite): CheckItem[] {
     ...(s.instrumental ? [] : [{ id: "lyrics", label: "Lyrics", done: !!s.lyrics?.trim(), level: "required" as const, hint: "Add the lyrics in Prepare → Assets.", tab: "assets" }]),
     { id: "spotify", label: "Spotify link", done: !!songLink(s.links, "spotify"), level: "required", hint: "Paste it in Prepare → Song Details → Links.", tab: "details" },
     { id: "video", label: "A Canvas, Reels or YouTube video", done: video, level: "required", hint: "Make one in Make (the Canvas loop becomes the page's moving background).", tab: "generate" },
+    ...(s.instrumental ? [] : [{ id: "vocalStem", label: "Vocal stem", done: !!s.hasVocalStem, level: "recommended" as const, hint: "Add Suno's vocal stem in Prepare → Assets: it times the lyrics that light up on the page.", tab: "assets" }]),
     { id: "apple", label: "Apple Music link", done: !!songLink(s.links, "apple"), level: "recommended", hint: "Paste it in Prepare → Song Details → Links.", tab: "details" },
     { id: "youtube", label: "YouTube link", done: !!songLink(s.links, "youtube"), level: "recommended", hint: "Paste the posted video's link in Prepare → Song Details → Links.", tab: "details" },
     { id: "story", label: "The story", done: !!s.story?.trim(), level: "optional", hint: "Write it in Stories (top menu): the inspiration in one sentence, then the story.", tab: null },

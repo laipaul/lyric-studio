@@ -30,10 +30,11 @@ describe("the site's song (pure)", () => {
     expect(missingRequired(empty).map((i) => i.id)).toEqual(["cover", "lyrics", "spotify", "video"]);
     const full = publishChecklist({ title: "A", artist: "Life Lyrics", cover: M("/c.jpg"), lyrics: "la", links: [{ service: "spotify", url: "s" }], canvas: M("/v1.mp4") });
     expect(missingRequired(full)).toEqual([]);
-    expect(full.filter((i) => !i.done).map((i) => `${i.id}:${i.level}`)).toEqual(["apple:recommended", "youtube:recommended", "story:optional", "behindTheScenes:optional"]);
+    expect(full.filter((i) => !i.done).map((i) => `${i.id}:${i.level}`)).toEqual(["vocalStem:recommended", "apple:recommended", "youtube:recommended", "story:optional", "behindTheScenes:optional"]);
+    expect(publishChecklist({ title: "A", artist: "Life Lyrics", hasVocalStem: true }).find((i) => i.id === "vocalStem")!.done).toBe(true);
     const withLink = publishChecklist({ title: "A", artist: "Life Lyrics", links: [{ service: "youtube", url: "y" }] });
     expect(withLink.find((i) => i.id === "video")!.done).toBe(true); // a posted YouTube video counts
-    expect(publishChecklist({ title: "A", artist: "Life Lyrics", instrumental: true }).some((i) => i.id === "lyrics")).toBe(false);
+    expect(publishChecklist({ title: "A", artist: "Life Lyrics", instrumental: true }).some((i) => i.id === "lyrics" || i.id === "vocalStem")).toBe(false);
   });
   it("never sends the story (Stories does)", () => {
     const plan = planSiteSong({ title: "A", artist: "Life Lyrics", story: "From Publish" }, { title: "A", slug: "a", story: "" }, () => true);
