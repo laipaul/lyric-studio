@@ -89,6 +89,16 @@ export function StoriesList() {
     }
   }, []);
 
+  // Ask Jen: her error is shown next to her buttons (not only at the top of the page).
+  const jen = useCallback(async (body: Record<string, unknown>): Promise<string | null> => {
+    try {
+      setData(await call<StoriesPage>("/api/stories", post(body)));
+      return null;
+    } catch (e) {
+      return (e as Error).message;
+    }
+  }, []);
+
   const q = query.trim().toLowerCase();
   const show = useCallback((s: { state: StoryState; inspiration: string; story: string }, name: string) => FILTERS[filter].test(s) && (!q || [name, s.inspiration, s.story].some((x) => x.toLowerCase().includes(q))), [filter, q]);
   const groups = useMemo(() => {
@@ -162,9 +172,9 @@ export function StoriesList() {
         groups.map((g) => (
           <section key={g.epName ?? "_singles"} className="flex flex-col gap-2" data-stories-group={g.epName ?? "singles"}>
             <h2 className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">{g.epName ? `EP · ${g.epName}` : "Singles and songs without an EP"}</h2>
-            {g.ep ? <StoryItem key={`ep:${g.ep.ep}`} kind="ep" name={g.ep.ep} item={g.ep} onSave={(b) => save({ action: "save-ep", ep: g.ep!.ep, ...b })} onJen={(mode) => save({ action: "jen", mode, ep: g.ep!.ep })} /> : null}
+            {g.ep ? <StoryItem key={`ep:${g.ep.ep}`} kind="ep" name={g.ep.ep} item={g.ep} onSave={(b) => save({ action: "save-ep", ep: g.ep!.ep, ...b })} onJen={(mode) => jen({ action: "jen", mode, ep: g.ep!.ep })} /> : null}
             {g.songs.map((s) => (
-              <StoryItem key={s.id} kind="song" name={s.title} href={`/songs/${s.id}`} item={s} onSave={(b) => save({ action: "save-song", id: s.id, ...b })} onJen={(mode) => save({ action: "jen", mode, id: s.id })} />
+              <StoryItem key={s.id} kind="song" name={s.title} href={`/songs/${s.id}`} item={s} onSave={(b) => save({ action: "save-song", id: s.id, ...b })} onJen={(mode) => jen({ action: "jen", mode, id: s.id })} />
             ))}
           </section>
         ))
@@ -175,8 +185,17 @@ export function StoriesList() {
   );
 }
 
+// Jen's failures in plain words: what Paul can do about them.
+function jenProblem(error: string | null): string | null {
+  if (!error) return null;
+  if (/OPENAI_API_KEY/.test(error)) return error;
+  if (/incorrect api key|invalid api key|invalidated|revoked|401/i.test(error)) return "OpenAI refused the key in D:\\videomaker\\.env (it is wrong, revoked or expired). Make a new key at platform.openai.com → API keys, put it on the line OPENAI_API_KEY=… in D:\\videomaker\\.env, then restart Lyric Studio (the key is read when it starts).";
+  if (/quota|billing|insufficient/i.test(error)) return "OpenAI says the account has no credit left: add credit at platform.openai.com → Billing, then try again.";
+  return `Jen could not answer: ${error}`;
+}
+
 // One song or EP: a line, opened to write.
-type Jen = (mode: JenMode) => Promise<boolean>;
+type Jen = (mode: JenMode) => Promise<string | null>; // null: answered; else the reason it failed
 function StoryItem({ kind, name, href, item, onSave, onJen }: { kind: "song" | "ep"; name: string; href?: string; item: StorySong | StoryEp; onSave: (b: Record<string, unknown>) => Promise<boolean>; onJen: Jen }) {
   const [open, setOpen] = useState(false);
   const state = STATE[item.state];
@@ -215,11 +234,13 @@ function StoryEditor({ kind, href, item, onSave, onJen }: { kind: "song" | "ep";
     }
   };
   const [asking, setAsking] = useState<JenMode | null>(null);
+  const [jenError, setJenError] = useState<string | null>(null);
   const ask = async (mode: JenMode) => {
     await blur("inspiration", inspiration);
     await blur("story", story);
     setAsking(mode);
-    await onJen(mode);
+    setJenError(null);
+    setJenError(jenProblem(await onJen(mode)));
     setAsking(null);
   };
   const useJen = async () => {
@@ -273,6 +294,7 @@ function StoryEditor({ kind, href, item, onSave, onJen }: { kind: "song" | "ep";
           </Button>
         </div>
         {asking ? <p className="text-muted-foreground text-xs">Jen is reading… (about a minute)</p> : null}
+        {jenError ? <p className="rounded-md border border-red-400/30 bg-red-400/10 p-2 text-xs text-red-200" data-jen-error>{jenError}</p> : null}
         {item.jen ? (
           <div className="flex flex-col gap-2" data-jen-answer={item.jen.mode}>
             <p className="text-muted-foreground text-xs">
