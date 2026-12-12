@@ -22,8 +22,9 @@ import { promisify } from "node:util";
 import { absPath, ffmpegBin, project as projectTable, type Workspace } from "@lyric/db";
 import { eq } from "drizzle-orm";
 
-import { describeChanges, liveChecklist, missingRequired, noLastSent, planSiteSong, publishChecklist, siteJson, slugify, type CheckItem, type LiveItem, type LiveSiteSong, type Conflict, type LastSent, type MediaFile, type MediaJob, type SiteSong, type SongForSite } from "../website";
+import { describeChanges, liveChecklist, missingRequired, noLastSent, planSiteSong, previewPlan, publishChecklist, siteJson, slugify, type CheckItem, type LiveItem, type LiveSiteSong, type Conflict, type LastSent, type MediaFile, type MediaJob, type SiteSong, type SongForSite } from "../website";
 import { songRuns, type VideoInfo } from "./exports";
+import { storedLineWords } from "./lyrics-view";
 import { readRecipe } from "./recipe";
 import { songPathsById } from "./song-folder";
 
@@ -140,6 +141,17 @@ export function songForSite(ws: Workspace, projectId: string): SongForSite & { s
   };
 }
 
+// What Publish sends: the song as above, with its 30-second preview and the lyrics that light up (12 Dec 2026).
+export async function songForPublish(ws: Workspace, projectId: string): Promise<SongForSite & { slug: string }> {
+  const s = songForSite(ws, projectId);
+  const paths = songPathsById(ws, projectId);
+  const song = media(paths.audio);
+  if (!song || !s.lyrics || s.instrumental) return s;
+  const lines = await storedLineWords(ws, projectId);
+  const plan = lines ? previewPlan(lines, s.lyrics, s.artist) : null;
+  return plan ? { ...s, preview: { song, ...plan } } : s;
+}
+
 // ---- GitHub (REST, the token from .env) ------------------------------------------------------------------------
 
 type Fetch = typeof fetch;
@@ -180,6 +192,12 @@ export function githubProblem(status: number, repo: string, text = ""): string {
 // Web-sized copies (the same settings as the website's importer). A failed image is sent as it is.
 export async function makeMedia(job: MediaJob, dir: string): Promise<Buffer> {
   const out = path.join(dir, path.basename(job.dest));
+  if (job.kind === "text") return Buffer.from(job.text ?? "", "utf8");
+  if (job.kind === "preview") {
+    // A copy of 30 s of the song for the page's player (the song file itself is only read): 0.3 s fade in, 1.5 s fade out.
+    await run(ffmpegBin(), ["-v", "error", "-y", "-ss", String(job.start ?? 0), "-t", "30", "-i", job.src, "-af", "afade=t=in:d=0.3,afade=t=out:st=28.5:d=1.5", "-ac", "2", "-ar", "44100", "-b:a", "96k", out], { windowsHide: true });
+    return readFileSync(out);
+  }
   if (job.kind === "image") {
     try {
       await run(ffmpegBin(), ["-v", "error", "-y", "-i", job.src, "-vf", `scale='min(${job.width},iw)':-2`, "-q:v", "3", out], { windowsHide: true });
@@ -210,7 +228,7 @@ export type PublishChoice = { decided?: boolean; replace?: string[] };
 export async function publishToWebsite(ws: Workspace, projectId: string, choice: PublishChoice = {}, deps: PublishDeps = {}): Promise<PublishResult> {
   const cfg = websiteConfig(deps.env);
   if (!cfg.token) throw new Error("No WEBSITE_GITHUB_TOKEN in D:\\videomaker\\.env yet: nothing was sent. Add it (see the steps in Publish), then restart Lyric Studio.");
-  const song = songForSite(ws, projectId);
+  const song = await songForPublish(ws, projectId);
   if (song.artist !== cfg.artist) throw new Error(`This song is by ${song.artist}: the website is ${cfg.artist}'s, so it is not sent.`);
   const missing = missingRequired(publishChecklist(song)).map((i) => i.label);
   if (missing.length) return { status: "not-ready", missing };

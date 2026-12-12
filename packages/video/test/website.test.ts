@@ -11,7 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { findOrCreateSongProject, readRecipe, songPathsById, writeRecipe } from "../src/node";
 import { askJenStory, importStories, saveEpStory, saveSongStory, sendStories, storiesPage } from "../src/node/stories";
 import { publishToWebsite, publishStatus, setWebsiteTexts, websiteView } from "../src/node/website";
-import { convertLyrics, describeChanges, liveChecklist, missingRequired, noLastSent, planSiteSong, publishChecklist, slugify, type SiteSong } from "../src/website";
+import { convertLyrics, describeChanges, liveChecklist, missingRequired, previewPlan, noLastSent, planSiteSong, publishChecklist, slugify, type SiteSong } from "../src/website";
 import { makeSong } from "./media-helpers";
 
 const M = (path: string, hash = "h1") => ({ path, hash });
@@ -312,5 +312,23 @@ describe("Ready for the website (the live page's checklist)", () => {
     expect(items.find((i) => i.id === "hero")?.done).toBe(true);
     expect(items.some((i) => i.id === "track")).toBe(false);
     expect(liveChecklist(null, null).map((i) => i.id)).toEqual(["page"]);
+  });
+});
+
+describe("the 30-second preview Publish makes", () => {
+  const lines = [{ text: "Verse one line", startMs: 10_000 }, { text: "Funny what the mind lets go", startMs: 30_000 }, { text: "This is the music of my life", startMs: 48_060 }, { text: "Funny what the mind lets go", startMs: 90_000 }];
+  it("starts 0.8 s before the first marked hook line, else the first line sung twice", () => {
+    expect(previewPlan(lines, "Verse one line\n\n* This is the music of my life", "Life Lyrics")!.start).toBe(47.3);
+    expect(previewPlan(lines, "Verse one line", "Life Lyrics")!.start).toBe(29.2);
+    expect(previewPlan([], "x", "A")).toBeNull();
+    expect(previewPlan(lines, "", "Life Lyrics")!.lrc.split("\n").slice(0, 2)).toEqual(["[ar:Life Lyrics]", "[00:10.00]Verse one line"]);
+  });
+  it("is sent once, when the page has none (a hand-made one stays)", () => {
+    const input = { title: "A", artist: "Life Lyrics", preview: { song: { path: "/s.wav", hash: "h" }, start: 47.3, lrc: "[ar:x]\n" } };
+    const plan = planSiteSong(input, { title: "A", slug: "a" }, () => false);
+    expect(plan.media.map((m) => `${m.kind}:${m.dest}`)).toEqual(["preview:public/media/previews/a.mp3", "text:public/media/lyrics/a.lrc"]);
+    expect(plan.song.previewStart).toBe(47.3);
+    const kept = planSiteSong(input, { title: "A", slug: "a", preview: "/media/previews/a.mp3", syncedLyrics: "/media/lyrics/a.lrc" }, () => true);
+    expect(kept.media).toEqual([]);
   });
 });

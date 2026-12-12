@@ -50,7 +50,9 @@ export type SongForSite = {
   canvas?: MediaFile | null;
   hasYoutubeVideo?: boolean; // a kept YouTube video in the app (its thumbnail may be missing)
   hasReelsVideo?: boolean;
-  hasVocalStem?: boolean; // Suno's vocal stem is in the song folder (12 Dec 2026, Paul: in the checklist; it times the lyrics)
+  hasVocalStem?: boolean;
+  // The 30-second preview and the lyrics that light up (12 Dec 2026): the song file and its lyric timing (previewPlan).
+  preview?: { song: MediaFile; start: number; lrc: string } | null; // Suno's vocal stem is in the song folder (12 Dec 2026, Paul: in the checklist; it times the lyrics)
 };
 
 // What the app sent last time (kept in the song's .studio\website.json): per field a hash of the site's value the
@@ -58,9 +60,26 @@ export type SongForSite = {
 export type LastSent = { text: Record<string, string>; media: Record<string, string> };
 export const noLastSent = (): LastSent => ({ text: {}, media: {} });
 
-export type MediaJob = { kind: "image" | "loop"; src: string; dest: string; width: number }; // dest: path in the site repo
+export type MediaJob = { kind: "image" | "loop" | "preview" | "text"; src: string; dest: string; width: number; start?: number; text?: string }; // dest: path in the site repo; preview: 30 s of src from start; text: the file is `text`
 export type Conflict = { field: string; label: string; site: string; app: string };
 export type SitePlan = { slug: string; file: string; song: SiteSong; changes: string[]; media: MediaJob[]; conflicts: Conflict[]; isNew: boolean; sent: LastSent };
+
+// The 30-second preview (12 Dec 2026, Paul: Publish makes it, "so I never have to ask"): it starts 0.8 s before the
+// first hook line (marked "*" in the lyrics), else before the first line sung twice, else before the first line;
+// and the lyrics that light up: the timed lines as an .lrc. null without timed lines.
+export function previewPlan(lines: readonly { text: string; startMs: number }[], lyricsText: string, artist: string): { start: number; lrc: string } | null {
+  const norm = (s: string) => s.replace(/^\s*\*\s*/, "").toLowerCase().replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim();
+  const timed = lines.filter((l) => l.text.trim() && Number.isFinite(l.startMs));
+  if (!timed.length) return null;
+  const hooks = new Set(lyricsText.split(/\r?\n/).filter((l) => /^\s*\*/.test(l)).map(norm));
+  const count = new Map<string, number>();
+  for (const l of timed) count.set(norm(l.text), (count.get(norm(l.text)) ?? 0) + 1);
+  const at = timed.find((l) => hooks.has(norm(l.text))) ?? timed.find((l) => (count.get(norm(l.text)) ?? 0) > 1 && norm(l.text).length > 12) ?? timed[0];
+  const start = Math.max(0, Math.round((at.startMs / 1000 - 0.8) * 10) / 10);
+  const stamp = (ms: number) => `[${String(Math.floor(ms / 60000)).padStart(2, "0")}:${((ms % 60000) / 1000).toFixed(2).padStart(5, "0")}]`;
+  const lrc = [`[ar:${artist}]`, ...timed.map((l) => stamp(l.startMs) + l.text.replace(/^\s*\*\s*/, "").trim())].join("\n") + "\n";
+  return { start, lrc };
+}
 
 export const slugify = (s: string) =>
   s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
@@ -153,8 +172,8 @@ export function liveChecklist(site: LiveSiteSong | null, release: { layers?: unk
   const video = filled(site.youtubeThumb) || filled(site.motion) || reels.length > 0 || isUrl(links.youtube, /youtu\.?be/);
   const items: LiveItem[] = [
     { id: "page", label: "The song's page is on the website", done: site.published !== false, hint: "It is hidden: tick Published in the website's admin.", tab: null },
-    { id: "preview", label: "30-second preview", done: filled(site.preview), hint: "No preview on the page yet: ask Claude in the project to cut it from the master (it starts just before the first chorus).", tab: null },
-    { id: "syncedLyrics", label: "Lyrics that light up as they are sung", done: filled(site.syncedLyrics), hint: "Comes with the preview: align the lyrics in Prepare → Lyrics Sync, then ask Claude to send them.", tab: "lyrics" },
+    { id: "preview", label: "30-second preview", done: filled(site.preview), hint: "Publish makes it from the song (just before the first chorus) once the lyrics are timed in Prepare → Lyrics Sync: press Publish again.", tab: "lyrics" },
+    { id: "syncedLyrics", label: "Lyrics that light up as they are sung", done: filled(site.syncedLyrics), hint: "Publish sends them with the preview once the lyrics are timed in Prepare → Lyrics Sync: press Publish again.", tab: "lyrics" },
     { id: "hero", label: hero ? "Hero picture (layered)" : "Hero picture", done: hero || filled(site.cover), hint: "Add the cover in Prepare → Assets.", tab: "assets" },
     { id: "spotify", label: "Spotify link", done: isUrl(links.spotify, /open\.spotify\.com\/(intl-[a-z]+\/)?track\//), hint: "Paste the song's Spotify link (open.spotify.com/track/…) in Prepare → Song Details → Links, then Publish.", tab: "details" },
     { id: "apple", label: "Apple Music link", done: isUrl(links.apple, /music\.apple\.com\//), hint: "Paste the Apple Music link in Prepare → Song Details → Links, then Publish.", tab: "details" },
@@ -183,7 +202,7 @@ export function newSiteSong(title: string, slug: string, artist: string): SiteSo
 const FIELD_LABEL: Record<string, string> = {
   release: "release", releaseDate: "release date", track: "track number", lyrics: "lyrics", story: "story", behindTheScenes: "behind the scenes",
   "links.spotify": "Spotify link", "links.apple": "Apple Music link", "links.youtube": "YouTube link",
-  cover: "cover", youtubeThumb: "YouTube thumbnail", motion: "Canvas loop", reel: "Reel cover",
+  cover: "cover", youtubeThumb: "YouTube thumbnail", motion: "Canvas loop", reel: "Reel cover", preview: "30-second preview", syncedLyrics: "lyrics that light up",
 };
 export const fieldLabel = (f: string) => FIELD_LABEL[f] ?? f;
 
@@ -252,6 +271,23 @@ export function planSiteSong(input: SongForSite, existing: SiteSong | null, onSi
     const first = song.reels![0];
     if (!first.cover || first.cover === `/media/reels/${slug}-1.jpg`)
       file("reel", input.reelCover, `public/media/reels/${slug}-1.jpg`, "image", 720, first.cover ?? "", (v) => (first.cover = v));
+  }
+  // The preview and the lyrics that light up (12 Dec 2026): made once, when the page has none (a hand-made one stays).
+  if (input.preview && !input.instrumental) {
+    const pv = input.preview;
+    if (!String(song.preview ?? "").trim()) {
+      const dest = `public/media/previews/${slug}.mp3`;
+      if (!onSite(dest)) media.push({ kind: "preview", src: pv.song.path, dest, width: 0, start: pv.start });
+      song.preview = "/" + dest.replace(/^public\//, "");
+      song.previewStart = pv.start;
+      changes.push(fieldLabel("preview"));
+    }
+    if (!String(song.syncedLyrics ?? "").trim()) {
+      const dest = `public/media/lyrics/${slug}.lrc`;
+      media.push({ kind: "text", src: "", dest, width: 0, text: pv.lrc });
+      song.syncedLyrics = "/" + dest.replace(/^public\//, "");
+      changes.push(fieldLabel("syncedLyrics"));
+    }
   }
   const source = { lyricStudio: `${input.artist}/${input.title}` };
   if (JSON.stringify(song.source) !== JSON.stringify(source)) song.source = source;
