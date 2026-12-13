@@ -1,0 +1,83 @@
+// pnpm bouquet-editorial <slug> [<slug> ...] [--yes]: the editorial still-life test (Paul, 13 Dec 2026).
+// Repaints a bouquet's open picture as a dark-studio magazine still life (Nano Banana Pro edit, 4:5, Paul's three
+// style references in scripts/bouquet-editorial/). The result goes to WORKSPACE_DIR\bouquets\<slug>\editorial\
+// editorial_<k>.png, a new file each run: nothing existing is touched, the cut-outs stay as they are.
+// Without --yes it only says what it would paint and what it costs. The key is WAVESPEED_API_KEY in D:\videomaker\.env.
+import { existsSync, mkdirSync, readdirSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { resolveWorkspaceDir } from "@lyric/db";
+
+import { MODELS, usable } from "../src/bouquets";
+import { keyFor } from "../src/node/animate";
+import { bouquetDir, readBouquet, waveSpeedPainter } from "../src/node/bouquets";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(here, "..", "..", "..");
+const envFile = path.join(root, ".env");
+if (existsSync(envFile)) process.loadEnvFile(envFile); // never overrides what is already set; the key is never printed
+
+export const EDITORIAL_PROMPT =
+  "Re-photograph the bouquet from image 1 as a luxury magazine still life in the style of images 2 to 4. Keep exactly the " +
+  "same flowers, colours, foliage, wrapping and ribbon as image 1; do not add or remove flower types. Dark studio: a pure " +
+  "black to deep navy seamless background, no props, no table, no text. One soft directional light from the upper left, " +
+  "like window light, falling gently across the petals; deep, natural shadows; the background stays dark around the " +
+  "bouquet. Real photographic detail: petal veins and edges, dew-free natural petals, the sheen of the silk ribbon, crisp " +
+  "focus on the flower heads with a gentle fall-off of focus towards the stems. The bouquet is large and fills most of " +
+  "the frame, slightly tilted, cropped close at the stems. Natural, luminous and sharp; elegant, never glossy or kitsch. " +
+  "Portrait frame 4:5.";
+
+const REFS = ["ref1-pink-cream-roses-black.png", "ref2-white-roses-navy-diagonal-light.png", "ref3-blue-hydrangea-black.png"].map((f) => path.join(here, "bouquet-editorial", f));
+
+const args = process.argv.slice(2);
+const yes = args.includes("--yes");
+const slugs = args.filter((a) => a !== "--yes");
+const wsDir = resolveWorkspaceDir();
+
+// The bouquet's own picture: the full open painting of the version in use, else its sharp or plain cut-out.
+function sourceOf(slug: string): string {
+  const b = readBouquet(wsDir, slug);
+  const order = [usable(b), ...[...b.versions].reverse()];
+  for (const v of order)
+    for (const f of ["open.png", "open_cut2x.webp", "open_cut.webp"]) {
+      const p = path.join(bouquetDir(wsDir, slug), `v${v.n}`, f);
+      if (existsSync(p)) return p;
+    }
+  throw new Error(`${slug}: no open picture found`);
+}
+
+try {
+  if (!slugs.length) throw new Error("usage: pnpm bouquet-editorial <slug> [<slug> ...] [--yes]");
+  for (const r of REFS) if (!existsSync(r)) throw new Error(`missing style reference ${r}`);
+  const plan = slugs.map((s) => ({ slug: s, src: sourceOf(s) }));
+  for (const p of plan) console.log(`${p.slug.padEnd(28)} from ${path.relative(wsDir, p.src)}`);
+  console.log(`${plan.length} × ${MODELS.pro.label} (${MODELS.pro.resolution.toUpperCase()}) at $${MODELS.pro.usd.toFixed(3)} = about $${(plan.length * MODELS.pro.usd).toFixed(2)}`);
+  const key = keyFor("wavespeed");
+  if (!key) throw new Error("No WAVESPEED_API_KEY in D:\\videomaker\\.env. Nothing was sent.");
+  if (!yes) console.log("\nOnly checked, nothing was sent. Run it again with --yes at the end to paint them.");
+  else {
+    const painter = waveSpeedPainter(key);
+    let failed = 0;
+    await Promise.all(plan.map(async (p) => {
+      const dir = path.join(bouquetDir(wsDir, p.slug), "editorial");
+      mkdirSync(dir, { recursive: true });
+      const taken = new Set(readdirSync(dir));
+      let k = 1;
+      while (taken.has(`editorial_${k}.png`)) k++;
+      const dest = path.join(dir, `editorial_${k}.png`);
+      try {
+        await painter.paint("pro", EDITORIAL_PROMPT, [p.src, ...REFS], "4:5", dest);
+        console.log(`Painted ${path.relative(wsDir, dest)}`);
+      } catch (e) {
+        failed++;
+        console.error(`${p.slug}: ${(e as Error).message}`);
+      }
+    }));
+    console.log(`\n${plan.length - failed} of ${plan.length} painted, about $${((plan.length - failed) * MODELS.pro.usd).toFixed(2)}.`);
+    if (failed) process.exitCode = 1;
+  }
+} catch (error) {
+  console.error(`\nError: ${(error as Error).message}`);
+  process.exitCode = 1;
+}

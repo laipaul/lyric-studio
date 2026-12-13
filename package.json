@@ -30,6 +30,7 @@
     "versions": "tsx packages/video/scripts/versions.ts",
     "shotlist": "tsx packages/video/scripts/shotlist.ts",
     "draft-test": "tsx packages/video/scripts/draft-test.ts",
+    "bouquet-editorial": "tsx packages/video/scripts/bouquet-editorial.ts",
     "lipsync:check": "tsx packages/video/scripts/lipsync-check.ts",
     "music:cues": "tsx packages/video/scripts/music-cues.ts",
     "lipsync": "tsx spikes/lipsync/lipsync.ts",
