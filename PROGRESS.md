@@ -4,6 +4,13 @@
 
 _The most recent steps (keep about 5). Everything earlier, in full: docs/history.md._
 
+### Update button: the update is no longer stopped together with the app ✅ (to verify on the PC)
+Paul, 13 Dec 2026: "this button update is very slow". It was not slow: it died. logs\update.log ended at "Stopping
+Lyric Studio..." (as on 12 Dec): Stop Lyric Studio killed the update with the app, so the app stayed down until Paul
+started it by hand. The button now has Windows start the update (WMI Win32_Process.Create), outside the app's
+processes; "cmd /c start" stays as the fallback. A normal update takes about 2-3 minutes, mostly the studio build,
+the same as from the command line.
+
 ### YouTube: publish a lyric video from the Post tab, chapters, link back to the song ✅ (to verify on the PC)
 Paul, 13 Dec 2026: "can we automate the publishing of my YT lyric video?" Route chosen: assisted now, full upload
 after Google's audit (API uploads from an unaudited Google project are locked private for good). Post → a YouTube

@@ -68,8 +68,24 @@ export async function POST() {
   if ((await lastRun()).state === "running") return Response.json({ ok: true, already: true });
   const script = path.join(ROOT, "scripts", "app-update.mjs");
   if (process.platform === "win32") {
-    // Its own minimised window ("start"), so stopping the app does not stop the update.
-    spawn("cmd.exe", ["/c", "start", '"LyricStudioUpdate"', "/min", `"${process.execPath}"`, `"${script}"`], { cwd: ROOT, detached: true, stdio: "ignore", windowsHide: true, windowsVerbatimArguments: true }).unref();
+    // Started by Windows itself (WMI Win32_Process.Create), so it is no child of this app in any way. 13 Dec 2026: started
+    // with "cmd /c start" from here, the update was still killed together with the app by "Stop Lyric Studio" (taskkill
+    // of the app's process tree), right after "Stopping Lyric Studio...", and the app stayed down (also 12 Dec).
+    const q = (s: string) => s.replace(/'/g, "''");
+    const command = [
+      `$si = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{ ShowWindow = [uint16]7 };`,
+      `$r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = '"${q(process.execPath)}" "${q(script)}"'; CurrentDirectory = '${q(ROOT)}'; ProcessStartupInformation = $si };`,
+      `exit $r.ReturnValue`,
+    ].join(" ");
+    const code = await new Promise<number | null>((resolve) => {
+      const ps = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", command], { cwd: ROOT, stdio: "ignore", windowsHide: true });
+      ps.on("exit", resolve);
+      ps.on("error", () => resolve(null));
+    });
+    if (code !== 0) {
+      // WMI refused (rare): the old way, which works when the app is not stopped from under it.
+      spawn("cmd.exe", ["/c", "start", '"LyricStudioUpdate"', "/min", `"${process.execPath}"`, `"${script}"`], { cwd: ROOT, detached: true, stdio: "ignore", windowsHide: true, windowsVerbatimArguments: true }).unref();
+    }
   } else {
     spawn(process.execPath, [script], { cwd: ROOT, detached: true, stdio: "ignore" }).unref();
   }
