@@ -1,4 +1,4 @@
-// pnpm bouquet-editorial <slug> [<slug> ...] [--close|--medium] [--yes]: the editorial still-life test (Paul, 13 Dec 2026).
+// pnpm bouquet-editorial <slug> [<slug> ...] [--close|--medium [--angle=N]] [--yes]: the editorial still-life test (Paul, 13 Dec 2026).
 // Repaints a bouquet's open picture as a dark-studio magazine still life (Nano Banana Pro edit, 4:5, Paul's three
 // style references in scripts/bouquet-editorial/). The result goes to WORKSPACE_DIR\bouquets\<slug>\editorial\
 // editorial_<k>.png, a new file each run: nothing existing is touched, the cut-outs stay as they are.
@@ -38,18 +38,30 @@ export const FRAMING = {
   // Paul, 13 Dec 2026: the flowers are the star on a phone, but "we need to see the overall bouquet, not too close".
   medium:
     " Framing: the whole bouquet head is recognisable as one bouquet and fills about 85 to 90 percent of the frame, so " +
-    "the blooms look large; its outer flowers may just touch the frame edges, but no flower is cut in half. The bouquet " +
-    "is tilted about 10 to 15 degrees and seen slightly from the side; only a hint of the wrapping and ribbon shows at the " +
-    "bottom, the long stems are mostly out of the frame. No empty space around the bouquet.",
+    "the blooms look large; its outer flowers may just touch the frame edges, but no flower is cut in half. Only a hint " +
+    "of the wrapping and ribbon shows, the long stems are mostly out of the frame. No empty space around the bouquet.",
 };
-export const closePrompt = (flowers: string, framing: keyof typeof FRAMING = "close") =>
+// Paul, 13 Dec 2026: "vary the angles, no same shot, it gets a bit boring". One series (same studio, same 85-90%
+// framing), the camera and the light change per bouquet; the bouquets are given them in turn, in the order named, so
+// neighbours in a row or week differ.
+export const ANGLES = [
+  { id: "hero", text: "Camera straight on at the height of the flowers, the bouquet upright and centred; soft light from the upper left." },
+  { id: "lying", text: "The bouquet lies on its side on the dark ground, flower heads towards the upper right, seen from slightly above; soft light from the right." },
+  { id: "three-quarter", text: "Three-quarter view: the bouquet turned and tilted about 20 degrees to the right; soft light from the upper right." },
+  { id: "high", text: "High angle: the camera looks slightly down into the open flower heads; soft light from the upper left." },
+  { id: "diagonal", text: "The bouquet on a diagonal from lower left to upper right; a raking side light from the left, deeper shadows on the right." },
+  { id: "low", text: "Low angle: the camera slightly below the flowers looking up, the bouquet leaning a little to the left; soft light from the upper right." },
+] as const;
+
+export const closePrompt = (flowers: string, framing: keyof typeof FRAMING = "close", angle = "") =>
   "Re-photograph the bouquet from image 1 as a luxury magazine still life in the style of images 2 to 4. Keep exactly the same bouquet as image 1: every flower type, colour and amount of " +
   "greenery stays, nothing is replaced by roses or any other flower, nothing is added. Images 2 to 4 only show the " +
   "light, background, framing and mood: never take flowers from them." +
   (flowers ? ` The bouquet contains: ${flowers}. Every one of these must stay clearly visible.` : "") +
   FRAMING[framing] +
+  (angle ? ` ${angle} This camera angle and light replace the angle and light of the references.` : "") +
   " Dark studio: a pure black to deep navy seamless background, no props, no table, no text. One soft " +
-  "directional light from the upper left, like window light, falling across the petals; deep, natural shadows. Real " +
+  "directional light, like window light, falling across the petals; deep, natural shadows. Real " +
   "photographic detail: petal veins and edges, natural petals without dew, crisp focus on the nearest flower heads with " +
   "a gentle fall-off of focus behind. Natural, luminous and sharp; elegant, never glossy or kitsch. Portrait frame 4:5.";
 
@@ -63,7 +75,9 @@ const args = process.argv.slice(2);
 const yes = args.includes("--yes");
 const medium = args.includes("--medium"); // the whole bouquet head, tilted (Paul's choice after round 2)
 const close = medium || args.includes("--close"); // the close, tilted crop (default: the first test's whole-bouquet framing)
-const slugs = args.filter((a) => !["--yes", "--close", "--medium"].includes(a));
+const first = Number((args.find((a) => a.startsWith("--angle=")) ?? "--angle=1").slice(8)) - 1; // where the rotation starts
+const slugs = args.filter((a) => !["--yes", "--close", "--medium"].includes(a) && !a.startsWith("--angle="));
+const angleOf = (i: number) => (medium ? ANGLES[(Math.max(0, first) + i) % ANGLES.length] : null);
 const wsDir = resolveWorkspaceDir();
 
 // The bouquet's own picture: the newest version's full open painting (a remade bouquet's draft counts: it is the
@@ -82,9 +96,9 @@ function sourceOf(slug: string): string {
 try {
   if (!slugs.length) throw new Error("usage: pnpm bouquet-editorial <slug> [<slug> ...] [--yes]");
   for (const r of REFS) if (!existsSync(r)) throw new Error(`missing style reference ${r}`);
-  const plan = slugs.map((s) => ({ slug: s, src: sourceOf(s), prompt: close ? closePrompt(flowersOf(s), medium ? "medium" : "close") : EDITORIAL_PROMPT }));
-  console.log(medium ? "Medium framing: the whole bouquet head, tilted, keeping every flower." : close ? "Close, tilted crop, keeping every flower." : "Whole-bouquet framing.");
-  for (const p of plan) console.log(`${p.slug.padEnd(28)} from ${path.relative(wsDir, p.src)}${close && !flowersOf(p.slug) ? "  (no flowers text: may drift)" : ""}`);
+  const plan = slugs.map((s, i) => ({ slug: s, src: sourceOf(s), angle: angleOf(i)?.id ?? "", prompt: close ? closePrompt(flowersOf(s), medium ? "medium" : "close", angleOf(i)?.text) : EDITORIAL_PROMPT }));
+  console.log(medium ? "Medium framing: the whole bouquet head at 85-90% of the frame, a different angle per bouquet, keeping every flower." : close ? "Close, tilted crop, keeping every flower." : "Whole-bouquet framing.");
+  for (const p of plan) console.log(`${p.slug.padEnd(28)} ${p.angle.padEnd(14)}from ${path.relative(wsDir, p.src)}${close && !flowersOf(p.slug) ? "  (no flowers text: may drift)" : ""}`);
   console.log(`${plan.length} × ${MODELS.pro.label} (${MODELS.pro.resolution.toUpperCase()}) at $${MODELS.pro.usd.toFixed(3)} = about $${(plan.length * MODELS.pro.usd).toFixed(2)}`);
   const key = keyFor("wavespeed");
   if (!key) throw new Error("No WAVESPEED_API_KEY in D:\\videomaker\\.env. Nothing was sent.");
@@ -96,7 +110,7 @@ try {
       const dir = path.join(bouquetDir(wsDir, p.slug), "editorial");
       mkdirSync(dir, { recursive: true });
       const taken = new Set(readdirSync(dir));
-      const base = medium ? "editorial_medium" : close ? "editorial_close" : "editorial";
+      const base = medium ? `editorial_medium_${p.angle}` : close ? "editorial_close" : "editorial";
       let k = 1;
       while (taken.has(`${base}_${k}.png`)) k++;
       const dest = path.join(dir, `${base}_${k}.png`);
