@@ -88,6 +88,7 @@
     "./captions": "./src/node/captions.ts",
     "./youtube-publish": "./src/youtube-publish.ts",
     "./youtube-channel": "./src/node/youtube-channel.ts",
+    "./master-copy": "./src/node/master-copy.ts",
     "./song-links": "./src/song-links.ts",
     "./song-links-node": "./src/node/song-links.ts",
     "./song-tags": "./src/song-tags.ts",

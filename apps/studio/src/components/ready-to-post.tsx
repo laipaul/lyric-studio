@@ -79,6 +79,34 @@ export function PostPanel({ projectId, songTitle, video }: { projectId: string; 
     video.cover ? { label: "Cover (title inside the profile grid's 3:4 crop)", file: video.cover, name: `${base} - cover.jpg` } : null,
     video.publish ? { label: "publish.txt", file: video.publish, name: `${base} - publish.txt` } : null,
   ].filter((f): f is PostFile => !!f);
+  // A copy of everything for this post in the master library (13 Dec 2026, Paul): D:\LifeLyrics\Master\<song>\Videomaker\,
+  // made once the posting text is ready (again when it changed; files already there with the same size are left alone).
+  const [master, setMaster] = useState<{ state: "saving" | "done" | "failed"; folder?: string; copied?: number; made?: boolean; error?: string } | null>(null);
+  const textKey = pack ? JSON.stringify(pack.sections) : null;
+  useEffect(() => {
+    if (!pack) return;
+    let live = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- shows that the copy is under way
+    setMaster({ state: "saving" });
+    const text = pack.kind === "none" ? null : { name: `${base} - text.txt`, sections: pack.sections };
+    api(`/api/songs/${projectId}/master-copy`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ files: files.filter((f) => f.label !== "publish.txt").map((f) => ({ file: f.file, name: f.name })), text }),
+    })
+      .then(async (r) => {
+        const b = (await r.json()) as { folder?: string; copied?: string[]; made?: boolean; error?: string };
+        if (!live) return;
+        setMaster(!r.ok || b.error ? { state: "failed", error: b.error ?? "Not copied" } : { state: "done", folder: b.folder, copied: b.copied?.length ?? 0, made: b.made });
+      })
+      .catch((e: Error) => live && setMaster({ state: "failed", error: e.message }));
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per posting text (files and names follow the video)
+  }, [textKey]);
+  const openMaster = () => void api(`/api/songs/${projectId}/master-copy`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ open: true }) });
+
   // "Save as" in the last folder used for this song and platform; "Save all to…" into one folder (lib/save-file.ts).
   const [saving, setSaving] = useState<string | null>(null);
   const [subfolder, setSubfolder] = useState(true);
@@ -129,6 +157,24 @@ export function PostPanel({ projectId, songTitle, video }: { projectId: string; 
   return (
     <div className="flex flex-col gap-4" data-post-panel={video.id}>
         {error ? <p className="rounded-md border border-red-400/30 bg-red-400/10 p-3 text-sm text-red-200">{error}</p> : null}
+        {master ? (
+          <p className="text-muted-foreground flex flex-wrap items-center gap-2 text-xs" data-master-copy={master.state}>
+            {master.state === "saving" ? "Saving a copy in your master song folder…" : null}
+            {master.state === "done" ? (
+              <>
+                <span>
+                  Saved in <code>{master.folder}</code>
+                  {master.copied ? ` (${master.copied} new)` : " (already up to date)"}
+                  {master.made ? " — a new song folder" : ""}
+                </span>
+                <Button size="sm" variant="ghost" onClick={openMaster}>
+                  <FolderOpen /> Open
+                </Button>
+              </>
+            ) : null}
+            {master.state === "failed" ? <span className="text-red-300">Not copied to the master folder: {master.error}</span> : null}
+          </p>
+        ) : null}
         {pack?.kind === "youtube" ? <YouTubePublish projectId={projectId} onLinked={() => void load()} /> : null}
         {pack?.kind === "none" ? <p className="text-muted-foreground text-sm">A Spotify Canvas is uploaded in Spotify for Artists without a caption.</p> : null}
         {pack && pack.kind !== "none"

@@ -4,6 +4,15 @@
 
 _The most recent steps (keep about 5). Everything earlier, in full: docs/history.md._
 
+### Post: every post's files and text saved in the master song folder ✅ (to verify on the PC)
+Paul, 13 Dec 2026: "when i post first save all the required stuff like the mp4, thumbnail onto my D drive lifelyrics
+master song folder under Videomaker so that it's easy to find later". Opening a video in Post copies the video,
+captions (.srt), thumbnail, cover and a "<song> - <platform> - text.txt" (title, description with chapters and tags,
+or caption and hashtags) into D:\LifeLyrics\Master\<song folder>\Videomaker\, with the Post panel's names. The song
+folder is found by title like Sound Check (a new one is made when there is none); files already there with the same
+size are left alone, a changed one moves to Videomaker\_replaced\ first. "Saved in … (Open)" shows under the panel.
+Code: packages/video/src/node/master-copy.ts, api/songs/[id]/master-copy. Tests: packages/video/test/master-copy.test.ts.
+
 ### Update button: the update is no longer stopped together with the app ✅ (to verify on the PC)
 Paul, 13 Dec 2026: "this button update is very slow". It was not slow: it died. logs\update.log ended at "Stopping
 Lyric Studio..." (as on 12 Dec): Stop Lyric Studio killed the update with the app, so the app stayed down until Paul
