@@ -4,6 +4,19 @@
 
 _The most recent steps (keep about 5). Everything earlier, in full: docs/history.md._
 
+### YouTube: publish a lyric video from the Post tab, chapters, link back to the song ✅ (to verify on the PC)
+Paul, 13 Dec 2026: "can we automate the publishing of my YT lyric video?" Route chosen: assisted now, full upload
+after Google's audit (API uploads from an unaudited Google project are locked private for good). Post → a YouTube
+video → **Publish on YouTube**: 1) Open YouTube upload; 2) copy title, description and tags as before; the
+description now carries **chapters** (one per song section at its first sung line, 0:00 first, >= 3 chapters of
+>= 10 s, else none; `{{chapters}}` in publish-template.txt places them, otherwise before the hashtag line);
+3) **Find it on my channel** (read-only, youtube.readonly) lists the channel's videos with the song's title,
+lyric videos first, and **Use this link** saves it as the song's YouTube link (Publish sends it to the website), or
+paste the link. One-time setup: Google Cloud project, YouTube Data API v3, OAuth consent screen (External, In
+production), "Desktop app" OAuth client JSON saved as WORKSPACE_DIR\youtube\client.json, then Connect YouTube
+(token in WORKSPACE_DIR\youtube\token.json). Next: one-click upload (videos.insert, thumbnail, schedule) once the audit
+passes. Tests: packages/video/test/youtube-publish.test.ts.
+
 ### Sound Check: every master measured, four indicators per song, Gemini listens, Jen advises ✅ (to verify on the PC)
 Paul, 12 Dec 2026, with Jen (ChatGPT) and Gemini: "Build Sound Check in Lyric Studio", "Technical audit of 334 masters".
 Top menu **Sound Check**: every song folder of D:\LifeLyrics\Master measured (read only, ~10 min for 321 masters:

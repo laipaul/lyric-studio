@@ -86,6 +86,8 @@
     "./stories": "./src/stories.ts",
     "./stories-node": "./src/node/stories.ts",
     "./captions": "./src/node/captions.ts",
+    "./youtube-publish": "./src/youtube-publish.ts",
+    "./youtube-channel": "./src/node/youtube-channel.ts",
     "./song-links": "./src/song-links.ts",
     "./song-links-node": "./src/node/song-links.ts",
     "./song-tags": "./src/song-tags.ts",

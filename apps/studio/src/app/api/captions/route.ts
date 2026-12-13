@@ -3,17 +3,31 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import { project } from "@lyric/db";
+import { project, type Workspace } from "@lyric/db";
 import { makeOwnCaptionTemplate, postingPack } from "@lyric/video/captions";
 import { songEp } from "@lyric/video/project-settings";
 import { songLinks, songTagList } from "@lyric/video/song-links-node";
 import { songPathsById } from "@lyric/video/song-folder";
+import { songSections } from "@lyric/video/song-sections";
+import { chaptersText, youtubeChapters } from "@lyric/video/youtube-publish";
 import { eq } from "drizzle-orm";
 
 import { EXPORT_FILE } from "@/lib/files";
 import { withWorkspace } from "@/lib/workspace";
 
-type ManifestBits = { platform?: { name: string }; lyric_timings?: { text: string; is_hook: boolean }[] };
+type ManifestBits = {
+  platform?: { name: string };
+  section?: { start_ms: number; end_ms: number };
+  lyric_timings?: { number?: number; text: string; is_hook: boolean; stamp_ms?: number }[];
+};
+
+// YouTube chapters (youtube-publish.ts): the song's sections at the times their first lines are sung in this video.
+function chaptersFor(ws: Workspace, projectId: string, m: ManifestBits): string {
+  if (!m.section || !m.lyric_timings?.length) return "";
+  const from = m.section.start_ms;
+  const lines = m.lyric_timings.filter((l) => typeof l.number === "number" && typeof l.stamp_ms === "number").map((l) => ({ number: l.number!, stamp_ms: l.stamp_ms! - from }));
+  return chaptersText(youtubeChapters(songSections(ws, projectId).sections, lines, m.section.end_ms - from));
+}
 
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
@@ -40,6 +54,7 @@ export async function GET(request: Request) {
           ep: songEp(ws, projectId) ?? null,
           hook: m.lyric_timings?.find((l) => l.is_hook)?.text ?? null,
           publishFile: path.join(path.dirname(file), "publish.txt"),
+          chapters: platform === "youtube" ? chaptersFor(ws, projectId, m) : "",
         });
       }),
     );

@@ -9,6 +9,7 @@ import { safeName } from "@lyric/db";
 
 import { dropEmptyLinkLines, linkPlaceholders, pickedLinks, relink, type SongLink } from "../song-links";
 import { withSongTags } from "../song-tags";
+import { withChapters } from "../youtube-publish";
 
 import { brandDir, DEFAULT_ARTIST } from "./brand";
 
@@ -146,7 +147,7 @@ export type PostingPack = {
 // platform, or (YouTube) the publish.txt written next to the video.
 export function postingPack(
   ws: { dir: string },
-  input: { platform: string; artist: string; song: string; ep?: string | null; hook?: string | null; publishFile?: string | null; now?: Date; links?: SongLink[]; postLinks?: Record<string, string[]>; tags?: string[] },
+  input: { platform: string; artist: string; song: string; ep?: string | null; hook?: string | null; publishFile?: string | null; now?: Date; links?: SongLink[]; postLinks?: Record<string, string[]>; tags?: string[]; chapters?: string },
 ): PostingPack {
   const all = input.links ?? [];
   const picked = pickedLinks(all, input.postLinks, input.platform);
@@ -156,7 +157,7 @@ export function postingPack(
     const text = input.publishFile && existsSync(input.publishFile) ? readFileSync(input.publishFile, "utf8") : "";
     const tpl = artistBrandFile(ws.dir, input.artist, "publish-template.txt");
     const sections = parseSections(text);
-    if (sections.Description !== undefined) sections.Description = relink(sections.Description, all, picked);
+    if (sections.Description !== undefined) sections.Description = withChapters(relink(sections.Description, all, picked), input.chapters ?? ""); // chapters: youtube-publish.ts (13 Dec 2026)
     // The song's tags (Song Details, with the brand's) win, also for a video made before they changed.
     return { ...base, kind: "youtube", sections: withSongTags(sections, input.tags ?? [], "youtube"), template: { file: tpl.file, relative: rel(ws.dir, tpl.file), own: tpl.own } };
   }

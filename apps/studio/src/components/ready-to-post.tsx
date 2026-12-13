@@ -10,6 +10,7 @@ import { videoFilePart, videoTitle } from "@lyric/video/video-names";
 import { CopyButton } from "@/components/copy-button";
 import { PostLinks } from "@/components/song-links";
 import { Button } from "@/components/ui/button";
+import { YouTubePublish } from "@/components/youtube-publish";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { VideoPlayer } from "@/components/video-player";
 import { api } from "@/lib/api";
@@ -128,6 +129,7 @@ export function PostPanel({ projectId, songTitle, video }: { projectId: string; 
   return (
     <div className="flex flex-col gap-4" data-post-panel={video.id}>
         {error ? <p className="rounded-md border border-red-400/30 bg-red-400/10 p-3 text-sm text-red-200">{error}</p> : null}
+        {pack?.kind === "youtube" ? <YouTubePublish projectId={projectId} onLinked={() => void load()} /> : null}
         {pack?.kind === "none" ? <p className="text-muted-foreground text-sm">A Spotify Canvas is uploaded in Spotify for Artists without a caption.</p> : null}
         {pack && pack.kind !== "none"
           ? Object.entries(pack.sections).map(([name, text]) => (
