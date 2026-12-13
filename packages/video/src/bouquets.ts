@@ -217,15 +217,18 @@ export function lockProblems(v: Version, hasCut: (view: WebView) => boolean): st
 // Paul's house style (the 28 bouquets painted 11 Dec 2026 with the white peony and hellebore as style references):
 // a loose, airy hand-tied garden bouquet, ivory tissue and a long ivory silk ribbon, on plain dark charcoal so the
 // cutout is clean.
+// Big blooms (Paul, 13 Dec 2026: "flowers are too small"; Garden roses is the benchmark): fewer, larger flowers packed
+// close, the flower heads filling most of the picture. Before: a loose, airy garden-style bouquet with trailing
+// greenery and long stems, whose many small flowers read as dots on a phone.
 export const HOUSE_STYLE =
-  "Photorealistic florist product photo in exactly the same style, scale, framing and lighting as the reference bouquets: a loose, airy hand-tied garden-style bouquet seen from the front, standing upright and centred, with delicate trailing greenery and fine wild stems, stems visible below, tied with a long flowing ivory silk ribbon bow. Plain flat very dark charcoal background, no table, no vase, no text, no shadow on the ground. Elegant, romantic, bridal.";
+  "Photorealistic luxury florist photograph: a full, generous, dome-shaped hand-tied bouquet of large, open focal flowers packed close together, the blooms big and clearly readable even when the picture is small, a few smaller accent flowers between them, only a little greenery tucked in, no long trailing vines or wispy stems. Seen from the front, upright and centred, the flower heads filling most of the picture, the bouquet much wider than its short visible stems; a short ivory silk ribbon bow. Natural petal textures and delicate imperfections, soft directional light from the upper left. Plain flat very dark charcoal background, no table, no vase, no text, no shadow on the ground. Elegant, romantic, abundant: a gift someone would truly want to receive.";
 
 export function promptFor(view: ViewId, b: Pick<BouquetFile, "flowers" | "name">, o: { hasReference?: boolean; heldByName?: string } = {}): string {
   const flowers = b.flowers || b.name;
   const same = "The exact same bouquet as in the first picture: the same flowers, colours, greenery, tissue and ribbon, the same size and position in the frame, the same plain dark charcoal background and the same light.";
   switch (view) {
     case "open":
-      return `${HOUSE_STYLE} Wrapped low in soft translucent ivory tissue paper, the flowers fully visible and open. The bouquet: ${flowers}. Petal colours true to life.${o.hasReference ? " The flowers and colours follow the first picture (a real bouquet); the style follows the reference bouquets." : " A new bouquet, not a copy of the references."}`;
+      return `${HOUSE_STYLE} Wrapped low in soft translucent ivory tissue paper, the flowers fully visible and open. The bouquet: ${flowers}. Petal colours true to life.${o.hasReference ? " The flower kinds and colours follow the first picture; the arrangement, size of the blooms and style follow this description." : " A new bouquet, not a copy of the references."}`;
     case "half":
       return `${same} Now the ivory tissue paper is half unwrapped: it still rises around the sides and back, folded open at the front, so about half of the flowers show above it. Photorealistic, nothing else changes.`;
     case "closed":

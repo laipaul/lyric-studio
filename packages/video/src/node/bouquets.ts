@@ -488,7 +488,7 @@ export function painterFor(env: NodeJS.ProcessEnv = process.env): Painter {
 const running = new Set<string>(); // bouquets with a make in this process
 const runningClips = new Set<string>(); // videos being made in this process (ClipJob ids)
 
-export type MakeOptions = { views: ViewId[]; model?: ModelChoice; heldBy?: string | null; capUsd?: number };
+export type MakeOptions = { views: ViewId[]; model?: ModelChoice; heldBy?: string | null; capUsd?: number; styleRefs?: boolean }; // styleRefs false: no house reference bouquets sent
 
 // Checks a press of Make and records the job; returns the estimate (the caller starts runMake without waiting).
 export function startMake(ws: Workspace, slug: string, o: MakeOptions, env: NodeJS.ProcessEnv = process.env): { estimate: ReturnType<typeof estimate>; views: ViewId[] } {
@@ -539,7 +539,7 @@ export async function runMake(wsDir: string, slug: string, o: MakeOptions & { vi
       const images: string[] = [];
       if (view === "open") {
         if (b.reference && existsSync(path.join(bouquetDir(wsDir, slug), b.reference))) images.push(await onCharcoal(path.join(bouquetDir(wsDir, slug), b.reference), path.join(tmp, "reference.jpg")));
-        for (const ref of lib.styleRefs.filter((s) => s !== slug).slice(0, 2)) {
+        for (const ref of (o.styleRefs === false ? [] : lib.styleRefs).filter((s) => s !== slug).slice(0, 2)) {
           try {
             const rb = readBouquet(wsDir, ref);
             const f = viewFile(wsDir, ref, usable(rb), "open");
