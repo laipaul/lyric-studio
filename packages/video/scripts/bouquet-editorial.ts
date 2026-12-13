@@ -3,7 +3,7 @@
 // style references in scripts/bouquet-editorial/). The result goes to WORKSPACE_DIR\bouquets\<slug>\editorial\
 // editorial_<k>.png, a new file each run: nothing existing is touched, the cut-outs stay as they are.
 // Without --yes it only says what it would paint and what it costs. The key is WAVESPEED_API_KEY in D:\videomaker\.env.
-import { existsSync, mkdirSync, readdirSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -32,7 +32,8 @@ export const EDITORIAL_PROMPT =
 export const closePrompt = (flowers: string) =>
   "Re-photograph the bouquet from image 1 as a luxury magazine still life in the style of images 2 to 4, especially " +
   "image 2's close, tilted framing. Keep exactly the same bouquet as image 1: every flower type, colour and amount of " +
-  "greenery stays, nothing is replaced by roses or any other flower, nothing is added." +
+  "greenery stays, nothing is replaced by roses or any other flower, nothing is added. Images 2 to 4 only show the " +
+  "light, background, framing and mood: never take flowers from them." +
   (flowers ? ` The bouquet contains: ${flowers}. Every one of these must stay clearly visible.` : "") +
   " Framing: move in close, so the flower heads fill most of the frame; the bouquet is tilted about 20 degrees, seen " +
   "slightly from the side, cropped by the frame edges at the top or one side, with only a hint of the wrapping and ribbon " +
@@ -42,6 +43,10 @@ export const closePrompt = (flowers: string) =>
   "a gentle fall-off of focus behind. Natural, luminous and sharp; elegant, never glossy or kitsch. Portrait frame 4:5.";
 
 const REFS = ["ref1-pink-cream-roses-black.png", "ref2-white-roses-navy-diagonal-light.png", "ref3-blue-hydrangea-black.png"].map((f) => path.join(here, "bouquet-editorial", f));
+
+// What is in a bouquet: its bouquet.json text, else flowers.json (written from the cut-outs for those without one).
+const FLOWERS: Record<string, string> = JSON.parse(readFileSync(path.join(here, "bouquet-editorial", "flowers.json"), "utf8"));
+const flowersOf = (slug: string) => readBouquet(wsDir, slug).flowers || FLOWERS[slug] || "";
 
 const args = process.argv.slice(2);
 const yes = args.includes("--yes");
@@ -64,9 +69,9 @@ function sourceOf(slug: string): string {
 try {
   if (!slugs.length) throw new Error("usage: pnpm bouquet-editorial <slug> [<slug> ...] [--yes]");
   for (const r of REFS) if (!existsSync(r)) throw new Error(`missing style reference ${r}`);
-  const plan = slugs.map((s) => ({ slug: s, src: sourceOf(s), prompt: close ? closePrompt(readBouquet(wsDir, s).flowers) : EDITORIAL_PROMPT }));
+  const plan = slugs.map((s) => ({ slug: s, src: sourceOf(s), prompt: close ? closePrompt(flowersOf(s)) : EDITORIAL_PROMPT }));
   console.log(close ? "Close, tilted crop, keeping every flower." : "Whole-bouquet framing.");
-  for (const p of plan) console.log(`${p.slug.padEnd(28)} from ${path.relative(wsDir, p.src)}`);
+  for (const p of plan) console.log(`${p.slug.padEnd(28)} from ${path.relative(wsDir, p.src)}${close && !flowersOf(p.slug) ? "  (no flowers text: may drift)" : ""}`);
   console.log(`${plan.length} × ${MODELS.pro.label} (${MODELS.pro.resolution.toUpperCase()}) at $${MODELS.pro.usd.toFixed(3)} = about $${(plan.length * MODELS.pro.usd).toFixed(2)}`);
   const key = keyFor("wavespeed");
   if (!key) throw new Error("No WAVESPEED_API_KEY in D:\\videomaker\\.env. Nothing was sent.");
