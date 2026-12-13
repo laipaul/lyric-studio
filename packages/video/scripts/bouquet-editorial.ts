@@ -26,7 +26,8 @@ export const EDITORIAL_PROMPT =
   "bouquet. Real photographic detail: petal veins and edges, dew-free natural petals, the sheen of the silk ribbon, crisp " +
   "focus on the flower heads with a gentle fall-off of focus towards the stems. The bouquet is large and fills most of " +
   "the frame, slightly tilted, cropped close at the stems. Natural, luminous and sharp; elegant, never glossy or kitsch. " +
-  "Portrait frame 4:5.";
+  "Portrait frame 4:5." +
+  " Every flower is fresh, just cut and at its peak, no browning or wilting.";
 
 // Close crop (Paul chose it 13 Dec 2026 after the first test): the Garden roses framing, but every flower kept.
 // Medium (Paul, 13 Dec 2026: "i prefer we see more of the flowers than tiny bits"): the whole bouquet head in frame.
@@ -55,6 +56,11 @@ export const ANGLES = [
   { id: "rim", text: "Shot: low with backlight. A low camera looks slightly up at the bouquet on a dark stone surface; light from behind and to the right draws a glowing rim around the petals and the ribbon, a gentle fill from the front. 85 mm at f/2.8." },
 ] as const;
 
+// Paul, 13 Dec 2026: "some old flowers in it", "a bit sad and thin": the model aged petals for realism.
+export const FRESH =
+  " Every flower is fresh, just cut and at its peak: crisp, plump petals, no browning, no wilting, no faded or papery " +
+  "edges, no drooping heads; the bouquet looks generous, full and full of life.";
+
 export const closePrompt = (flowers: string, framing: keyof typeof FRAMING = "close", angle = "") =>
   "Re-photograph the bouquet from image 1 as a luxury magazine still life in the style of images 2 to 4. Keep exactly the same bouquet as image 1: every flower type, colour and amount of " +
   "greenery stays, nothing is replaced by roses or any other flower, nothing is added. Images 2 to 4 only show the " +
@@ -66,6 +72,7 @@ export const closePrompt = (flowers: string, framing: keyof typeof FRAMING = "cl
     : " Dark studio: a pure black to deep navy seamless background, no props, no table, no text. One soft directional " +
       "light, like window light, falling across the petals; deep, natural shadows. Crisp focus on the nearest flower " +
       "heads with a gentle fall-off of focus behind.") +
+  FRESH +
   " Real photographic detail: petal veins and edges, natural petals without dew. Natural, luminous and sharp; elegant, never glossy or kitsch. Portrait frame 4:5.";
 
 const REFS = ["ref1-pink-cream-roses-black.png", "ref2-white-roses-navy-diagonal-light.png", "ref3-blue-hydrangea-black.png"].map((f) => path.join(here, "bouquet-editorial", f));
