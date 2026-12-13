@@ -209,10 +209,12 @@ describe("the cards", () => {
     expect(r.status).toBe("sent");
     const treeCall = calls.find((c) => c.method === "POST" && c.url.endsWith("/git/trees"))!;
     const paths = (treeCall.body!.tree as { path: string }[]).map((t) => t.path);
-    expect(paths).toContain("public/media/card/bouquet-red-half.webp"); // the site's own name kept
-    expect(paths).toContain("public/media/card/winter-blue-open.webp");
-    expect(paths).toContain("public/media/card/winter-blue-open@2x.webp");
-    expect(paths).not.toContain("public/media/card/winter-blue-half@2x.webp");
+    // Names carry a fingerprint of the content, so the site's host never serves an old picture under a reused name.
+    expect(paths.some((p) => /^public\/media\/card\/red-half-[0-9a-f]{8}\.webp$/.test(p))).toBe(true);
+    const wbOpen = paths.find((p) => /^public\/media\/card\/winter-blue-open-[0-9a-f]{8}\.webp$/.test(p))!;
+    expect(wbOpen).toBeTruthy();
+    expect(paths).toContain(wbOpen.replace(/\.webp$/, "@2x.webp"));
+    expect(paths.some((p) => /winter-blue-half-.*@2x\.webp$/.test(p))).toBe(false);
     expect(paths).toContain("content/weekly/2026-12-21.json");
     expect(paths).toContain("content/songs/wedding-day.json");
   });

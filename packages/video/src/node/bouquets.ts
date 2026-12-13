@@ -18,7 +18,7 @@ import { promisify } from "node:util";
 import { ffmpegBin, ffprobeBin, project as projectTable, type Workspace } from "@lyric/db";
 
 import {
-  addDays, ASPECT, BOUQUET_VERSION, CUT2_SIZE, SHARPEN_USD, UPSCALE, CLIP_SECONDS, CLIPS, clipCost, clipPlanCost, clipPrompt, clipNegative, isOpeningStyle, STEP_SECONDS, clipSeconds, isClipKind, isVideoModel, VIDEO_MODELS, nextMonday, CUT_SIZE, CUTOUT, checkBouquet, checkWeek, estimate, isView, isWebView, latest, lockProblems, mediaNames, newestEditorial, photoNames, PHOTOS, type PhotoKind, MODELS, modelsFor, PACK, promptFor, SEASONS, siteBouquet, siteSongBouquets, siteText, SITE_BOUQUETS, SITE_MEDIA, SITE_SONGS, SITE_WEEKS, slugify, status, suggestWeek, THUMB_SIZE, usable, VIEWS, WEB_VIEWS,
+  addDays, ASPECT, BOUQUET_VERSION, CUT2_SIZE, SHARPEN_USD, UPSCALE, CLIP_SECONDS, CLIPS, clipCost, clipPlanCost, clipPrompt, clipNegative, isOpeningStyle, STEP_SECONDS, clipSeconds, isClipKind, isVideoModel, VIDEO_MODELS, nextMonday, CUT_SIZE, CUTOUT, checkBouquet, checkWeek, estimate, isView, isWebView, latest, lockProblems, newestEditorial, PHOTOS, type PhotoKind, MODELS, modelsFor, PACK, promptFor, SEASONS, siteBouquet, siteSongBouquets, siteText, SITE_BOUQUETS, SITE_MEDIA, SITE_SONGS, SITE_WEEKS, slugify, status, suggestWeek, THUMB_SIZE, usable, VIEWS, WEB_VIEWS,
   type BouquetFile, type Clip, type ClipJob, type ClipSteps, type OpeningStyle, type ClipKind, type Job, type VideoModelId, type ModelChoice, type ModelId, type Season, type Try, type Version, type ViewId, type WebView, type Week,
 } from "../bouquets";
 import { download } from "./characters/fal";
@@ -1343,29 +1343,34 @@ export async function sendToWebsite(ws: Workspace, o: { preview?: boolean } = {}
     }
     const jsonPath = `${SITE_BOUQUETS}/${b.slug}.json`;
     const existing = onSite.has(jsonPath) ? parse(await site.read(jsonPath)) : null;
-    // Pictures keep the site's own file names when it has them (older ones are "bouquet-peony-open.webp").
-    const names = mediaNames(b.slug);
-    const at = (k: keyof typeof names) => (typeof existing?.[k] === "string" && String(existing[k]).startsWith("/media/card/") ? String(existing[k]) : `/media/card/${names[k]}`);
-    let pics = 0;
-    for (const view of WEB_VIEWS) if (put(`public${at(view)}`, readFileSync(path.join(dir, `${view}_cut.webp`)))) pics++;
-    // The sharp copies go next to them as "<name>@2x.webp": the site uses them for high-resolution screens.
+    // Pictures get names that carry a fingerprint of their content (<slug>-open-<hash>.webp, its sharp copy beside it as
+    // <name>@2x.webp, thumb-<slug>-<hash>.webp): the site's host keeps serving the first file it saw under a name, so a
+    // changed picture must have a new name (13 Dec 2026: the big-bloom repaint went up under the old names and stayed
+    // invisible). Unchanged pictures keep their names; old files stay on the site, so cards already sent keep working.
+    const fp = (...data: Buffer[]) => createHash("sha1").update(Buffer.concat(data)).digest("hex").slice(0, 8);
+    const pics0 = { n: 0 };
+    const sendPic = (key: string, one: Buffer, two: Buffer | null): string => {
+      const name = key === "thumb" ? `thumb-${b.slug}-${fp(one)}.webp` : `${b.slug}-${key}-${fp(one, two ?? Buffer.alloc(0))}.webp`;
+      const web = `/media/card/${name}`;
+      if (put(`public${web}`, one)) pics0.n++;
+      if (two && put(`public${web.replace(/\.webp$/, "@2x.webp")}`, two)) pics0.n++;
+      return web;
+    };
+    const at: Record<string, string> = {};
     for (const view of WEB_VIEWS) {
       const x2 = path.join(dir, `${view}_cut2x.webp`);
-      if (existsSync(x2) && put(`public${at(view).replace(/\.webp$/, "@2x.webp")}`, readFileSync(x2))) pics++;
+      at[view] = sendPic(view, readFileSync(path.join(dir, `${view}_cut.webp`)), existsSync(x2) ? readFileSync(x2) : null);
     }
-    if (existsSync(path.join(dir, "thumb.webp")) && put(`public${at("thumb")}`, readFileSync(path.join(dir, "thumb.webp")))) pics++;
+    if (existsSync(path.join(dir, "thumb.webp"))) at.thumb = sendPic("thumb", readFileSync(path.join(dir, "thumb.webp")), null);
     const json = siteBouquet(b, existing);
-    for (const k of [...WEB_VIEWS, "thumb"] as const) json[k] = at(k);
+    for (const k of [...WEB_VIEWS, "thumb"] as const) if (at[k]) json[k] = at[k];
     // The close-up and the lifestyle photograph, when they were painted from this version.
     const photos = await sitePhotos(ws.dir, b.slug, v.n);
     for (const kind of Object.keys(PHOTOS) as PhotoKind[]) {
       const ph = photos[kind];
-      if (!ph) continue;
-      const web = `/media/card/${photoNames(b.slug)[kind]}`;
-      if (put(`public${web}`, readFileSync(ph.x1))) pics++;
-      if (put(`public${web.replace(/\.webp$/, "@2x.webp")}`, readFileSync(ph.x2))) pics++;
-      json[kind] = web;
+      if (ph) json[kind] = sendPic(kind, readFileSync(ph.x1), readFileSync(ph.x2));
     }
+    const pics = pics0.n;
     const changed = put(jsonPath, Buffer.from(siteText(json)));
     plan.pictures += pics;
     if (!existing) plan.newBouquets.push(b.name);
