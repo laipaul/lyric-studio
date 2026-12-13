@@ -7,7 +7,7 @@ import path from "node:path";
 import { openWorkspace, type Workspace } from "@lyric/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { checkBouquet, clipCost, clipLength, clipNegative, clipPlanCost, clipPrompt, colourDistance, estimate, promptFor, seasonOf, siteBouquet, siteSongBouquets, suggestWeek, weekChanges, type BouquetFile } from "../src/bouquets";
+import { newestEditorial, checkBouquet, clipCost, clipLength, clipNegative, clipPlanCost, clipPrompt, colourDistance, estimate, promptFor, seasonOf, siteBouquet, siteSongBouquets, suggestWeek, weekChanges, type BouquetFile } from "../src/bouquets";
 import {
   bouquetDetail, bouquetsPage, createBouquet, importFromWebsite, listBouquets, localSite, lockBouquet, newVersion, readBouquet, removeBouquet, restoreBouquet, runMake, saveWeek, sendToWebsite, setSongBouquets, songBouquets, startMake, stubPainter, suggestFor, updateBouquet,
 } from "../src/node/bouquets";
@@ -238,5 +238,18 @@ describe("the Opening unwrap (11 Dec 2026)", () => {
     expect(clipPlanCost("opening", "veo", 2)).toBe(1.6);
     expect(clipLength("opening", "veo", 2)).toBe(8);
     expect(clipPlanCost("loop", "veo", 2)).toBe(clipCost("veo"));
+  });
+});
+
+describe("newestEditorial", () => {
+  it("picks the newest picture of each kind and ignores the others", () => {
+    const f = [
+      { name: "editorial_close_1.png", mtime: 1 }, { name: "editorial_close_2.png", mtime: 5 },
+      { name: "editorial_medium_window_1.png", mtime: 3 }, { name: "editorial_medium_linen_2.png", mtime: 7 },
+      { name: "editorial_1.png", mtime: 9 }, { name: "notes.txt", mtime: 10 },
+    ];
+    expect(newestEditorial(f, "close")?.name).toBe("editorial_close_2.png");
+    expect(newestEditorial(f, "life")?.name).toBe("editorial_medium_linen_2.png");
+    expect(newestEditorial([], "life")).toBeNull();
   });
 });

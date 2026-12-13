@@ -369,6 +369,18 @@ export const SITE_SONGS = "content/songs";
 export const SITE_MEDIA = "public/media/card";
 export const webPath = (file: string) => `/media/card/${file}`; // the site's own path for a picture
 export const mediaNames = (slug: string) => ({ open: `${slug}-open.webp`, half: `${slug}-half.webp`, closed: `${slug}-closed.webp`, thumb: `thumb-${slug}.webp` });
+// The two photographs made from the master cut-out (Paul, 13 Dec 2026: three formats, one arrangement): the luxury
+// close-up (bouquet choice, recipient's gallery) and the editorial lifestyle photograph (Say it page, Instagram).
+// Portrait 4:5, each with a sharp "@2x" copy beside it.
+export const PHOTOS = { close: { width: 480, height: 600 }, life: { width: 720, height: 900 } } as const;
+export type PhotoKind = keyof typeof PHOTOS;
+export const photoNames = (slug: string) => ({ close: `${slug}-close.webp`, life: `${slug}-life.webp` });
+// The newest editorial picture of a kind among a bouquet's editorial\ files (bouquet-editorial writes
+// editorial_close_<k>.png and editorial_medium_<angle>_<k>.png); null when there is none.
+export function newestEditorial(files: { name: string; mtime: number }[], kind: PhotoKind): { name: string; mtime: number } | null {
+  const re = kind === "close" ? /^editorial_close_\d+\.png$/ : /^editorial_medium_[a-z]+_\d+\.png$/;
+  return files.filter((f) => re.test(f.name)).sort((a, b) => b.mtime - a.mtime)[0] ?? null;
+}
 
 // The site's bouquet file: the site's own one kept (fields Lyric Studio does not manage), Lyric Studio's fields on top.
 export function siteBouquet(b: BouquetFile, existing: Record<string, unknown> | null): Record<string, unknown> {

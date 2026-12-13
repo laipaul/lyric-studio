@@ -18,7 +18,7 @@ import { promisify } from "node:util";
 import { ffmpegBin, ffprobeBin, project as projectTable, type Workspace } from "@lyric/db";
 
 import {
-  addDays, ASPECT, BOUQUET_VERSION, CUT2_SIZE, SHARPEN_USD, UPSCALE, CLIP_SECONDS, CLIPS, clipCost, clipPlanCost, clipPrompt, clipNegative, isOpeningStyle, STEP_SECONDS, clipSeconds, isClipKind, isVideoModel, VIDEO_MODELS, nextMonday, CUT_SIZE, CUTOUT, checkBouquet, checkWeek, estimate, isView, isWebView, latest, lockProblems, mediaNames, MODELS, modelsFor, PACK, promptFor, SEASONS, siteBouquet, siteSongBouquets, siteText, SITE_BOUQUETS, SITE_MEDIA, SITE_SONGS, SITE_WEEKS, slugify, status, suggestWeek, THUMB_SIZE, usable, VIEWS, WEB_VIEWS,
+  addDays, ASPECT, BOUQUET_VERSION, CUT2_SIZE, SHARPEN_USD, UPSCALE, CLIP_SECONDS, CLIPS, clipCost, clipPlanCost, clipPrompt, clipNegative, isOpeningStyle, STEP_SECONDS, clipSeconds, isClipKind, isVideoModel, VIDEO_MODELS, nextMonday, CUT_SIZE, CUTOUT, checkBouquet, checkWeek, estimate, isView, isWebView, latest, lockProblems, mediaNames, newestEditorial, photoNames, PHOTOS, type PhotoKind, MODELS, modelsFor, PACK, promptFor, SEASONS, siteBouquet, siteSongBouquets, siteText, SITE_BOUQUETS, SITE_MEDIA, SITE_SONGS, SITE_WEEKS, slugify, status, suggestWeek, THUMB_SIZE, usable, VIEWS, WEB_VIEWS,
   type BouquetFile, type Clip, type ClipJob, type ClipSteps, type OpeningStyle, type ClipKind, type Job, type VideoModelId, type ModelChoice, type ModelId, type Season, type Try, type Version, type ViewId, type WebView, type Week,
 } from "../bouquets";
 import { download } from "./characters/fal";
@@ -384,6 +384,31 @@ export async function webCutFrom(src: string, dest: string, painter: Painter): P
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
+}
+// The site's photographs (close-up and lifestyle) of a locked version: made from the newest editorial picture painted
+// AFTER that version's open cut-out (an older one shows other flowers, so it is never sent), cached in the version's
+// folder as <kind>.webp and <kind>@2x.webp, remade when the editorial picture is newer.
+export async function sitePhotos(wsDir: string, slug: string, n: number): Promise<Partial<Record<PhotoKind, { x1: string; x2: string }>>> {
+  const dir = versionDir(wsDir, slug, n);
+  const ed = path.join(bouquetDir(wsDir, slug), "editorial");
+  const cut = path.join(dir, "open_cut.webp");
+  if (!existsSync(ed) || !existsSync(cut)) return {};
+  const after = statSync(cut).mtimeMs;
+  const files = readdirSync(ed).map((name) => ({ name, mtime: statSync(path.join(ed, name)).mtimeMs }));
+  const out: Partial<Record<PhotoKind, { x1: string; x2: string }>> = {};
+  for (const kind of Object.keys(PHOTOS) as PhotoKind[]) {
+    const src = newestEditorial(files, kind);
+    if (!src || src.mtime < after) continue;
+    const x1 = path.join(dir, `${kind}.webp`), x2 = path.join(dir, `${kind}@2x.webp`);
+    const { width, height } = PHOTOS[kind];
+    for (const [dest, k] of [[x1, 1], [x2, 2]] as const) {
+      if (existsSync(dest) && statSync(dest).mtimeMs >= src.mtime) continue;
+      const vf = `scale=${width * k}:${height * k}:force_original_aspect_ratio=increase:flags=lanczos,crop=${width * k}:${height * k}`;
+      await run(ffmpegBin(), ["-v", "error", "-y", "-i", path.join(ed, src.name), "-vf", vf, "-c:v", "libwebp", "-quality", k === 1 ? "82" : "78", dest], { windowsHide: true });
+    }
+    out[kind] = { x1, x2 };
+  }
+  return out;
 }
 async function thumb(cutWebp: string, dest: string): Promise<void> {
   await run(ffmpegBin(), ["-v", "error", "-y", "-i", cutWebp, "-vf", `scale=${THUMB_SIZE.width}:${THUMB_SIZE.height}:flags=lanczos,format=rgba`, "-c:v", "libwebp", "-quality", "84", "-pix_fmt", "yuva420p", dest], { windowsHide: true });
@@ -1331,6 +1356,16 @@ export async function sendToWebsite(ws: Workspace, o: { preview?: boolean } = {}
     if (existsSync(path.join(dir, "thumb.webp")) && put(`public${at("thumb")}`, readFileSync(path.join(dir, "thumb.webp")))) pics++;
     const json = siteBouquet(b, existing);
     for (const k of [...WEB_VIEWS, "thumb"] as const) json[k] = at(k);
+    // The close-up and the lifestyle photograph, when they were painted from this version.
+    const photos = await sitePhotos(ws.dir, b.slug, v.n);
+    for (const kind of Object.keys(PHOTOS) as PhotoKind[]) {
+      const ph = photos[kind];
+      if (!ph) continue;
+      const web = `/media/card/${photoNames(b.slug)[kind]}`;
+      if (put(`public${web}`, readFileSync(ph.x1))) pics++;
+      if (put(`public${web.replace(/\.webp$/, "@2x.webp")}`, readFileSync(ph.x2))) pics++;
+      json[kind] = web;
+    }
     const changed = put(jsonPath, Buffer.from(siteText(json)));
     plan.pictures += pics;
     if (!existing) plan.newBouquets.push(b.name);
