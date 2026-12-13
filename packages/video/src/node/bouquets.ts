@@ -1378,6 +1378,25 @@ export async function sendToWebsite(ws: Workspace, o: { preview?: boolean } = {}
     else if (changed || pics) plan.changedBouquets.push(b.name);
     sent.add(b.slug);
   }
+  // The loose petals that fall when a card opens (Paul 13 Dec 2026: "they feel a bit fake now"): photographed petals per
+  // colour family in workspace\bouquets\_petals\<family>\*.webp, sent under fingerprinted names with content/petals.json.
+  const petalsDir = path.join(ws.dir, "bouquets", "_petals");
+  if (existsSync(petalsDir)) {
+    const families: Record<string, string[]> = {};
+    for (const fam of readdirSync(petalsDir).filter((f) => /^[a-z][a-z-]{0,30}$/.test(f)).sort()) {
+      const fdir = path.join(petalsDir, fam);
+      if (!statSync(fdir).isDirectory()) continue;
+      const list: string[] = [];
+      for (const f of readdirSync(fdir).filter((x) => /\.webp$/i.test(x)).sort()) {
+        const data = readFileSync(path.join(fdir, f));
+        const web = `/media/petals/${fam}-${createHash("sha1").update(data).digest("hex").slice(0, 8)}.webp`;
+        if (put(`public${web}`, data)) plan.pictures++;
+        list.push(web);
+      }
+      if (list.length) families[fam] = list;
+    }
+    if (Object.keys(families).length) put("content/petals.json", Buffer.from(siteText({ families })));
+  }
   const siteHas = (slug: string) => sent.has(slug) || onSite.has(`${SITE_BOUQUETS}/${slug}.json`);
   for (const w of listWeeks(ws.dir)) {
     const missing = w.bouquets.filter((s) => !siteHas(s));
