@@ -1,6 +1,6 @@
 // Bouquets (11 Dec 2026): a card per bouquet with a locked pack (wrapped, half-open, open, close-up, held by the bride),
 // the weekly collections built by Paul's rules, the website import and "Send to website" in one commit.
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { newestEditorial, checkBouquet, clipCost, clipLength, clipNegative, clipPlanCost, clipPrompt, colourDistance, estimate, promptFor, seasonOf, siteBouquet, siteSongBouquets, suggestWeek, weekChanges, type BouquetFile } from "../src/bouquets";
 import {
-  bouquetDetail, bouquetsPage, createBouquet, importFromWebsite, listBouquets, localSite, lockBouquet, newVersion, readBouquet, removeBouquet, restoreBouquet, runMake, saveWeek, sendToWebsite, setSongBouquets, songBouquets, startMake, stubPainter, suggestFor, updateBouquet,
+  bouquetDir, bouquetDetail, bouquetsPage, createBouquet, importFromWebsite, listBouquets, localSite, lockBouquet, newVersion, readBouquet, removeBouquet, restoreBouquet, runMake, saveWeek, sendToWebsite, sitePhotos, setSongBouquets, songBouquets, startMake, stubPainter, suggestFor, updateBouquet,
 } from "../src/node/bouquets";
 import { findOrCreateSongProject, readRecipe, songPathsById } from "../src/node";
 import { checkRecipe, recipeJson } from "../src/node/recipe";
@@ -253,5 +253,30 @@ describe("newestEditorial", () => {
     expect(newestEditorial(f, "close")?.name).toBe("editorial_close_2.png");
     expect(newestEditorial(f, "life")?.name).toBe("editorial_medium_linen_2.png");
     expect(newestEditorial([], "life")).toBeNull();
+  });
+});
+
+describe("sitePhotos dates", () => {
+  const setup = (name: string, openAge: number, editorialAge: number, cutAge: number) => {
+    const w = path.join(root, name);
+    const dir = path.join(bouquetDir(w, "dated"), "v1");
+    mkdirSync(path.join(bouquetDir(w, "dated"), "editorial"), { recursive: true });
+    mkdirSync(dir, { recursive: true });
+    const ed = path.join(bouquetDir(w, "dated"), "editorial", "editorial_close_1.png");
+    ffmpeg("-f", "lavfi", "-i", "color=c=pink:s=64x64", "-frames:v", "1", ed);
+    const put = (f: string, age: number) => { writeFileSync(f, "x"); const t = new Date(Date.now() - age * 1000); utimesSync(f, t, t); };
+    put(path.join(dir, "open.png"), openAge);
+    put(path.join(dir, "open_cut.webp"), cutAge);
+    const t = new Date(Date.now() - editorialAge * 1000);
+    utimesSync(ed, t, t);
+    return w;
+  };
+  it("still returns the photos when sharp copies made the cut-out newer than the editorial picture", async () => {
+    const w = setup("ws-sharp", 3000, 2000, 100);
+    expect(Object.keys(await sitePhotos(w, "dated", 1))).toContain("close");
+  });
+  it("does not return a picture painted before the open picture", async () => {
+    const w = setup("ws-old", 1000, 2000, 100);
+    expect(await sitePhotos(w, "dated", 1)).toEqual({});
   });
 });

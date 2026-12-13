@@ -386,14 +386,15 @@ export async function webCutFrom(src: string, dest: string, painter: Painter): P
   }
 }
 // The site's photographs (close-up and lifestyle) of a locked version: made from the newest editorial picture painted
-// AFTER that version's open cut-out (an older one shows other flowers, so it is never sent), cached in the version's
+// AFTER that version's painted open picture (open.png; sharp copies rewrite the cut-out, so it is not the date; an older one shows other flowers, so it is never sent), cached in the version's
 // folder as <kind>.webp and <kind>@2x.webp, remade when the editorial picture is newer.
 export async function sitePhotos(wsDir: string, slug: string, n: number): Promise<Partial<Record<PhotoKind, { x1: string; x2: string }>>> {
   const dir = versionDir(wsDir, slug, n);
   const ed = path.join(bouquetDir(wsDir, slug), "editorial");
-  const cut = path.join(dir, "open_cut.webp");
-  if (!existsSync(ed) || !existsSync(cut)) return {};
-  const after = statSync(cut).mtimeMs;
+  const painted = path.join(dir, "open.png"), cut = path.join(dir, "open_cut.webp");
+  const base = existsSync(painted) ? painted : cut;
+  if (!existsSync(ed) || !existsSync(base)) return {};
+  const after = statSync(base).mtimeMs;
   const files = readdirSync(ed).map((name) => ({ name, mtime: statSync(path.join(ed, name)).mtimeMs }));
   const out: Partial<Record<PhotoKind, { x1: string; x2: string }>> = {};
   for (const kind of Object.keys(PHOTOS) as PhotoKind[]) {
