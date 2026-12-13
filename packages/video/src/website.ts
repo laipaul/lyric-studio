@@ -157,12 +157,28 @@ export const missingRequired = (items: CheckItem[]) => items.filter((i) => i.lev
 // a hero (layers or the cover), real Spotify / Apple Music / YouTube links, an Instagram link for each Reel, the
 // story reviewed (Final), bouquet lines, the release date and track number, a video.
 export type LiveSiteSong = Record<string, unknown> & { reels?: { url?: string }[]; links?: Record<string, string | undefined> };
-export type LiveItem = { id: string; label: string; done: boolean; hint: string; tab: string | null; href?: string };
+export type LiveItem = { id: string; label: string; done: boolean; hint: string; tab: string | null; href?: string; pending?: boolean }; // pending: saved in the app, not on the live page yet (Publish sends it)
 
 const isUrl = (v: unknown, host: RegExp) => typeof v === "string" && /^https?:\/\//.test(v.trim()) && host.test(v);
 const filled = (v: unknown) => (typeof v === "string" ? !!v.trim() : Array.isArray(v) ? v.length > 0 : v != null && v !== false && typeof v === "object" ? Object.values(v).some(filled) : false);
 
-export function liveChecklist(site: LiveSiteSong | null, release: { layers?: unknown } | null): LiveItem[] {
+// `app` (13 Dec 2026, Paul's YouTube link saved in Song Details but still open here): what the app already has. An item the
+// live page lacks but the app has is "pending": saved, not on the website yet, so the hint says to click Publish.
+export const PENDING_HINT = "Saved here, not on the website yet: click Publish.";
+export function liveChecklist(site: LiveSiteSong | null, release: { layers?: unknown } | null, app?: Pick<SongForSite, "links" | "released" | "track">): LiveItem[] {
+  const items = liveItems(site, release);
+  if (!app) return items;
+  const has: Record<string, boolean> = {
+    spotify: /open\.spotify\.com\/(intl-[a-z]+\/)?track\//.test(songLink(app.links, "spotify")),
+    apple: /music\.apple\.com\//.test(songLink(app.links, "apple")),
+    youtube: /(youtube\.com|youtu\.be)\//.test(songLink(app.links, "youtube")),
+    releaseDate: !!app.released?.trim(),
+    track: Number(app.track) > 0,
+  };
+  return items.map((i) => (!i.done && has[i.id] ? { ...i, pending: true, hint: PENDING_HINT, tab: null, href: undefined } : i));
+}
+
+function liveItems(site: LiveSiteSong | null, release: { layers?: unknown } | null): LiveItem[] {
   if (!site) return [{ id: "page", label: "The song's page", done: false, hint: "Not on the website yet: publish it with the button above.", tab: null }];
   const links = site.links ?? {};
   const reels = Array.isArray(site.reels) ? site.reels : [];

@@ -4,6 +4,12 @@
 
 _The most recent steps (keep about 5). Everything earlier, in full: docs/history.md._
 
+### Publish: "saved, waiting for Publish" in Ready for the website ✅ (to verify on the PC)
+Paul, 13 Dec 2026 (Love Is A Good Thing: YouTube link saved, still open on the live list): a link, release date or track
+number the app has but the live page does not shows "Saved here, not on the website yet: click Publish" (upload icon),
+counted apart ("1 saved, waiting for Publish"). The list reads the live page again when the window comes back into
+view (at most every 15 s), besides after each Publish. Test: website.test.ts "saved in the app".
+
 ### Post: every post's files and text saved in the master song folder ✅ (to verify on the PC)
 Paul, 13 Dec 2026: "when i post first save all the required stuff like the mp4, thumbnail onto my D drive lifelyrics
 master song folder under Videomaker so that it's easy to find later". Opening a video in Post copies the video,

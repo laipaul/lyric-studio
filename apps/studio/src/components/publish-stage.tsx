@@ -257,16 +257,34 @@ function LiveChecklist({ projectId, published }: { projectId: string; published:
     // eslint-disable-next-line react-hooks/set-state-in-effect -- read the live page once Publish is shown, and after a publish
     void check();
   }, [check, published]);
+  // Back to this window or tab (e.g. after pasting a link in Song Details, or after watching the page go live): read again.
+  useEffect(() => {
+    let last = Date.now();
+    const again = () => {
+      if (document.visibilityState !== "visible" || Date.now() - last < 15_000) return;
+      last = Date.now();
+      void check();
+    };
+    window.addEventListener("focus", again);
+    document.addEventListener("visibilitychange", again);
+    return () => {
+      window.removeEventListener("focus", again);
+      document.removeEventListener("visibilitychange", again);
+    };
+  }, [check]);
   if (live && live.status !== "checked") return null;
   const items = live?.status === "checked" ? live.items : [];
-  const missing = live?.status === "checked" ? live.missing : 0;
+  const pending = items.filter((i) => !i.done && i.pending).length;
+  const missing = (live?.status === "checked" ? live.missing : 0) - pending;
   return (
     <section data-live-checklist className="bg-card flex flex-col gap-3 rounded-xl border p-4">
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="flex-1 text-sm font-medium">
           Ready for the website{" "}
           <span className="text-muted-foreground text-xs font-normal">
-            · {!live ? "reading the live page…" : missing ? `${missing} to go through on the live page` : "the live page has everything"}
+            · {!live
+              ? "reading the live page…"
+              : [missing ? `${missing} to go through on the live page` : "", pending ? `${pending} saved, waiting for Publish` : ""].filter(Boolean).join(" · ") || "the live page has everything"}
           </span>
         </h3>
         <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => void check()} disabled={busy} data-live-recheck>
@@ -277,9 +295,15 @@ function LiveChecklist({ projectId, published }: { projectId: string; published:
       <ul className="grid gap-x-6 gap-y-2 md:grid-cols-2">
         {items.map((i) => (
           <li key={i.id} data-live={i.id} data-done={i.done} className="flex items-start gap-2 text-sm">
-            {i.done ? <Check className="mt-0.5 size-4 shrink-0 text-emerald-300" /> : <Circle className="mt-0.5 size-4 shrink-0 text-amber-300" />}
+            {i.done ? (
+              <Check className="mt-0.5 size-4 shrink-0 text-emerald-300" />
+            ) : i.pending ? (
+              <Upload className="text-brand mt-0.5 size-4 shrink-0" data-live-pending />
+            ) : (
+              <Circle className="mt-0.5 size-4 shrink-0 text-amber-300" />
+            )}
             <span className="flex min-w-0 flex-1 flex-col">
-              <span className={cn(!i.done && "text-amber-100")}>{i.label}</span>
+              <span className={cn(!i.done && !i.pending && "text-amber-100")}>{i.label}</span>
               {!i.done ? <span className="text-muted-foreground text-xs">{i.hint}</span> : null}
             </span>
             {!i.done && i.tab ? (

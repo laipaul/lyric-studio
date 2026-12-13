@@ -357,7 +357,7 @@ export async function checkLivePage(ws: Workspace, projectId: string, deps: { fe
   const site = await read<LiveSiteSong>(`content/songs/${song.slug}.json`);
   const relName = typeof site?.release === "string" ? site.release.trim() : "";
   const release = relName ? await read<{ layers?: unknown }>(`content/releases/${slugify(relName)}.json`) : null;
-  const items = liveChecklist(site, release);
+  const items = liveChecklist(site, release, song);
   return { status: "checked", pageUrl: `${cfg.url}/songs/${song.slug}/`, items, missing: items.filter((i) => !i.done).length };
 }
 

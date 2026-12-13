@@ -332,3 +332,15 @@ describe("the 30-second preview Publish makes", () => {
     expect(kept.media).toEqual([]);
   });
 });
+
+describe("liveChecklist: saved in the app, not on the live page yet (13 Dec 2026)", () => {
+  it("marks a link the app has as pending, with a Publish hint", () => {
+    const site = { title: "Love Is A Good Thing", links: { spotify: "https://open.spotify.com/track/abc", apple: "", youtube: "" } };
+    const items = liveChecklist(site, null, { links: [{ service: "youtube", url: "https://www.youtube.com/watch?v=x1" }] });
+    const yt = items.find((i) => i.id === "youtube")!;
+    expect(yt.done).toBe(false);
+    expect(yt.pending).toBe(true);
+    expect(yt.hint).toMatch(/click Publish/);
+    expect(items.find((i) => i.id === "apple")!.pending).toBeUndefined();
+  });
+});
