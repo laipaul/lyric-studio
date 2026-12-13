@@ -44,13 +44,15 @@ export const FRAMING = {
 // Paul, 13 Dec 2026: "vary the angles, no same shot, it gets a bit boring". One series (same studio, same 85-90%
 // framing), the camera and the light change per bouquet; the bouquets are given them in turn, in the order named, so
 // neighbours in a row or week differ.
+// Shot list (Paul, 13 Dec 2026: "think like a world class flower photographer, lifestyle living"): one motivated
+// light, a quiet lifestyle touch, a chosen depth of field; same dark luxury mood and 85-90% framing across the series.
 export const ANGLES = [
-  { id: "hero", text: "Camera straight on at the height of the flowers, the bouquet upright and centred; soft light from the upper left." },
-  { id: "lying", text: "The bouquet lies on its side on the dark ground, flower heads towards the upper right, seen from slightly above; soft light from the right." },
-  { id: "three-quarter", text: "Three-quarter view: the bouquet turned and tilted about 20 degrees to the right; soft light from the upper right." },
-  { id: "high", text: "High angle: the camera looks slightly down into the open flower heads; soft light from the upper left." },
-  { id: "diagonal", text: "The bouquet on a diagonal from lower left to upper right; a raking side light from the left, deeper shadows on the right." },
-  { id: "low", text: "Low angle: the camera slightly below the flowers looking up, the bouquet leaning a little to the left; soft light from the upper right." },
+  { id: "window", text: "Shot: window hero. The bouquet stands upright, seen straight on at flower height, in a dark room; late-afternoon window light from the left falls across the petals, the right side sinks into shadow. 85 mm lens at f/2.8: the flowers crisp, the dark room behind melts away." },
+  { id: "linen", text: "Shot: on linen. The bouquet lies on its side on softly crumpled ivory linen on a dark table, flower heads towards the upper right, seen from above at about 60 degrees; two or three fallen petals beside it; soft light from the right. 50 mm at f/4, everything gently sharp." },
+  { id: "walnut", text: "Shot: three-quarter on old wood. The bouquet rests on the edge of an old dark walnut table, turned three-quarters, the silk ribbon trailing over the edge; a low warm raking light from the right picks out every petal edge. 85 mm at f/2: the front blooms razor sharp, the back flowers softly out of focus." },
+  { id: "above", text: "Shot: into the blooms. The camera looks down into the open flower heads from above, the bouquet filling the frame like a painting; soft light from the upper left. 100 mm macro at f/5.6, petal texture and veins in sharp detail." },
+  { id: "hand", text: "Shot: the gift. A woman's hand with a cream knit sleeve enters from the lower right and holds the stems, the bouquet tilted towards the camera; no face, only the hand and wrist, natural and relaxed, five fingers; soft window light from the left. 85 mm at f/2.5." },
+  { id: "rim", text: "Shot: low with backlight. A low camera looks slightly up at the bouquet on a dark stone surface; light from behind and to the right draws a glowing rim around the petals and the ribbon, a gentle fill from the front. 85 mm at f/2.8." },
 ] as const;
 
 export const closePrompt = (flowers: string, framing: keyof typeof FRAMING = "close", angle = "") =>
@@ -59,11 +61,12 @@ export const closePrompt = (flowers: string, framing: keyof typeof FRAMING = "cl
   "light, background, framing and mood: never take flowers from them." +
   (flowers ? ` The bouquet contains: ${flowers}. Every one of these must stay clearly visible.` : "") +
   FRAMING[framing] +
-  (angle ? ` ${angle} This camera angle and light replace the angle and light of the references.` : "") +
-  " Dark studio: a pure black to deep navy seamless background, no props, no table, no text. One soft " +
-  "directional light, like window light, falling across the petals; deep, natural shadows. Real " +
-  "photographic detail: petal veins and edges, natural petals without dew, crisp focus on the nearest flower heads with " +
-  "a gentle fall-off of focus behind. Natural, luminous and sharp; elegant, never glossy or kitsch. Portrait frame 4:5.";
+  (angle
+    ? ` Photographed by a world-class flower photographer for a lifestyle magazine. ${angle} This shot's angle, light and setting replace those of the references; the mood stays theirs: dark, quiet, luxurious, the setting falling into deep shadow, no other objects than the shot names, no text.`
+    : " Dark studio: a pure black to deep navy seamless background, no props, no table, no text. One soft directional " +
+      "light, like window light, falling across the petals; deep, natural shadows. Crisp focus on the nearest flower " +
+      "heads with a gentle fall-off of focus behind.") +
+  " Real photographic detail: petal veins and edges, natural petals without dew. Natural, luminous and sharp; elegant, never glossy or kitsch. Portrait frame 4:5.";
 
 const REFS = ["ref1-pink-cream-roses-black.png", "ref2-white-roses-navy-diagonal-light.png", "ref3-blue-hydrangea-black.png"].map((f) => path.join(here, "bouquet-editorial", f));
 
@@ -77,7 +80,7 @@ const medium = args.includes("--medium"); // the whole bouquet head, tilted (Pau
 const close = medium || args.includes("--close"); // the close, tilted crop (default: the first test's whole-bouquet framing)
 const first = Number((args.find((a) => a.startsWith("--angle=")) ?? "--angle=1").slice(8)) - 1; // where the rotation starts
 const slugs = args.filter((a) => !["--yes", "--close", "--medium"].includes(a) && !a.startsWith("--angle="));
-const angleOf = (i: number) => (medium ? ANGLES[(Math.max(0, first) + i) % ANGLES.length] : null);
+const angleOf = (i: number): (typeof ANGLES)[number] | null => (medium ? ANGLES[(Math.max(0, first) + i) % ANGLES.length] : null);
 const wsDir = resolveWorkspaceDir();
 
 // The bouquet's own picture: the newest version's full open painting (a remade bouquet's draft counts: it is the
