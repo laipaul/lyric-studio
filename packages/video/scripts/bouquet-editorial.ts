@@ -1,4 +1,4 @@
-// pnpm bouquet-editorial <slug> [<slug> ...] [--close] [--yes]: the editorial still-life test (Paul, 13 Dec 2026).
+// pnpm bouquet-editorial <slug> [<slug> ...] [--close|--medium] [--yes]: the editorial still-life test (Paul, 13 Dec 2026).
 // Repaints a bouquet's open picture as a dark-studio magazine still life (Nano Banana Pro edit, 4:5, Paul's three
 // style references in scripts/bouquet-editorial/). The result goes to WORKSPACE_DIR\bouquets\<slug>\editorial\
 // editorial_<k>.png, a new file each run: nothing existing is touched, the cut-outs stay as they are.
@@ -29,15 +29,24 @@ export const EDITORIAL_PROMPT =
   "Portrait frame 4:5.";
 
 // Close crop (Paul chose it 13 Dec 2026 after the first test): the Garden roses framing, but every flower kept.
-export const closePrompt = (flowers: string) =>
-  "Re-photograph the bouquet from image 1 as a luxury magazine still life in the style of images 2 to 4, especially " +
-  "image 2's close, tilted framing. Keep exactly the same bouquet as image 1: every flower type, colour and amount of " +
+// Medium (Paul, 13 Dec 2026: "i prefer we see more of the flowers than tiny bits"): the whole bouquet head in frame.
+export const FRAMING = {
+  close:
+    " Framing: move in close, so the flower heads fill most of the frame; the bouquet is tilted about 20 degrees, seen " +
+    "slightly from the side, cropped by the frame edges at the top or one side, with only a hint of the wrapping and ribbon " +
+    "at the bottom.",
+  medium:
+    " Framing: medium shot. The whole bouquet head is visible and fills most of the frame width, never cropped into the " +
+    "flowers; the bouquet is tilted about 10 to 15 degrees and seen slightly from the side; the top of the wrapping and " +
+    "the ribbon bow show in the lower part of the frame, the stem ends may run out of the frame at the bottom.",
+};
+export const closePrompt = (flowers: string, framing: keyof typeof FRAMING = "close") =>
+  "Re-photograph the bouquet from image 1 as a luxury magazine still life in the style of images 2 to 4. Keep exactly the same bouquet as image 1: every flower type, colour and amount of " +
   "greenery stays, nothing is replaced by roses or any other flower, nothing is added. Images 2 to 4 only show the " +
   "light, background, framing and mood: never take flowers from them." +
   (flowers ? ` The bouquet contains: ${flowers}. Every one of these must stay clearly visible.` : "") +
-  " Framing: move in close, so the flower heads fill most of the frame; the bouquet is tilted about 20 degrees, seen " +
-  "slightly from the side, cropped by the frame edges at the top or one side, with only a hint of the wrapping and ribbon " +
-  "at the bottom. Dark studio: a pure black to deep navy seamless background, no props, no table, no text. One soft " +
+  FRAMING[framing] +
+  " Dark studio: a pure black to deep navy seamless background, no props, no table, no text. One soft " +
   "directional light from the upper left, like window light, falling across the petals; deep, natural shadows. Real " +
   "photographic detail: petal veins and edges, natural petals without dew, crisp focus on the nearest flower heads with " +
   "a gentle fall-off of focus behind. Natural, luminous and sharp; elegant, never glossy or kitsch. Portrait frame 4:5.";
@@ -50,14 +59,16 @@ const flowersOf = (slug: string) => readBouquet(wsDir, slug).flowers || FLOWERS[
 
 const args = process.argv.slice(2);
 const yes = args.includes("--yes");
-const close = args.includes("--close"); // the close, tilted crop (default: the first test's whole-bouquet framing)
-const slugs = args.filter((a) => a !== "--yes" && a !== "--close");
+const medium = args.includes("--medium"); // the whole bouquet head, tilted (Paul's choice after round 2)
+const close = medium || args.includes("--close"); // the close, tilted crop (default: the first test's whole-bouquet framing)
+const slugs = args.filter((a) => !["--yes", "--close", "--medium"].includes(a));
 const wsDir = resolveWorkspaceDir();
 
-// The bouquet's own picture: the full open painting of the version in use, else its sharp or plain cut-out.
+// The bouquet's own picture: the newest version's full open painting (a remade bouquet's draft counts: it is the
+// master to be), else its sharp or plain cut-out, else the version in use.
 function sourceOf(slug: string): string {
   const b = readBouquet(wsDir, slug);
-  const order = [usable(b), ...[...b.versions].reverse()];
+  const order = [...[...b.versions].reverse(), usable(b)];
   for (const v of order)
     for (const f of ["open.png", "open_cut2x.webp", "open_cut.webp"]) {
       const p = path.join(bouquetDir(wsDir, slug), `v${v.n}`, f);
@@ -69,8 +80,8 @@ function sourceOf(slug: string): string {
 try {
   if (!slugs.length) throw new Error("usage: pnpm bouquet-editorial <slug> [<slug> ...] [--yes]");
   for (const r of REFS) if (!existsSync(r)) throw new Error(`missing style reference ${r}`);
-  const plan = slugs.map((s) => ({ slug: s, src: sourceOf(s), prompt: close ? closePrompt(flowersOf(s)) : EDITORIAL_PROMPT }));
-  console.log(close ? "Close, tilted crop, keeping every flower." : "Whole-bouquet framing.");
+  const plan = slugs.map((s) => ({ slug: s, src: sourceOf(s), prompt: close ? closePrompt(flowersOf(s), medium ? "medium" : "close") : EDITORIAL_PROMPT }));
+  console.log(medium ? "Medium framing: the whole bouquet head, tilted, keeping every flower." : close ? "Close, tilted crop, keeping every flower." : "Whole-bouquet framing.");
   for (const p of plan) console.log(`${p.slug.padEnd(28)} from ${path.relative(wsDir, p.src)}${close && !flowersOf(p.slug) ? "  (no flowers text: may drift)" : ""}`);
   console.log(`${plan.length} × ${MODELS.pro.label} (${MODELS.pro.resolution.toUpperCase()}) at $${MODELS.pro.usd.toFixed(3)} = about $${(plan.length * MODELS.pro.usd).toFixed(2)}`);
   const key = keyFor("wavespeed");
@@ -83,7 +94,7 @@ try {
       const dir = path.join(bouquetDir(wsDir, p.slug), "editorial");
       mkdirSync(dir, { recursive: true });
       const taken = new Set(readdirSync(dir));
-      const base = close ? "editorial_close" : "editorial";
+      const base = medium ? "editorial_medium" : close ? "editorial_close" : "editorial";
       let k = 1;
       while (taken.has(`${base}_${k}.png`)) k++;
       const dest = path.join(dir, `${base}_${k}.png`);
