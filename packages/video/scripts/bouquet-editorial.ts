@@ -35,10 +35,12 @@ export const FRAMING = {
     " Framing: move in close, so the flower heads fill most of the frame; the bouquet is tilted about 20 degrees, seen " +
     "slightly from the side, cropped by the frame edges at the top or one side, with only a hint of the wrapping and ribbon " +
     "at the bottom.",
+  // Paul, 13 Dec 2026: the flowers are the star on a phone, but "we need to see the overall bouquet, not too close".
   medium:
-    " Framing: medium shot. The whole bouquet head is visible and fills most of the frame width, never cropped into the " +
-    "flowers; the bouquet is tilted about 10 to 15 degrees and seen slightly from the side; the top of the wrapping and " +
-    "the ribbon bow show in the lower part of the frame, the stem ends may run out of the frame at the bottom.",
+    " Framing: the whole bouquet head is recognisable as one bouquet and fills about 85 to 90 percent of the frame, so " +
+    "the blooms look large; its outer flowers may just touch the frame edges, but no flower is cut in half. The bouquet " +
+    "is tilted about 10 to 15 degrees and seen slightly from the side; only a hint of the wrapping and ribbon shows at the " +
+    "bottom, the long stems are mostly out of the frame. No empty space around the bouquet.",
 };
 export const closePrompt = (flowers: string, framing: keyof typeof FRAMING = "close") =>
   "Re-photograph the bouquet from image 1 as a luxury magazine still life in the style of images 2 to 4. Keep exactly the same bouquet as image 1: every flower type, colour and amount of " +
