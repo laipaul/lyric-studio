@@ -218,10 +218,11 @@ export function lockProblems(v: Version, hasCut: (view: WebView) => boolean): st
 // a loose, airy hand-tied garden bouquet, ivory tissue and a long ivory silk ribbon, on plain dark charcoal so the
 // cutout is clean.
 // Big blooms (Paul, 13 Dec 2026: "flowers are too small"; Garden roses is the benchmark): fewer, larger flowers packed
-// close, the flower heads filling most of the picture. Before: a loose, airy garden-style bouquet with trailing
+// close, the bouquet large but whole, with a dark margin all round so the cutout is complete (Garden roses v2 was
+// cut off at the top and sides). Before: a loose, airy garden-style bouquet with trailing
 // greenery and long stems, whose many small flowers read as dots on a phone.
 export const HOUSE_STYLE =
-  "Photorealistic luxury florist photograph: a full, generous, dome-shaped hand-tied bouquet of large, open focal flowers packed close together, the blooms big and clearly readable even when the picture is small, a few smaller accent flowers between them, only a little greenery tucked in, no long trailing vines or wispy stems. Seen from the front, upright and centred, the flower heads filling most of the picture, the bouquet much wider than its short visible stems; a short ivory silk ribbon bow. Natural petal textures and delicate imperfections, soft directional light from the upper left. Plain flat very dark charcoal background, no table, no vase, no text, no shadow on the ground. Elegant, romantic, abundant: a gift someone would truly want to receive.";
+  "Photorealistic luxury florist photograph: a full, generous, dome-shaped hand-tied bouquet of large, open focal flowers packed close together, the blooms big and clearly readable even when the picture is small, a few smaller accent flowers between them, only a little greenery tucked in, no long trailing vines or wispy stems. Seen from the front, upright and centred, the bouquet large in the picture but the whole of it inside the frame: a clear margin of plain dark background on every side, above the top flowers and beside the outer ones, no flower, petal, paper or ribbon touching or cut by the edge; the bouquet much wider than its short visible stems; a short ivory silk ribbon bow. Natural petal textures and delicate imperfections, soft directional light from the upper left. Plain flat very dark charcoal background, no table, no vase, no text, no shadow on the ground. Elegant, romantic, abundant: a gift someone would truly want to receive.";
 
 export function promptFor(view: ViewId, b: Pick<BouquetFile, "flowers" | "name">, o: { hasReference?: boolean; heldByName?: string } = {}): string {
   const flowers = b.flowers || b.name;
