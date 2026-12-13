@@ -231,7 +231,9 @@ export function promptFor(view: ViewId, b: Pick<BouquetFile, "flowers" | "name">
     case "open":
       return `${HOUSE_STYLE} Wrapped low in soft translucent ivory tissue paper, the flowers fully visible and open. The bouquet: ${flowers}. Petal colours true to life.${o.hasReference ? " The flower kinds and colours follow the first picture; the arrangement, size of the blooms and style follow this description." : " A new bouquet, not a copy of the references."}`;
     case "half":
-      return `${same} Now the ivory tissue paper is half unwrapped: it still rises around the sides and back, folded open at the front, so about half of the flowers show above it. Photorealistic, nothing else changes.`;
+      // Paul, 13 Dec 2026: with the big-bloom style the half picture came out the same as the open one, so the card's
+      // opening jumped from wrapped to open ("the paper just disappears"). The tissue must clearly cover half the flowers.
+      return `${same} Now the bouquet is only half unwrapped: the soft translucent ivory tissue paper is pulled up high all around it like a cone, rising above the middle of the bouquet on every side, front included, so it covers the lower half of the flower heads, which show only as soft shapes and colours through the paper; only the top half of the blooms rises above the paper's gathered, softly crumpled edge. Clearly between fully wrapped and fully open. The flowers, ribbon, size and position in the frame stay exactly the same. Photorealistic, nothing else changes.`;
     case "closed":
       return `${same} Now the bouquet is completely wrapped: the soft translucent ivory tissue paper closes over the top and all around, the flowers only seen as soft shapes and colours through the paper, the ribbon bow and the stems below still visible. Photorealistic, nothing else changes.`;
     case "closeup":
