@@ -1,4 +1,4 @@
-// pnpm bouquet-editorial <slug> [<slug> ...] [--yes]: the editorial still-life test (Paul, 13 Dec 2026).
+// pnpm bouquet-editorial <slug> [<slug> ...] [--close] [--yes]: the editorial still-life test (Paul, 13 Dec 2026).
 // Repaints a bouquet's open picture as a dark-studio magazine still life (Nano Banana Pro edit, 4:5, Paul's three
 // style references in scripts/bouquet-editorial/). The result goes to WORKSPACE_DIR\bouquets\<slug>\editorial\
 // editorial_<k>.png, a new file each run: nothing existing is touched, the cut-outs stay as they are.
@@ -28,11 +28,25 @@ export const EDITORIAL_PROMPT =
   "the frame, slightly tilted, cropped close at the stems. Natural, luminous and sharp; elegant, never glossy or kitsch. " +
   "Portrait frame 4:5.";
 
+// Close crop (Paul chose it 13 Dec 2026 after the first test): the Garden roses framing, but every flower kept.
+export const closePrompt = (flowers: string) =>
+  "Re-photograph the bouquet from image 1 as a luxury magazine still life in the style of images 2 to 4, especially " +
+  "image 2's close, tilted framing. Keep exactly the same bouquet as image 1: every flower type, colour and amount of " +
+  "greenery stays, nothing is replaced by roses or any other flower, nothing is added." +
+  (flowers ? ` The bouquet contains: ${flowers}. Every one of these must stay clearly visible.` : "") +
+  " Framing: move in close, so the flower heads fill most of the frame; the bouquet is tilted about 20 degrees, seen " +
+  "slightly from the side, cropped by the frame edges at the top or one side, with only a hint of the wrapping and ribbon " +
+  "at the bottom. Dark studio: a pure black to deep navy seamless background, no props, no table, no text. One soft " +
+  "directional light from the upper left, like window light, falling across the petals; deep, natural shadows. Real " +
+  "photographic detail: petal veins and edges, natural petals without dew, crisp focus on the nearest flower heads with " +
+  "a gentle fall-off of focus behind. Natural, luminous and sharp; elegant, never glossy or kitsch. Portrait frame 4:5.";
+
 const REFS = ["ref1-pink-cream-roses-black.png", "ref2-white-roses-navy-diagonal-light.png", "ref3-blue-hydrangea-black.png"].map((f) => path.join(here, "bouquet-editorial", f));
 
 const args = process.argv.slice(2);
 const yes = args.includes("--yes");
-const slugs = args.filter((a) => a !== "--yes");
+const close = args.includes("--close"); // the close, tilted crop (default: the first test's whole-bouquet framing)
+const slugs = args.filter((a) => a !== "--yes" && a !== "--close");
 const wsDir = resolveWorkspaceDir();
 
 // The bouquet's own picture: the full open painting of the version in use, else its sharp or plain cut-out.
@@ -50,7 +64,8 @@ function sourceOf(slug: string): string {
 try {
   if (!slugs.length) throw new Error("usage: pnpm bouquet-editorial <slug> [<slug> ...] [--yes]");
   for (const r of REFS) if (!existsSync(r)) throw new Error(`missing style reference ${r}`);
-  const plan = slugs.map((s) => ({ slug: s, src: sourceOf(s) }));
+  const plan = slugs.map((s) => ({ slug: s, src: sourceOf(s), prompt: close ? closePrompt(readBouquet(wsDir, s).flowers) : EDITORIAL_PROMPT }));
+  console.log(close ? "Close, tilted crop, keeping every flower." : "Whole-bouquet framing.");
   for (const p of plan) console.log(`${p.slug.padEnd(28)} from ${path.relative(wsDir, p.src)}`);
   console.log(`${plan.length} × ${MODELS.pro.label} (${MODELS.pro.resolution.toUpperCase()}) at $${MODELS.pro.usd.toFixed(3)} = about $${(plan.length * MODELS.pro.usd).toFixed(2)}`);
   const key = keyFor("wavespeed");
@@ -63,11 +78,12 @@ try {
       const dir = path.join(bouquetDir(wsDir, p.slug), "editorial");
       mkdirSync(dir, { recursive: true });
       const taken = new Set(readdirSync(dir));
+      const base = close ? "editorial_close" : "editorial";
       let k = 1;
-      while (taken.has(`editorial_${k}.png`)) k++;
-      const dest = path.join(dir, `editorial_${k}.png`);
+      while (taken.has(`${base}_${k}.png`)) k++;
+      const dest = path.join(dir, `${base}_${k}.png`);
       try {
-        await painter.paint("pro", EDITORIAL_PROMPT, [p.src, ...REFS], "4:5", dest);
+        await painter.paint("pro", p.prompt, [p.src, ...REFS], "4:5", dest);
         console.log(`Painted ${path.relative(wsDir, dest)}`);
       } catch (e) {
         failed++;
