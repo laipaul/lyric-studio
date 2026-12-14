@@ -131,17 +131,28 @@ export type JenInput = {
   songs?: { title: string; inspiration: string; lyrics?: string | null }[]; // an EP's songs, in order
 };
 
+// 14 Dec 2026, Paul: "more personal, more reflective and less like a songwriter explaining the construction of a
+// song. The reader should feel that you're sharing something you once kept to yourself." Keep this approach across
+// the whole catalogue: first person, 40-80 words, one personal reflection, one closing lyric, stay truthful.
+export const STORY_EXAMPLE = `For many, many years, I wondered why love seemed to come so naturally to everyone else.
+
+When I sat down to write about that feeling, I found myself thinking about a little girl on her birthday. Of all the days in the year, surely this was the one day she shouldn't have to ask to be loved.
+
+I wanted someone to tell her she mattered. In the end, I let her grow up and tell herself.
+
+> You mattered, you mattered
+> Even with no birthday`;
 export const STORY_RULES = [
-  "Write in the first person, in the songwriter's voice (Paul, who writes as Life Lyrics).",
-  "80 to 150 words for a song (an EP may be a little longer).",
-  "Open with an observation, a memory, a question or the original inspiration; do not start with \"I wanted to\".",
-  "Explain the creative decisions behind the song where the material shows them (its structure, its point of view).",
-  "Include at least one concrete, everyday detail taken from the lyrics.",
+  "Write in the first person, in the songwriter's voice (Paul, who writes as Life Lyrics): a conversation between him and the listener.",
+  "Make it personal and reflective, not a songwriter explaining how the song is built. The reader should feel Paul is sharing something he once kept to himself.",
+  "40 to 80 words for a song (an EP may be a little longer), in two or three short paragraphs.",
+  "ONE personal reflection: a feeling, a wondering or a question the listener cannot get simply by reading the lyrics. The best ones make you hear the song again differently (e.g. \"In the end, I let her grow up and tell herself.\").",
+  "Do not retell the lyrics or list their images; no \"the song does X\", no talk of verses, choruses or structure.",
   "For an EP: the personal why behind it, not a track-by-track synopsis.",
-  "End with a lyric quoted WORD FOR WORD, on its own paragraph starting with \"> \": a complete thought, one whole line or two lines that belong together (joined into one sentence, every word kept). Never stop a quote mid-sentence: no line that ends with a dash, a comma or \"...\" unless you also quote the line that finishes it.",
+  "End with ONE lyric quoted WORD FOR WORD, on its own paragraph starting with \"> \": let the song have the last word. A complete thought, one whole line or two lines that belong together (one \"> \" line per lyric line, every word kept). Never stop a quote mid-sentence: no line that ends with a dash, a comma or \"...\" unless you also quote the line that finishes it. It is the only lyric in the story.",
   "For an EP, take the closing quote from the song that carries the EP's ending or its main feeling.",
   "No promotional or search-engine language, no track numbers, no genre labels in the story.",
-  "NEVER invent experiences, memories, people, places or intentions that are not in Paul's sentence or the lyrics. Keep what Paul experienced apart from what he imagined.",
+  "Stay truthful. NEVER invent experiences, memories, people, places or intentions that are not in Paul's sentence (no \"I once...\" or \"when I was...\" he did not state). Where the song is about a character, reflect as a wondering or a feeling, not as something Paul lived.",
   "Each song is the centre of its own world: the story is about the song and the people in it, not about the artist's career.",
 ];
 
@@ -154,6 +165,7 @@ export function jenStoryPrompt(i: JenInput): { system: string; user: string } {
   if (i.mode === "suggest") out.push(`Please write the story behind ${what} for its page on lifelyricsmusic.com. Answer with the story only, ready to paste: paragraphs separated by an empty line, no title, no notes before or after.`);
   else out.push(`Please critique the story behind ${what} written below, as its artistic director. Say what works, what does not, and give concrete line-level suggestions. Check it against the rules, and flag anything that is not supported by Paul's sentence or the lyrics (invented facts). If a rewrite helps, give it at the end under "Suggested version:".`);
   out.push(`\nTHE RULES\n${STORY_RULES.map((r) => `- ${r}`).join("\n")}`);
+  out.push(`\nAN EXAMPLE OF THE TONE (Paul's own story for It Was Never My Day; do not copy its words)\n${STORY_EXAMPLE}`);
   out.push(`\nPAUL'S INSPIRATION (his own words, the only facts about him you may use)\n${i.inspiration.trim() || "(none given: write only from the lyrics, and say nothing about Paul)"}`);
   if (i.kind === "song") out.push(`\nLYRICS\n${strip(i.lyrics) || "(no lyrics in Lyric Studio)"}`);
   else for (const s of i.songs ?? []) out.push(`\nSONG: ${s.title}\nPaul's inspiration: ${s.inspiration.trim() || "(none)"}\n${strip(s.lyrics) || "(no lyrics)"}`);

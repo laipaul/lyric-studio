@@ -1,4 +1,8 @@
-// pnpm lyrics:check-sung ["<song folder name>" ...]   e.g. pnpm lyrics:check-sung "Wedding Day" "Here With Me"
+// pnpm lyrics:check-sung ["<song folder name>" ...] [--model <faster-whisper model>]
+//   e.g. pnpm lyrics:check-sung "Wedding Day" "Here With Me"
+// The speech model is large-v3-turbo (14 Dec 2026, Paul: "yes download the bigger speech model"; ~1.6 GB, downloaded
+// once into services\audio\models\faster-whisper): far fewer mishearings than "small" (the app's vocal-start check).
+// --model small (or any faster-whisper name) uses another one; the recognised words are cached per model.
 // (14 Dec 2026, Paul: "if I add the vocal stem can you do a mass check of the lyrics vs vocal stem?")
 // For every Life Lyrics song with a vocal stem (or the songs named): speech recognition (faster-whisper, the
 // first_words pass of the vocal-start check) on the stem, lined up on the song, in each lyric line's own time
@@ -19,6 +23,7 @@ import { checkSungLine } from "../src/sung-words";
 const ARTIST = "Life Lyrics";
 const MAX_WINDOW_MS = 30_000;
 const PAD_MS = 400; // around each line: the singing may start a little early or end late
+const DEFAULT_MODEL = "large-v3-turbo";
 
 type Row = { song: string; line: number; time: string; lyric: string; heard: string; likely: boolean; reason: string };
 type SongResult = { song: string; lines: number; flagged: number; seconds: number; note?: string };
@@ -60,7 +65,7 @@ async function checkSong(ws: Workspace, id: string, rows: Row[]): Promise<SongRe
     return [i + 1, from, Math.min(from + MAX_WINDOW_MS, Math.max(l.end_ms, l.start_ms + 1500) + PAD_MS)];
   });
   const lang = alignment.report?.lang ?? "en";
-  const model = process.env.FIRST_WORDS_MODEL ?? "small";
+  const model = process.env.FIRST_WORDS_MODEL ?? DEFAULT_MODEL;
   const key = createHash("sha256").update(`heard|v1|${sp.songHash}|${voiceKey(voice)}|${JSON.stringify(windows)}|${lang}|${model}`).digest("hex").slice(0, 12);
   const file = path.join(paths.store, `heard-${key}.json`);
   if (!existsSync(file)) {
@@ -93,7 +98,11 @@ async function checkSong(ws: Workspace, id: string, rows: Row[]): Promise<SongRe
 }
 
 async function main() {
-  const named = process.argv.slice(2).map((a) => a.toLowerCase());
+  const args = process.argv.slice(2);
+  const m = args.indexOf("--model");
+  // first_words.py reads FIRST_WORDS_MODEL; the script runs it with this process's environment
+  process.env.FIRST_WORDS_MODEL = m >= 0 && args[m + 1] ? args[m + 1] : (process.env.FIRST_WORDS_MODEL ?? DEFAULT_MODEL);
+  const named = args.filter((a, i) => a !== "--model" && (m < 0 || i !== m + 1)).map((a) => a.toLowerCase());
   const ws = openWorkspace(resolveWorkspaceDir());
   try {
     const songs = ws.db
