@@ -1,6 +1,6 @@
 // Publish to website (8 Dec 2026): a song goes to the artist's website repo in one commit, filling only empty fields.
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { findOrCreateSongProject, readRecipe, songPathsById, writeRecipe } from "../src/node";
 import { askJenStory, importStories, saveEpStory, saveSongStory, sendStories, storiesPage } from "../src/node/stories";
-import { publishToWebsite, publishStatus, setWebsiteTexts, websiteView } from "../src/node/website";
+import { publishToWebsite, publishStatus, setWebsiteTexts, songForSite, websiteView } from "../src/node/website";
 import { convertLyrics, describeChanges, liveChecklist, missingRequired, previewPlan, noLastSent, planSiteSong, publishChecklist, slugify, type SiteSong } from "../src/website";
 import { makeSong } from "./media-helpers";
 
@@ -245,6 +245,21 @@ describe("publishToWebsite", () => {
 
   it("a song of another artist is not sent", async () => {
     await expect(go(fakeGitHub({}), {}, { ...env, WEBSITE_ARTIST: "Pômé" })).rejects.toThrow(/website is Pômé's/);
+  });
+});
+
+describe("Paul's own Canvas (14 Dec 2026)", () => {
+  it("canvas.mp4 in the song folder is the page's moving background and counts as the song's video", () => {
+    expect(songForSite(ws, id).canvas).toBeNull();
+    const own = path.join(songPathsById(ws, id).root, "canvas.mp4");
+    writeFileSync(own, "MP4DATA");
+    try {
+      const s = songForSite(ws, id);
+      expect(s.canvas?.path).toBe(own);
+      expect(publishChecklist(s).find((i) => i.id === "video")?.done).toBe(true);
+    } finally {
+      unlinkSync(own);
+    }
   });
 });
 

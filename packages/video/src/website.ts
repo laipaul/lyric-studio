@@ -140,7 +140,7 @@ export function publishChecklist(s: SongForSite): CheckItem[] {
     { id: "cover", label: "Cover", done: !!s.cover, level: "required", hint: "Add the cover in Prepare → Assets.", tab: "assets" },
     ...(s.instrumental ? [] : [{ id: "lyrics", label: "Lyrics", done: !!s.lyrics?.trim(), level: "required" as const, hint: "Add the lyrics in Prepare → Assets.", tab: "assets" }]),
     { id: "spotify", label: "Spotify link", done: !!songLink(s.links, "spotify"), level: "required", hint: "Paste it in Prepare → Song Details → Links.", tab: "details" },
-    { id: "video", label: "A Canvas, Reels or YouTube video", done: video, level: "required", hint: "Make one in Make (the Canvas loop becomes the page's moving background).", tab: "generate" },
+    { id: "video", label: "A Canvas, Reels or YouTube video", done: video, level: "required", hint: "Make one in Make, or put your own Canvas video in the song's folder as canvas.mp4 (it becomes the page's moving background).", tab: "generate" },
     ...(s.instrumental ? [] : [{ id: "vocalStem", label: "Vocal stem", done: !!s.hasVocalStem, level: "recommended" as const, hint: "Add Suno's vocal stem in Prepare → Assets: it times the lyrics that light up on the page.", tab: "assets" }]),
     { id: "apple", label: "Apple Music link", done: !!songLink(s.links, "apple"), level: "recommended", hint: "Paste it in Prepare → Song Details → Links.", tab: "details" },
     { id: "youtube", label: "YouTube link", done: !!songLink(s.links, "youtube"), level: "recommended", hint: "Paste the posted video's link in Prepare → Song Details → Links.", tab: "details" },

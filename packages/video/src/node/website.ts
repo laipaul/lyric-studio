@@ -118,6 +118,8 @@ export function songForSite(ws: Workspace, projectId: string): SongForSite & { s
   const yt = chosenVideo(byPlatform.get("youtube") ?? []);
   const reel = chosenVideo(byPlatform.get("reels") ?? []);
   const canvas = chosenVideo(byPlatform.get("canvas") ?? []);
+  // Paul's own Canvas (made outside the app), put in the song folder as canvas.mp4: it wins over one made in Make (14 Dec 2026).
+  const ownCanvas = paths.legacy ? null : path.join(paths.root, "canvas.mp4");
   const texts = readWebsiteFile(ws, projectId);
   return {
     title: p.title,
@@ -134,7 +136,7 @@ export function songForSite(ws: Workspace, projectId: string): SongForSite & { s
     cover: media(paths.cover),
     youtubeThumb: media(rel(yt?.thumbnail)),
     reelCover: media(rel(reel?.cover)),
-    canvas: media(rel(canvas?.mp4)),
+    canvas: media(ownCanvas) ?? media(rel(canvas?.mp4)),
     hasYoutubeVideo: !!yt,
     hasReelsVideo: !!reel,
     hasVocalStem: !!paths.vocals && existsSync(paths.vocals),
