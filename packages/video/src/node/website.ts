@@ -26,7 +26,7 @@ import { describeChanges, liveChecklist, missingRequired, noLastSent, planSiteSo
 import { songRuns, type VideoInfo } from "./exports";
 import { storedLineWords } from "./lyrics-view";
 import { readRecipe } from "./recipe";
-import { songPathsById } from "./song-folder";
+import { CANVAS_FILE, songPathsById } from "./song-folder";
 
 const run = promisify(execFile);
 
@@ -119,7 +119,7 @@ export function songForSite(ws: Workspace, projectId: string): SongForSite & { s
   const reel = chosenVideo(byPlatform.get("reels") ?? []);
   const canvas = chosenVideo(byPlatform.get("canvas") ?? []);
   // Paul's own Canvas (made outside the app), put in the song folder as canvas.mp4: it wins over one made in Make (14 Dec 2026).
-  const ownCanvas = paths.legacy ? null : path.join(paths.root, "canvas.mp4");
+  const ownCanvas = paths.legacy ? null : path.join(paths.root, CANVAS_FILE);
   const texts = readWebsiteFile(ws, projectId);
   return {
     title: p.title,
@@ -373,6 +373,7 @@ export type WebsiteView = {
   pageUrl: string;
   repo: string;
   checklist: CheckItem[];
+  canvas: string | null; // workspace-relative: the Canvas Publish sends (Paul's own canvas.mp4, else Make's), shown beside the video check
   canPublish: boolean; // every required item is done
   story: string;
   behindTheScenes: string;
@@ -392,6 +393,7 @@ export function websiteView(ws: Workspace, projectId: string, env: NodeJS.Proces
     pageUrl: `${cfg.url}/songs/${s.slug}/`,
     repo: cfg.repo,
     checklist,
+    canvas: s.canvas ? path.relative(ws.dir, s.canvas.path).split(path.sep).join("/") : null,
     canPublish: !missingRequired(checklist).length,
     story: f.story ?? "",
     behindTheScenes: f.behindTheScenes ?? "",

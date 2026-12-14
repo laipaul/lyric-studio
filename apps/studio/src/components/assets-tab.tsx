@@ -25,16 +25,19 @@ import { api } from "@/lib/api";
 const clock = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, "0")}`;
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 const win = (rel: string) => rel.split("/").join("\\");
-const ACCEPT: Record<AssetKind, string> = { song: ".wav,.mp3", lyrics: ".txt", cover: ".jpg,.jpeg,.png,.webp", hints: ".lrc", vocals: ".wav", backingVocals: ".wav" };
+const ACCEPT: Record<AssetKind, string> = { song: ".wav,.mp3", lyrics: ".txt", cover: ".jpg,.jpeg,.png,.webp", hints: ".lrc", vocals: ".wav", backingVocals: ".wav", canvas: ".mp4" };
+// A workspace file as a URL (names may hold spaces, apostrophes or #).
+const fileUrl = (rel: string) => `/api/files/${rel.split("/").map(encodeURIComponent).join("/")}`;
 const ROLE_NAME: Record<string, string> = { lyrics: "the lyrics", vocals: "the vocal stem", backingVocals: "the backing vocals", notUsed: "not used" };
 const base = (rel: string) => rel.split("/").pop() ?? rel;
-const REPLACED_ROLE: Record<string, string> = { song: "the song file", lyrics: "the lyrics", vocals: "the vocal stem", backingVocals: "the backing vocals", cover: "the cover", hints: "the hints (tapped times)", shotlist: "the shot list", bible: "the story bible" };
+const REPLACED_ROLE: Record<string, string> = { song: "the song file", lyrics: "the lyrics", vocals: "the vocal stem", backingVocals: "the backing vocals", cover: "the cover", canvas: "the Spotify Canvas", reel: "a Reel", hints: "the hints (tapped times)", shotlist: "the shot list", bible: "the story bible" };
 // What a Replace changes, in plain words, before it happens.
 function replaceWarning(kind: AssetKind, current: string, next: string): string {
   const kept = `The current one (${current}) is kept under Replaced files at the bottom of this page; Restore brings it back.`;
   if (kind === "song") return `Replace the song file with ${next}?\n\n${kept}\n\nVideos you already made keep their sound. New videos use ${next}; if the vocals moved in the new mix, check the lyric timing.`;
   if (kind === "lyrics") return `Replace the lyrics with ${next}?\n\n${kept}\n\nThe words are timed again at the next Make.`;
   if (kind === "vocals") return `Replace the vocal stem with ${next}?\n\n${kept}\n\nThe lyric timing runs again on the new stem.`;
+  if (kind === "canvas") return `Replace the Spotify Canvas (${current}) with ${next}?\n\n${kept}\n\nThe next Publish sends the new one as the page's moving background.`;
   if (kind === "hints") return `Replace the tapped times (${current}) with ${next}?\n\n${kept}`;
   return `Replace ${current} with ${next}?\n\n${kept}`;
 }
@@ -50,7 +53,7 @@ function replaceWarning(kind: AssetKind, current: string, next: string): string 
 // ready for the 2c slots; then Hints (tapped times), backing vocals and the cover), the files to place and the one
 // Replaced files list (every kind, hints too).
 export type AssetsPart = "files" | "clips";
-const PART_KINDS: Record<Exclude<AssetsPart, "clips">, readonly string[]> = { files: ["song", "vocals", "lyrics", "hints", "backingVocals", "cover"] };
+const PART_KINDS: Record<Exclude<AssetsPart, "clips">, readonly string[]> = { files: ["song", "vocals", "lyrics", "hints", "backingVocals", "cover", "canvas", "reels"] };
 // story: the story line (Prepare → Storyboard, 11 Nov 2026): the song's own clips, clips picked from a shared
 // collection and "the app picks" cards, in order (story-line.ts).
 type CastTag = { id: string; name: string; kind: "character" | "scene"; removed: boolean };
@@ -178,6 +181,25 @@ export function AssetsTab({ projectId, part = "files" }: { projectId: string; pa
     }
   }
 
+  // Prepare → Assets → Instagram Reels: copied into the song's reels\ (stored only).
+  async function addReels(files: FileList | null, input?: HTMLInputElement) {
+    const list = [...(files ?? [])];
+    if (input) input.value = "";
+    if (!list.length) return;
+    const body = new FormData();
+    body.set("kind", "reels");
+    for (const f of list) body.append("reels", f);
+    const r = (await send(body)) as { added: string[] } | null;
+    if (r) setNotice({ ok: true, text: `Added ${r.added.length} Reel${r.added.length === 1 ? "" : "s"}.` });
+  }
+
+  // Remove the Canvas or a Reel: it moves to Replaced files (Restore brings it back), never deleted.
+  async function removeVideo(what: "canvas" | "reel", name = "") {
+    const label = what === "canvas" ? "the Spotify Canvas" : name;
+    if (!window.confirm(`Remove ${label}?\n\nIt is kept under Replaced files at the bottom of this page; Restore brings it back.${what === "canvas" ? " Publish then uses a Canvas made in Make, if there is one." : ""}`)) return;
+    if (await send(null, "DELETE", what === "canvas" ? "?canvas=1" : `?reel=${encodeURIComponent(name)}`)) setNotice({ ok: true, text: `${what === "canvas" ? "The Spotify Canvas" : name} is under Replaced files now.` });
+  }
+
   async function addClips(files: FileList | File[]) {
     const list = [...files];
     if (!list.length) return;
@@ -209,12 +231,14 @@ export function AssetsTab({ projectId, part = "files" }: { projectId: string; pa
       if (r) setNotice({ ok: r.status === "lined-up", text: `${r.message}${r.retimed ? (r.status === "lined-up" ? " The lyric timing runs again on it now (see Tasks): every line follows the stem; your taps (hints.lrc) are kept, and starts you set by hand before the stem are reset once (Undo in the Lyrics tab)." : "") : ""}` });
       return;
     }
-    if (await send(body)) setNotice({ ok: true, text: `${file.name} is now the song's ${kind === "song" ? "song file" : kind === "lyrics" ? (data?.instrumental ? "story.txt" : "lyrics") : kind === "hints" ? "hints.lrc" : kind === "backingVocals" ? "backing vocals (kept for reference, not used for timing)" : "cover"}${current ? ` (the previous one, ${current}, is under Replaced files below)` : ""}.` });
+    if (await send(body)) setNotice({ ok: true, text: `${file.name} is now the song's ${kind === "song" ? "song file" : kind === "lyrics" ? (data?.instrumental ? "story.txt" : "lyrics") : kind === "hints" ? "hints.lrc" : kind === "backingVocals" ? "backing vocals (kept for reference, not used for timing)" : kind === "canvas" ? "Spotify Canvas (the next Publish sends it as the page's moving background)" : "cover"}${current ? ` (the previous one, ${current}, is under Replaced files below)` : ""}.` });
   }
 
   // The file in use now for a kind (null: none yet, nothing is replaced).
-  function currentName(kind: AssetKind): string | null {
+  function currentName(kind: AssetKind | "reel"): string | null {
     if (!data) return null;
+    if (kind === "reel") return null; // Reels sit side by side: restoring one replaces nothing
+    if (kind === "canvas") return data.canvas ? base(data.canvas) : null;
     if (kind === "song") return data.song?.name ?? null;
     if (kind === "lyrics") return data.lyrics ? base(data.lyrics.file) : null;
     if (kind === "vocals") return data.vocals?.name ?? null;
@@ -493,6 +517,62 @@ export function AssetsTab({ projectId, part = "files" }: { projectId: string; pa
           ),
           "Cover",
           data.cover ? win(data.cover.slice(data.folder.length + 1)) : "none (YouTube uses stills or clips)",
+        )}
+        {!has("canvas") || !data.folderPath ? null : (
+          <li data-asset="canvas" className="bg-card flex items-center gap-3 rounded-lg border px-4 py-3">
+            {data.canvas ? (
+              <video data-canvas-preview src={fileUrl(data.canvas)} autoPlay loop muted playsInline className="h-16 w-9 shrink-0 rounded bg-black object-cover" />
+            ) : (
+              <span className="text-brand">
+                <Clapperboard className="size-5" />
+              </span>
+            )}
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-medium">Spotify Canvas</p>
+              <p className="text-muted-foreground truncate text-xs">{data.canvas ? "canvas.mp4 · the website page's moving background" : "none: add your own Canvas (an MP4), or make one in Make"}</p>
+            </div>
+            {data.canvas ? (
+              <button type="button" disabled={busy} data-remove-canvas onClick={() => void removeVideo("canvas")} className="hover:bg-accent rounded-md border px-3 py-1.5 text-xs disabled:opacity-50">
+                Remove
+              </button>
+            ) : null}
+            <label className={cn("border-input hover:bg-accent cursor-pointer rounded-md border px-3 py-1.5 text-xs", busy && "pointer-events-none opacity-50")}>
+              {data.canvas ? "Replace…" : "Add…"}
+              <input type="file" accept={ACCEPT.canvas} className="hidden" data-replace="canvas" onChange={(e) => replace("canvas", e.target.files?.[0], e.target)} />
+            </label>
+          </li>
+        )}
+        {!has("reels") || !data.folderPath ? null : (
+          <li data-asset="reels" className="bg-card flex flex-col gap-2 rounded-lg border px-4 py-3">
+            <div className="flex items-center gap-3">
+              <span className="text-brand">
+                <Clapperboard className="size-5" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium">Instagram Reels</p>
+                <p className="text-muted-foreground truncate text-xs">{data.reels?.length ? `${data.reels.length} Reel${data.reels.length === 1 ? "" : "s"} · kept with the song (reels folder)` : "none: add the Reels you posted (MP4)"}</p>
+              </div>
+              <label className={cn("border-input hover:bg-accent cursor-pointer rounded-md border px-3 py-1.5 text-xs", busy && "pointer-events-none opacity-50")}>
+                Add…
+                <input type="file" multiple accept=".mp4,.mov,.m4v" className="hidden" data-add-reels onChange={(e) => void addReels(e.target.files, e.target)} />
+              </label>
+            </div>
+            {data.reels?.length ? (
+              <ul className="flex flex-wrap gap-2">
+                {data.reels.map((r) => (
+                  <li key={r.name} data-reel={r.name} className="flex w-24 flex-col items-center gap-1">
+                    <video src={fileUrl(r.file)} muted loop playsInline preload="metadata" onMouseEnter={(e) => void e.currentTarget.play().catch(() => {})} onMouseLeave={(e) => e.currentTarget.pause()} className="h-32 w-[4.5rem] rounded bg-black object-cover" />
+                    <span title={r.name} className="text-muted-foreground w-full truncate text-center text-[10px]">
+                      {r.name}
+                    </span>
+                    <button type="button" disabled={busy} data-remove-reel={r.name} onClick={() => void removeVideo("reel", r.name)} className="text-muted-foreground hover:text-foreground text-[10px] underline disabled:opacity-50">
+                      Remove
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </li>
         )}
       </ul>
 

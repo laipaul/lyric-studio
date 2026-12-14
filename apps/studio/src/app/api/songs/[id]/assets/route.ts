@@ -4,7 +4,8 @@
 // .studio\replaced\; vocals: the vocal stem, checked against the song and the lyric timing queued again
 // on it), or "kind" = assign with "name" and "role" (lyrics | vocals | backingVocals | notUsed): "What is
 // this file?" for a file put into the song folder by hand, or "kind" = restoreClip with "name" (back from
-// clips\_removed\). DELETE ?name= : the clip moves to clips\_removed\ (never deleted).
+// clips\_removed\), or "kind" = canvas with one "file" (Paul's own Spotify Canvas, saved as canvas.mp4), or "kind" = reels with
+// "reels" files (his Instagram Reels, into reels\). DELETE ?canvas=1 / ?reel=<name>: to .studio\replaced\. DELETE ?name= : the clip moves to clips\_removed\ (never deleted).
 // PUT { order: [clip file names] }: the song's clips in a new order (drag and drop; clips.json, the same
 // sequence Shape shows and Make uses). PUT { omit: { name, omit } }: Use / Omit on one clip. PUT { note: { name, text } }:
 // a clip's story note (Prepare → Clips; empty text deletes it; only shown, never used by the app).
@@ -18,7 +19,7 @@ import { connection } from "next/server";
 
 import { resolveWorkspaceDir, safeName } from "@lyric/db";
 import { cardTags } from "@lyric/video/characters";
-import { assignSongFile, importSongClips, setSongStoryIdea, removeSongClip, replaceAsset, restoreSongClip, setSongClipNote, setSongClipCast, setSongClipLabel, setSongClipOmit, setSongClipOrder, songAssets, storeVocalStem, type AssetKind, type AssignRole } from "@lyric/video/assets";
+import { addSongReels, assignSongFile, importSongClips, removeSongVideo, setSongStoryIdea, removeSongClip, replaceAsset, restoreSongClip, setSongClipNote, setSongClipCast, setSongClipLabel, setSongClipOmit, setSongClipOrder, songAssets, storeVocalStem, type AssetKind, type AssignRole } from "@lyric/video/assets";
 
 import { addFromCollection, isPickedClip, removeFromStory, setPickedClipNote, setPickedClipOmit, setStoryOrder, songLabels, songSingerCards, songStory } from "@lyric/video/story-line";
 
@@ -64,6 +65,13 @@ export async function POST(request: Request, { params }: Params) {
       const saved = await Promise.all(files.map(save));
       return Response.json(await withWorkspaceAsync((ws) => importSongClips(ws, id, saved)));
     }
+    if (kind === "reels") {
+      // Prepare → Assets → Instagram Reels: copied into the song's reels\ under their own names (stored only).
+      const files = form.getAll("reels").filter((v): v is File => v instanceof File && v.size > 0);
+      if (!files.length) return Response.json({ error: "Choose one or more Reel videos (MP4)." }, { status: 400 });
+      const saved = await Promise.all(files.map(save));
+      return Response.json({ added: withWorkspace((ws) => addSongReels(ws, id, saved)) });
+    }
     if (kind === "restoreClip") {
       const name = String(form.get("name") ?? "");
       return Response.json({ restored: await withWorkspaceAsync(async (ws) => restoreSongClip(ws, id, name)) });
@@ -74,7 +82,7 @@ export async function POST(request: Request, { params }: Params) {
       if (!["lyrics", "vocals", "backingVocals", "notUsed"].includes(role)) return Response.json({ error: "Choose what the file is." }, { status: 400 });
       return Response.json({ stored: await withWorkspaceAsync((ws) => assignSongFile(ws, id, name, role as AssignRole)) });
     }
-    if (!["song", "lyrics", "cover", "hints", "vocals", "backingVocals"].includes(kind)) return Response.json({ error: "Unknown kind of file." }, { status: 400 });
+    if (!["song", "lyrics", "cover", "hints", "vocals", "backingVocals", "canvas"].includes(kind)) return Response.json({ error: "Unknown kind of file." }, { status: 400 });
     const value = form.get("file");
     if (!(value instanceof File) || !value.size) return Response.json({ error: "Choose a file." }, { status: 400 });
     const one = await save(value, 0);
@@ -127,6 +135,9 @@ export async function DELETE(request: Request, { params }: Params) {
   const search = new URL(request.url).searchParams;
   const name = search.get("name") ?? "";
   try {
+    // The Spotify Canvas (?canvas=1) or one Reel (?reel=<name>): moved to .studio\replaced\ (Replaced files restores it).
+    if (search.has("canvas")) return Response.json({ movedTo: withWorkspace((ws) => removeSongVideo(ws, id, "canvas")) });
+    if (search.has("reel")) return Response.json({ movedTo: withWorkspace((ws) => removeSongVideo(ws, id, "reel", search.get("reel") ?? "")) });
     if (search.has("story")) return Response.json({ removedFrom: await withWorkspaceAsync((ws) => removeFromStory(ws, id, search.get("story"))) });
     return Response.json({ movedTo: await withWorkspaceAsync((ws) => removeSongClip(ws, id, name)) });
   } catch (error) {

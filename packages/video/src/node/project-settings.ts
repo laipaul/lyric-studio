@@ -97,7 +97,7 @@ export function storeLyricsTxt(ws: Workspace, projectId: string, file: string, n
 
 // A file of a song folder that is replaced (cover, lyrics.txt, hints.lrc) is kept in
 // .studio\replaced\<date>-<name>: nothing the user made is ever deleted.
-export function keepReplaced(songRoot: string, file: string, copy = false): string {
+export function keepReplaced(songRoot: string, file: string, copy = false, as?: ReplacedRole): string {
   const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
   // Two replacements in the same second keep both ("<stamp>.2-…" sorts after "<stamp>-…": newest last).
   const at = (n: number) => path.join(songRoot, STUDIO_DIR, "replaced", `${stamp}${n > 1 ? `.${n}` : ""}-${path.basename(file)}`);
@@ -105,7 +105,7 @@ export function keepReplaced(songRoot: string, file: string, copy = false): stri
   while (existsSync(at(n))) n += 1;
   const target = at(n);
   mkdirSync(path.dirname(target), { recursive: true });
-  const role = replacedRoleOf(songRoot, path.basename(file)); // read before the file moves (its link goes with it)
+  const role = as ?? replacedRoleOf(songRoot, path.basename(file)); // read before the file moves (its link goes with it)
   if (copy) copyFileSync(file, target);
   else renameSync(file, target);
   noteReplaced(songRoot, { file: path.basename(target), original: path.basename(file), role, at: new Date().toISOString() });
@@ -113,7 +113,7 @@ export function keepReplaced(songRoot: string, file: string, copy = false): stri
 }
 
 // What a kept file was for (Assets → Replaced files restores it as that again).
-export type ReplacedRole = FileRole | "cover" | "hints" | "shotlist" | "bible";
+export type ReplacedRole = FileRole | "cover" | "hints" | "shotlist" | "bible" | "canvas" | "reel";
 export type ReplacedNote = { file: string; original: string; role: ReplacedRole | null; at: string };
 export const replacedIndexFile = (songRoot: string) => path.join(songRoot, STUDIO_DIR, "replaced-index.json");
 
@@ -124,6 +124,7 @@ export function replacedRoleOf(songRoot: string, name: string): ReplacedRole | n
   if (name === "story.txt") return "lyrics";
   if (/^cover\.(jpe?g|png|webp)$/i.test(name)) return "cover";
   if (name === "hints.lrc") return "hints";
+  if (name.toLowerCase() === "canvas.mp4") return "canvas";
   if (name === "shotlist.json") return "shotlist";
   if (name === "bible.md") return "bible"; // Prepare → Production's story bible (production\bible.md)
   return null;

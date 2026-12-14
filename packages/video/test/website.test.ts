@@ -1,6 +1,6 @@
 // Publish to website (8 Dec 2026): a song goes to the artist's website repo in one commit, filling only empty fields.
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -9,6 +9,8 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { findOrCreateSongProject, readRecipe, songPathsById, writeRecipe } from "../src/node";
+import { addSongReels, removeSongVideo, replaceAsset, songAssets } from "../src/node/assets";
+import { restoreReplacedFile, songReplacedFiles } from "../src/node/replaced-files";
 import { askJenStory, importStories, saveEpStory, saveSongStory, sendStories, storiesPage } from "../src/node/stories";
 import { publishToWebsite, publishStatus, setWebsiteTexts, songForSite, websiteView } from "../src/node/website";
 import { convertLyrics, describeChanges, liveChecklist, missingRequired, previewPlan, noLastSent, planSiteSong, publishChecklist, slugify, type SiteSong } from "../src/website";
@@ -260,6 +262,37 @@ describe("Paul's own Canvas (14 Dec 2026)", () => {
     } finally {
       unlinkSync(own);
     }
+  });
+
+  it("Prepare → Assets: Canvas and Reels are added, shown, removed to Replaced files and restored", async () => {
+    const root = songPathsById(ws, id).root;
+    const src = path.join(path.dirname(ws.dir), "My Canvas.mp4");
+    execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "color=c=blue:s=64x112:d=1", "-pix_fmt", "yuv420p", src]);
+    await expect(replaceAsset(ws, id, "canvas", src, "My Canvas.mov")).rejects.toThrow(/MP4/);
+    expect(await replaceAsset(ws, id, "canvas", src, "My Canvas.mp4")).toMatch(/canvas\.mp4$/);
+    expect(existsSync(src)).toBe(true); // copied, the source stays
+    expect(addSongReels(ws, id, [{ file: src, name: "Reel 25 Sep.mp4" }, { file: src, name: "Reel 25 Sep.mp4" }]).map((f) => path.basename(f))).toEqual(["Reel 25 Sep.mp4", "Reel 25 Sep-2.mp4"]);
+    expect(() => addSongReels(ws, id, [{ file: src, name: "notes.txt" }])).toThrow(/MP4 or MOV/);
+    const a = await songAssets(ws, id, { queue: false });
+    expect(a.canvas).toMatch(/\/canvas\.mp4$/);
+    expect(a.reels?.map((r) => r.name)).toEqual(["Reel 25 Sep-2.mp4", "Reel 25 Sep.mp4"]);
+    expect(websiteView(ws, id, env).canvas).toBe(a.canvas);
+
+    removeSongVideo(ws, id, "canvas");
+    removeSongVideo(ws, id, "reel", "Reel 25 Sep-2.mp4");
+    expect(() => removeSongVideo(ws, id, "reel", "..\\song.json")).toThrow(/no Reel/);
+    expect(existsSync(path.join(root, "canvas.mp4"))).toBe(false);
+    expect(readdirSync(path.join(root, "reels"))).toEqual(["Reel 25 Sep.mp4"]);
+    const kept = songReplacedFiles(ws, id);
+    const canvas = kept.find((k) => k.role === "canvas")!;
+    const reel = kept.find((k) => k.role === "reel")!;
+    expect([canvas.original, reel.original]).toEqual(["canvas.mp4", "Reel 25 Sep-2.mp4"]);
+    await restoreReplacedFile(ws, id, canvas.file);
+    await restoreReplacedFile(ws, id, reel.file);
+    expect(existsSync(path.join(root, "canvas.mp4"))).toBe(true);
+    expect(readdirSync(path.join(root, "reels")).sort()).toEqual(["Reel 25 Sep-2.mp4", "Reel 25 Sep.mp4"]);
+    rmSync(path.join(root, "canvas.mp4"));
+    rmSync(path.join(root, "reels"), { recursive: true });
   });
 });
 

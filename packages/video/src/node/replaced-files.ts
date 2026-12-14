@@ -8,7 +8,7 @@ import path from "node:path";
 
 import type { Workspace } from "@lyric/db";
 
-import { replaceAsset, storeVocalStem } from "./assets";
+import { addSongReels, replaceAsset, storeVocalStem } from "./assets";
 import { restoreLyrics } from "./lyrics-view";
 import { readReplacedIndex, type ReplacedRole } from "./project-settings";
 import { saveBible } from "./production";
@@ -28,6 +28,7 @@ const STAMPED = /^(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2})(?:\.\d+)?-(.+)$/;
 function roleFromName(original: string): ReplacedRole | null {
   if (/^cover\.(jpe?g|png|webp)$/i.test(original)) return "cover";
   if (/\.lrc$/i.test(original)) return "hints";
+  if (original.toLowerCase() === "canvas.mp4") return "canvas";
   if (original === "shotlist.json") return "shotlist";
   if (original === "bible.md") return "bible";
   if (/\.txt$/i.test(original)) return "lyrics";
@@ -74,6 +75,12 @@ export async function restoreReplacedFile(ws: Workspace, projectId: string, file
     // The kept story bible becomes the song's own bible again (the text in use now goes to Replaced files).
     saveBible(ws, projectId, before.toString("utf8"), "song");
     return { role: entry.role, restored: entry.original };
+  }
+  if (entry.role === "reel") {
+    // A removed Reel goes back into reels\ (under its own name, or a free one).
+    const added = addSongReels(ws, projectId, [{ file: source, name: entry.original }]);
+    rmSync(source);
+    return { role: entry.role, restored: added[0] };
   }
   if (entry.role === "lyrics") {
     restoreLyrics(ws, projectId, file);

@@ -18,7 +18,7 @@ import { cardTags } from "./characters/library";
 const labelOf = (edits: ClipEdits, name: string) => Object.entries(edits.clips).find(([n]) => n.toLowerCase() === name.toLowerCase())?.[1].label ?? null;
 import { cachedFileHash, SOURCE_FILE, syncCollection } from "./collection";
 import { keepReplaced, placeRoleFile, storeCover, storeLyricsTxt } from "./project-settings";
-import { isRemovedSong, isWavFile, moveEntry, songPathsById } from "./song-folder";
+import { CANVAS_FILE, isRemovedSong, isWavFile, moveEntry, REELS_DIR, songPathsById } from "./song-folder";
 
 // A WAV without its extension keeps its name, with ".wav" added (so every program knows what it is).
 const wavName = (name: string) => (path.extname(name) ? name : `${name}.wav`);
@@ -60,6 +60,8 @@ export type SongAssets = {
   // song, rejected (doesn't follow the song: Demucs is used), or not checked yet (checked at the next timing).
   vocals: { file: string; name: string; status: "lined-up" | "rejected" | "unchecked"; message: string; offsetMs: number | null } | null;
   backingVocals: string | null; // the backing vocals (any name; never used for timing)
+  canvas?: string | null; // Paul's own Spotify Canvas: <song folder>\canvas.mp4 (Publish sends it as the page's moving background)
+  reels?: { name: string; file: string }[]; // his posted Instagram Reels in reels\ (stored only)
   // Files put into the song folder by hand that the app could not place: the Assets tab asks "What is this file?" once.
   unassigned: UnassignedFile[];
   clips: ClipAsset[]; // every file of clips\; the Storyboard lists only role "story"
@@ -104,6 +106,11 @@ export async function songAssets(ws: Workspace, projectId: string, options: { ch
   }
   if (paths.backingVocals && existsSync(paths.backingVocals)) out.backingVocals = rel(ws, paths.backingVocals);
   out.unassigned = recognized.unassigned;
+  if (!paths.legacy) {
+    const canvas = path.join(paths.root, CANVAS_FILE);
+    out.canvas = existsSync(canvas) ? rel(ws, canvas) : null;
+    out.reels = songReels(paths.root).map((name) => ({ name, file: rel(ws, path.join(paths.root, REELS_DIR, name)) }));
+  }
   if (!paths.clips) return out;
   const { hashes: _hashes, ...listed } = await folderClips(ws, paths.clips, songClipsCollection(projectId));
   // The song's clip order (clips.json): the same sequence Shape shows and Make uses.
@@ -373,7 +380,39 @@ export function restoreClipTo(ws: Workspace, folder: string, name: string): stri
   return rel(ws, target);
 }
 
-export type AssetKind = "song" | "lyrics" | "cover" | "hints" | "vocals" | "backingVocals";
+export type AssetKind = "song" | "lyrics" | "cover" | "hints" | "vocals" | "backingVocals" | "canvas";
+
+const REEL_FILE = /\.(mp4|mov|m4v)$/i;
+const songReels = (root: string) => {
+  const dir = path.join(root, REELS_DIR);
+  return existsSync(dir) ? readdirSync(dir).filter((f) => REEL_FILE.test(f) && statSync(path.join(dir, f)).isFile()).sort((a, b) => a.localeCompare(b)) : [];
+};
+
+// Prepare → Assets → Instagram Reels (14 Dec 2026): Paul's posted Reels, copied into reels\ under their own names
+// (a taken name gets "-2"). Stored only: nothing reads them for a video, Publish does not send them.
+export function addSongReels(ws: Workspace, projectId: string, files: readonly { file: string; name: string }[]): string[] {
+  const paths = songPathsById(ws, projectId);
+  if (paths.legacy) throw new Error("This song has no folder yet: run the migration first (pnpm songs:migrate).");
+  const bad = files.find((f) => !REEL_FILE.test(f.name));
+  if (bad) throw new Error(`A Reel must be an MP4 or MOV video (got ${bad.name}).`);
+  const dir = path.join(paths.root, REELS_DIR);
+  mkdirSync(dir, { recursive: true });
+  return files.map((f) => {
+    const target = path.join(dir, uniqueFileName(dir, path.basename(f.name)));
+    copyFileSync(f.file, target);
+    return rel(ws, target);
+  });
+}
+
+// Remove (Canvas or a Reel): the file moves to .studio\replaced\ (Assets → Replaced files restores it), never deleted.
+export function removeSongVideo(ws: Workspace, projectId: string, what: "canvas" | "reel", name = ""): string {
+  const paths = songPathsById(ws, projectId);
+  if (paths.legacy) throw new Error("This song has no folder yet.");
+  if (what === "reel" && (path.basename(name) !== name || !songReels(paths.root).includes(name))) throw new Error(`There is no Reel "${name}" in this song.`);
+  const file = what === "canvas" ? path.join(paths.root, CANVAS_FILE) : path.join(paths.root, REELS_DIR, name);
+  if (!existsSync(file)) throw new Error(what === "canvas" ? "This song has no Canvas." : `There is no Reel "${name}" in this song.`);
+  return path.basename(keepReplaced(paths.root, file, false, what));
+}
 
 export function checkAsset(kind: AssetKind, file: string, name: string): string | null {
   const ext = path.extname(name).toLowerCase();
@@ -385,6 +424,7 @@ export function checkAsset(kind: AssetKind, file: string, name: string): string 
   // A stem may come without its extension ("Love Is A Good Thing Lead Vocal"): a WAV by its content is fine.
   if (kind === "vocals" && !(ext === ".wav" || (!ext && isWavFile(file)))) return `The vocal stem must be a WAV file (got ${name}).`;
   if (kind === "backingVocals" && !(ext === ".wav" || (!ext && isWavFile(file)))) return `The backing vocals must be a WAV file (got ${name}).`;
+  if (kind === "canvas" && ext !== ".mp4") return `The Spotify Canvas must be an MP4 video (got ${name}).`;
   if (kind === "cover" && ![".jpg", ".jpeg", ".png", ".webp"].includes(ext)) return `The cover must be a JPG, PNG or WEBP picture (got ${name}).`;
   if (kind === "hints") {
     if (ext !== ".lrc") return `The hints must be an .lrc file of tapped times (got ${name}).`;
@@ -401,6 +441,15 @@ export async function replaceAsset(ws: Workspace, projectId: string, kind: Asset
   if (paths.legacy) throw new Error("This song has no folder yet: run the migration first (pnpm songs:migrate).");
   if (kind === "lyrics") return storeLyricsTxt(ws, projectId, file, name);
   if (kind === "cover") return storeCover(ws, projectId, file);
+  if (kind === "canvas") {
+    // Copied in as canvas.mp4 (the source stays where it is); the one there before goes to Replaced files.
+    const info = await probeMedia(file).catch(() => null);
+    if (!info?.hasVideo) throw new Error(`No video found in ${name}.`);
+    const target = path.join(paths.root, CANVAS_FILE);
+    if (existsSync(target)) keepReplaced(paths.root, target);
+    copyFileSync(file, target);
+    return rel(ws, target);
+  }
   if (kind === "vocals") return (await storeVocalStem(ws, projectId, file, name)).stored;
   if (kind === "backingVocals") {
     // Kept with the song for reference only: never used for timing, never in any video.

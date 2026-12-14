@@ -24,6 +24,7 @@ type View = {
   siteUrl: string;
   pageUrl: string;
   repo: string;
+  canvas?: string | null; // the Canvas Publish sends (workspace-relative)
   checklist: CheckItem[];
   canPublish: boolean;
   story: string;
@@ -205,6 +206,12 @@ export function PublishStage({ projectId }: { projectId: string }) {
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className={cn(!i.done && level === "required" && "text-amber-100")}>{i.label}</span>
                     {!i.done ? <span className="text-muted-foreground text-xs">{i.hint}</span> : null}
+                    {i.id === "video" && view.canvas ? (
+                      <span className="mt-1 flex items-center gap-2">
+                        <video data-publish-canvas src={`/api/files/${view.canvas.split("/").map(encodeURIComponent).join("/")}`} autoPlay loop muted playsInline className="h-20 w-[2.8rem] rounded bg-black object-cover" />
+                        <span className="text-muted-foreground text-xs">The Canvas Publish sends as the page&apos;s moving background</span>
+                      </span>
+                    ) : null}
                   </span>
                   {!i.done && i.tab ? (
                     <Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => goTo(i.tab!)} data-check-fix={i.id}>
