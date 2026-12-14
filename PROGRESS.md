@@ -4,6 +4,11 @@
 
 _The most recent steps (keep about 5). Everything earlier, in full: docs/history.md._
 
+### YouTube: the thumbnail keeps the logo when the video has none ✅ (to verify on the PC)
+Paul, 14 Dec 2026: new emblem set as the channel's YouTube watermark, so his brand.json now has logo.platforms []
+(no burned-in logo in new videos, no double logo). The 1280x720 thumbnail keeps the emblem (workspace\brand\logo.png,
+the old one kept as logo-previous.png).
+
 ### Publish: "saved, waiting for Publish" in Ready for the website ✅ (to verify on the PC)
 Paul, 13 Dec 2026 (Love Is A Good Thing: YouTube link saved, still open on the live list): a link, release date or track
 number the app has but the live page does not shows "Saved here, not on the website yet: click Publish" (upload icon),

@@ -2120,7 +2120,8 @@ async function makePlatform(shared: Shared, basePreset: PlatformPreset, position
             font: { family: titleFont.family, weight: titleFont.weight, letterSpacing: titleFont.letterSpacing ?? 0.18 },
             colour: sh.brand.brand.accentColour,
             fonts: fontFileRefs(resolveFace(sh.catalog, titleFont.family, titleFont.weight)),
-            logo: props.logo ? { src: props.logo.src, position: sh.brand.brand.logo.youtube, width: Math.round(sh.brand.brand.logo.size * 1280) } : null,
+            // The thumbnail keeps the logo even when the video has none (14 Dec 2026: the channel's watermark replaces it in the video).
+            logo: sh.logo ? { src: storedPath(ws, sh.logo.file), position: sh.brand.brand.logo.youtube, width: Math.round(sh.brand.brand.logo.size * 1280) } : null,
           },
           media,
           outFile: result.thumbnailFile,
