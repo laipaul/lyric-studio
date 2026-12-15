@@ -33,6 +33,23 @@ export function analyzeSong(song: string, options: { downbeatOffset?: number; bp
   return JSON.parse(run.stdout) as Analysis;
 }
 
+// The same, without holding the studio while it runs (the bouquet clips after Publish, 15 Dec 2026).
+export function analyzeSongAsync(song: string, options: { downbeatOffset?: number; bpm?: number } = {}): Promise<Analysis> {
+  if (!existsSync(song)) return Promise.reject(new Error(`Song not found: ${song}`));
+  const args = [path.join(REPO_ROOT, "services/audio/scripts/analyze.mjs"), song, "--json"];
+  if (options.downbeatOffset !== undefined) args.push("--downbeat-offset", String(options.downbeatOffset));
+  if (options.bpm !== undefined) args.push("--bpm", String(options.bpm));
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, args, { cwd: REPO_ROOT, windowsHide: true });
+    let out = "";
+    let err = "";
+    child.stdout.on("data", (d: Buffer) => (out += d.toString()));
+    child.stderr.on("data", (d: Buffer) => (err += d.toString()));
+    child.on("error", reject);
+    child.on("exit", (code) => (code === 0 ? resolve(JSON.parse(out) as Analysis) : reject(new Error(`The audio analysis failed: ${err.trim().split("\n").pop() ?? code}`))));
+  });
+}
+
 export type TempoCheck = { bpm: number; downbeat_confidence: number; candidates: { bpm: number; strength: number; ratio: string | null }[] };
 
 // The detected tempo and the likeliest other tempi (ratio "x2/3": a 3:2 error), as "pnpm tempo:check"

@@ -19,7 +19,7 @@ import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 
-import { absPath, ffmpegBin, project as projectTable, type Workspace } from "@lyric/db";
+import { absPath, ffmpegBin, openWorkspace, project as projectTable, type Workspace } from "@lyric/db";
 import { eq } from "drizzle-orm";
 
 import { describeChanges, liveChecklist, missingRequired, movingCoverOf, type MovingCover, noLastSent, planSiteSong, previewPlan, publishChecklist, siteJson, slugify, type CheckItem, type LiveItem, type LiveSiteSong, type Conflict, type LastSent, type MediaFile, type MediaJob, type SiteSong, type SongForSite } from "../website";
@@ -286,6 +286,19 @@ export async function publishToWebsite(ws: Workspace, projectId: string, choice:
       const commitUrl = commit.html_url ?? `https://github.com/${cfg.repo}/commit/${commit.sha}`;
       const summary = `Sent ${what}${kept.length ? `; kept the website's own ${kept.join(", ")}` : ""}. It goes live once the website is built (usually 1 to 3 minutes).`;
       writeWebsiteFile(ws, projectId, { sent: plan.sent, last: { at: (deps.now?.() ?? new Date()).toISOString(), summary, commitUrl, pageUrl } });
+      // Bouquet clips (15 Dec 2026): the song's bouquet lines get their beat-cut clips, in the background (its own
+      // commit; a song without bouquet lines: nothing). Not in tests (they pass their own fetch).
+      if (!deps.fetch) {
+        const dir = ws.dir;
+        void import("./bouquet-clips").then(async (m) => {
+          const own = openWorkspace(dir);
+          try {
+            await m.makeBouquetClips(own, [plan.slug]);
+          } finally {
+            own.close();
+          }
+        }).catch((e: unknown) => console.warn(`Bouquet clips for ${plan.slug} were not made: ${(e as Error).message}`));
+      }
       return { status: "published", slug: plan.slug, changes: plan.changes, kept, summary, pageUrl, commitUrl };
     }
   } finally {

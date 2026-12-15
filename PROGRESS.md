@@ -4,6 +4,14 @@
 
 _The most recent steps (keep about 5). Everything earlier, in full: docs/history.md._
 
+### Bouquet clips ✅ (to verify on the PC)
+Paul, 15 Dec 2026: "i agree go" (the bouquet plan, step 2). For every bouquet line of a website song page, a short MP3
+of the song cut on the beat around that line (start on a bar where nobody sings yet, about 3.5 s before; end two bars
+after the phrase, faded; 30 s at most), so the person receiving the bouquet hears the line sung. Written to the site
+in one commit: public/media/clips/<slug>-<sha1 of the lines, 8>.mp3 and lyricOptions[i].clip {src, from, to} (seconds
+of the song, the .lrc timebase). `pnpm bouquet-clips [slugs] [--branch b] [--dry]`; Publish runs it for the song in
+the background. Lines not found in the timed lyrics are listed, not cut. (packages/video/src/node/bouquet-clips.ts)
+
 ### Hide from website / Show on website ✅ (to verify on the PC)
 Paul, 15 Dec 2026: "then I need a button on Lyric Studio to do that" (after taking Echoes Of Broken Hearts, 10 Shades Of
 Love and their songs off the site). Publish tab: Hide from website / Show on website; the Library's EP checklist: Hide EP
