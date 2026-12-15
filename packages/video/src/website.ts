@@ -208,6 +208,22 @@ function liveItems(site: LiveSiteSong | null, release: { layers?: unknown } | nu
   return items;
 }
 
+// The moving cover a song's page shows (15 Dec 2026, Paul: "so I can't see the hero in Lyric Studio?" → a view-only
+// preview in Publish): the song's own layers, else its release's, as full addresses on the website. null: a flat cover.
+export type MovingCover = { back: string; middle?: string; front: string; scene?: string; titleFront?: boolean; title: string; from: "song" | "release" };
+export function movingCoverOf(site: Record<string, unknown> | null, release: { layers?: unknown } | null, siteUrl: string, songTitle: string): MovingCover | null {
+  const own = site?.layers && typeof site.layers === "object" ? (site.layers as Record<string, unknown>) : null;
+  const rel = release?.layers && typeof release.layers === "object" ? (release.layers as Record<string, unknown>) : null;
+  const L = own && own.back && own.front ? own : rel && rel.back && rel.front ? rel : null;
+  if (!L) return null;
+  const url = (v: unknown) => (typeof v === "string" && v.trim() ? (/^https?:\/\//.test(v) ? v : `${siteUrl.replace(/\/$/, "")}/${v.replace(/^\//, "")}`) : undefined);
+  return {
+    back: url(L.back)!, middle: url(L.middle), front: url(L.front)!,
+    scene: typeof L.scene === "string" ? L.scene : undefined, titleFront: L.titleFront === true,
+    title: songTitle, from: L === own ? "song" : "release",
+  };
+}
+
 // ---- the site's page --------------------------------------------------------------------------------------------
 
 export function newSiteSong(title: string, slug: string, artist: string): SiteSong {

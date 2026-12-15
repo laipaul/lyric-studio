@@ -13,7 +13,7 @@ import { addSongReels, removeSongVideo, replaceAsset, songAssets } from "../src/
 import { restoreReplacedFile, songReplacedFiles } from "../src/node/replaced-files";
 import { askJenStory, importStories, saveEpStory, saveSongStory, sendStories, storiesPage } from "../src/node/stories";
 import { publishToWebsite, publishStatus, setWebsiteTexts, songForSite, websiteView } from "../src/node/website";
-import { convertLyrics, describeChanges, liveChecklist, missingRequired, previewPlan, noLastSent, planSiteSong, publishChecklist, slugify, type SiteSong } from "../src/website";
+import { convertLyrics, describeChanges, liveChecklist, missingRequired, movingCoverOf, previewPlan, noLastSent, planSiteSong, publishChecklist, slugify, type SiteSong } from "../src/website";
 import { makeSong } from "./media-helpers";
 
 const M = (path: string, hash = "h1") => ({ path, hash });
@@ -376,6 +376,13 @@ describe("Ready for the website (the live page's checklist)", () => {
   it("lists what the page misses: no preview, a playlist link, a Reel without its link, a draft story, no track", () => {
     const site = { ...full, preview: "", syncedLyrics: "", links: { ...full.links, spotify: "https://open.spotify.com/playlist/xyz" }, reels: [{ url: "" }], storyStatus: "draft", track: 0, lyricOptions: [] };
     expect(ids(liveChecklist(site, null))).toEqual(["preview", "syncedLyrics", "movingCover", "spotify", "reels", "story", "bouquet", "track"]);
+  });
+  it("the moving cover: the song's own layers, else its release's, as addresses on the website (15 Dec 2026)", () => {
+    const rel = { layers: { back: "/media/layers/ep/sky.webp", front: "/media/layers/ep/sofa.webp", scene: "landscape", titleFront: true } };
+    expect(movingCoverOf({ title: "A" }, rel, "https://site.com/", "A")).toEqual({ back: "https://site.com/media/layers/ep/sky.webp", middle: undefined, front: "https://site.com/media/layers/ep/sofa.webp", scene: "landscape", titleFront: true, title: "A", from: "release" });
+    expect(movingCoverOf({ layers: { back: "/b.webp", front: "/f.webp" } }, rel, "https://site.com", "A")?.from).toBe("song");
+    expect(movingCoverOf({ title: "A" }, null, "https://site.com", "A")).toBeNull();
+    expect(movingCoverOf(null, { layers: { back: "/b.webp" } }, "https://site.com", "A")).toBeNull(); // no front: a flat cover
   });
   it("the cover counts as the hero; a song outside an EP needs no track; no page at all says so", () => {
     const solo = { ...full, release: "", track: undefined };

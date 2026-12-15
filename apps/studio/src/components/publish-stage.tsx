@@ -10,7 +10,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import type { CheckItem, Conflict, LiveItem } from "@lyric/video/website";
+import type { CheckItem, Conflict, LiveItem, MovingCover } from "@lyric/video/website";
 
 import { useGoToTab } from "@/components/song-stages";
 import { Button } from "@/components/ui/button";
@@ -240,7 +240,59 @@ export function PublishStage({ projectId }: { projectId: string }) {
 // Ready for the website (12 Dec 2026, Paul): what the LIVE page has, read from the site's repo when Publish opens
 // (and again after a publish), so nothing is forgotten: preview, lyrics that light up, hero, real links, Reels'
 // links, the story reviewed, bouquet lines, release date and track, a video.
-type Live = { status: "checked"; pageUrl: string; items: LiveItem[]; missing: number } | { status: "no-token" | "other-artist" };
+type Live = { status: "checked"; pageUrl: string; items: LiveItem[]; missing: number; movingCover?: MovingCover | null } | { status: "no-token" | "other-artist" };
+
+// The moving cover, as the website shows it (15 Dec 2026, Paul: "so I can't see the hero in Lyric Studio?"): view only.
+// The layers come from the website (the song's own, else its EP's, also before the EP page is online) and drift apart
+// like on the page: by themselves, slowly, and with the pointer when you hover (top to bottom = scrolling down).
+function MovingCoverPreview({ cover }: { cover: MovingCover }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [p, setP] = useState(0);
+  const hover = useRef(false);
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let raf = 0;
+    const t0 = performance.now();
+    const tick = (t: number) => {
+      if (!hover.current) setP((1 - Math.cos(((t - t0) / 7000) * 2 * Math.PI)) / 2);
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+  // How far each layer moves (share of the box) as the page scrolls: the same depths as the site's hero.
+  const depth = { back: 0.16, title: 0.3, middle: cover.scene === "landscape" ? 0.07 : 0.03, front: cover.scene === "face" ? 0.03 : 0 };
+  const layer = (src: string | undefined, d: number, key: string) =>
+    src ? (
+      // eslint-disable-next-line @next/next/no-img-element -- the website's own layer
+      <img key={key} src={src} alt="" data-moving-layer={key} className="absolute inset-0 size-full object-cover" style={{ transform: `translateY(${(-p * d * 100).toFixed(2)}%) scale(1.12)` }} />
+    ) : null;
+  const title = (
+    <p key="title" className="absolute inset-x-2 top-[14%] text-center font-serif text-xl leading-tight text-white italic drop-shadow-[0_2px_8px_rgba(0,0,0,0.6)]" style={{ transform: `translateY(${(-p * depth.title * 100).toFixed(2)}%)` }}>
+      {cover.title}
+    </p>
+  );
+  return (
+    <div
+      ref={box}
+      data-moving-cover={cover.from}
+      title={cover.from === "release" ? "The EP's moving cover, shared by its songs" : "This song's own moving cover"}
+      className="relative aspect-[4/5] w-44 shrink-0 overflow-hidden rounded-lg border bg-black"
+      onMouseEnter={() => (hover.current = true)}
+      onMouseLeave={() => (hover.current = false)}
+      onMouseMove={(e) => {
+        const r = box.current?.getBoundingClientRect();
+        if (r) setP(Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)));
+      }}
+    >
+      {layer(cover.back, depth.back, "back")}
+      {cover.titleFront ? null : title}
+      {layer(cover.middle, depth.middle, "middle")}
+      {layer(cover.front, depth.front, "front")}
+      {cover.titleFront ? title : null}
+    </div>
+  );
+}
 function LiveChecklist({ projectId, published }: { projectId: string; published: string | null }) {
   const goTo = useGoToTab();
   const [live, setLive] = useState<Live | null>(null);
@@ -299,7 +351,14 @@ function LiveChecklist({ projectId, published }: { projectId: string; published:
         </Button>
       </div>
       {error ? <p className="text-xs text-red-300">{error}</p> : null}
-      <ul className="grid gap-x-6 gap-y-2 md:grid-cols-2">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+      {live?.status === "checked" && live.movingCover ? (
+        <figure className="flex flex-col gap-1">
+          <MovingCoverPreview cover={live.movingCover} />
+          <figcaption className="text-muted-foreground w-44 text-xs">Moving cover{live.movingCover.from === "release" ? " (the EP's)" : ""}: hover to scroll it</figcaption>
+        </figure>
+      ) : null}
+      <ul className="grid flex-1 gap-x-6 gap-y-2 md:grid-cols-2">
         {items.map((i) => (
           <li key={i.id} data-live={i.id} data-done={i.done} className="flex items-start gap-2 text-sm">
             {i.done ? (
@@ -327,6 +386,7 @@ function LiveChecklist({ projectId, published }: { projectId: string; published:
           </li>
         ))}
       </ul>
+      </div>
     </section>
   );
 }

@@ -22,7 +22,7 @@ import { promisify } from "node:util";
 import { absPath, ffmpegBin, project as projectTable, type Workspace } from "@lyric/db";
 import { eq } from "drizzle-orm";
 
-import { describeChanges, liveChecklist, missingRequired, noLastSent, planSiteSong, previewPlan, publishChecklist, siteJson, slugify, type CheckItem, type LiveItem, type LiveSiteSong, type Conflict, type LastSent, type MediaFile, type MediaJob, type SiteSong, type SongForSite } from "../website";
+import { describeChanges, liveChecklist, missingRequired, movingCoverOf, type MovingCover, noLastSent, planSiteSong, previewPlan, publishChecklist, siteJson, slugify, type CheckItem, type LiveItem, type LiveSiteSong, type Conflict, type LastSent, type MediaFile, type MediaJob, type SiteSong, type SongForSite } from "../website";
 import { songRuns, type VideoInfo } from "./exports";
 import { storedLineWords } from "./lyrics-view";
 import { readRecipe } from "./recipe";
@@ -340,7 +340,7 @@ export function onWebsite(ws: Workspace, songs: readonly { id: string; title: st
 // ---- Ready for the website: the live page's checklist (12 Dec 2026) --------------------------------------------
 // Reads the site's own copy of the song and of its release from GitHub (read only, the same token), so Publish can
 // tick what the live page has. Nothing is written anywhere.
-export type LiveCheck = { status: "checked"; pageUrl: string; items: LiveItem[]; missing: number } | { status: "no-token" | "other-artist" };
+export type LiveCheck = { status: "checked"; pageUrl: string; items: LiveItem[]; missing: number; movingCover: MovingCover | null } | { status: "no-token" | "other-artist" };
 
 export async function checkLivePage(ws: Workspace, projectId: string, deps: { fetch?: Fetch; env?: NodeJS.ProcessEnv } = {}): Promise<LiveCheck> {
   const cfg = websiteConfig(deps.env);
@@ -358,10 +358,23 @@ export async function checkLivePage(ws: Workspace, projectId: string, deps: { fe
     }
   };
   const site = await read<LiveSiteSong>(`content/songs/${song.slug}.json`);
-  const relName = typeof site?.release === "string" ? site.release.trim() : "";
-  const release = relName ? await read<{ layers?: unknown }>(`content/releases/${slugify(relName)}.json`) : null;
+  // The release: the page's own, else the song's EP in the app (its EP page may exist before the song's page does).
+  const relName = (typeof site?.release === "string" ? site.release.trim() : "") || (song.ep ?? "").trim();
+  // The site joins a song to its release by the release's "match" (e.g. "Perfect Day (The Wedding EP)" is perfect-day.json).
+  type Rel = { layers?: unknown; match?: string; title?: string };
+  const fits = (r: Rel | null) => !!r && (r.match ?? r.title ?? "").trim().toLowerCase() === relName.toLowerCase();
+  let release = relName ? await read<Rel>(`content/releases/${slugify(relName)}.json`) : null;
+  if (relName && !fits(release)) {
+    const list = await gh.call<{ name: string; path: string }[]>("GET", `/contents/content/releases?ref=${encodeURIComponent(cfg.branch)}`).catch(() => []);
+    let found: Rel | null = null;
+    for (const f of list.filter((x) => x.name.endsWith(".json"))) {
+      const r = await read<Rel>(f.path);
+      if (fits(r)) { found = r; break; }
+    }
+    release = found ?? release;
+  }
   const items = liveChecklist(site, release, song);
-  return { status: "checked", pageUrl: `${cfg.url}/songs/${song.slug}/`, items, missing: items.filter((i) => !i.done).length };
+  return { status: "checked", pageUrl: `${cfg.url}/songs/${song.slug}/`, items, missing: items.filter((i) => !i.done).length, movingCover: movingCoverOf(site, release, cfg.url, song.title) };
 }
 
 // ---- what Publish shows (local only: no network) --------------------------------------------------------------
