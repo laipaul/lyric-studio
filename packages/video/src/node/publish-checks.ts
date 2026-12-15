@@ -9,7 +9,7 @@ import { liveChecklist, missingRequired, nextSteps, publishChecklist, type Check
 import { githubSite } from "./bouquets";
 import { lyricsTimed, readWebsiteFile, songForSite, websiteConfig, type LyricsTimed } from "./website";
 
-export type SongChecks = { id: string; title: string; ep: string | null; track: number | null; live: boolean; missing: CheckItem[]; reminders: number; steps: NextStep[] }; // missing: what blocks Publish
+export type SongChecks = { id: string; title: string; ep: string | null; track: number | null; live: boolean; hidden: boolean; missing: CheckItem[]; reminders: number; steps: NextStep[] }; // missing: what blocks Publish; hidden: the site has the page with published:false (Hide from website)
 
 const inBatches = async <T, R>(list: T[], n: number, fn: (x: T) => Promise<R>): Promise<R[]> => {
   const out: R[] = [];
@@ -34,9 +34,12 @@ export async function publishChecks(ws: Workspace, deps: { fetch?: typeof fetch;
     const checklist = publishChecklist(song);
     const file = `content/songs/${plain.slug}.json`;
     let live: ReturnType<typeof liveChecklist> | null = null;
+    let hidden = false;
     if (site && onSite) {
       const raw = onSite.has(file) ? await site.read(file).catch(() => null) : null;
-      live = liveChecklist(raw ? (JSON.parse(raw.toString("utf8")) as LiveSiteSong) : null, null, song);
+      const json = raw ? (JSON.parse(raw.toString("utf8")) as LiveSiteSong) : null;
+      hidden = !!json && (json as { published?: unknown }).published === false;
+      live = liveChecklist(json, null, song);
     }
     const steps = nextSteps(checklist, live, !!readWebsiteFile(ws, p.id).last);
     const pageLive = !!live?.find((i) => i.id === "page" && i.done);
@@ -46,6 +49,7 @@ export async function publishChecks(ws: Workspace, deps: { fetch?: typeof fetch;
       ep: song.ep ?? null,
       track: Number(song.track) > 0 ? Number(song.track) : null,
       live: pageLive,
+      hidden,
       missing: missingRequired(checklist),
       reminders: steps.filter((s) => !s.blocks && !s.done).length,
       steps,

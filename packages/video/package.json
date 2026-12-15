@@ -85,6 +85,7 @@
     "./website-node": "./src/node/website.ts",
     "./publish-checks": "./src/node/publish-checks.ts",
     "./site-live": "./src/node/site-live.ts",
+    "./site-visibility": "./src/node/site-visibility.ts",
     "./stories": "./src/stories.ts",
     "./stories-node": "./src/node/stories.ts",
     "./captions": "./src/node/captions.ts",

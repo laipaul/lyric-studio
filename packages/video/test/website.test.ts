@@ -52,6 +52,10 @@ describe("the site's song (pure)", () => {
     expect(missingRequired(publishChecklist({ ...base, lyricsSynced: true }))).toEqual([]);
     expect(after.filter((s) => !s.done).map((s) => s.id)).toEqual(["vocalStem", "youtube"]);
   });
+  it("Publish keeps a hidden page hidden (Hide from website, 15 Dec 2026)", () => {
+    expect(planSiteSong({ title: "A", artist: "Life Lyrics", story: "New" }, { title: "A", slug: "a", published: false }, () => true).song.published).toBe(false);
+  });
+
   it("never sends the story (Stories does)", () => {
     const plan = planSiteSong({ title: "A", artist: "Life Lyrics", story: "From Publish" }, { title: "A", slug: "a", story: "" }, () => true);
     expect(plan.song.story).toBe("");

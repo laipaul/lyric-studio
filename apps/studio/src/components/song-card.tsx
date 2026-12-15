@@ -9,7 +9,7 @@ import type { RecentSend } from "@lyric/video/website-node";
 import { CHIP_TITLE, chipCount, chipState, songSummary, type ChipState } from "@lyric/video/library-status";
 
 import { useGoingLive } from "@/components/going-live";
-import { ChecklistIcon } from "@/components/publish-checks";
+import { ChecklistIcon, useSongChecks } from "@/components/publish-checks";
 import { SongStyleBadge } from "@/components/song-style";
 import { StatusBadge } from "@/components/status-badge";
 import { api } from "@/lib/api";
@@ -44,6 +44,7 @@ export function cardPlatforms(song: Song) {
 export function SongCard({ song, website, sent }: { song: Song; website?: string | null; sent?: RecentSend }) {
   // 15 Dec 2026, Paul ("it says green after seconds"): sent in the last half hour, the chip waits for the live site.
   const going = useGoingLive(sent?.commitUrl, sent?.at, sent?.pageUrl).state;
+  const hidden = !!useSongChecks(song.id)?.hidden;
   const length = minutes(song.durationMs);
   const platforms = cardPlatforms(song);
   const summary = songSummary(platforms.map((p) => p.state));
@@ -173,8 +174,12 @@ export function SongCard({ song, website, sent }: { song: Song; website?: string
             );
           })}
           {website !== undefined ? (
-            <li data-website={going === "pending" ? "going-live" : going === "failed" ? "not-updated" : website ? "published" : "none"}>
-              {going === "pending" || going === "failed" ? (
+            <li data-website={hidden ? "hidden" : going === "pending" ? "going-live" : going === "failed" ? "not-updated" : website ? "published" : "none"}>
+              {hidden ? (
+                <Link href={`/songs/${song.id}?tab=publish`} title="Hidden from the website: Show on website in Publish brings it back" className={cn("flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] whitespace-nowrap", CHIP_STYLE.none)}>
+                  <Globe className="size-3" /> Hidden
+                </Link>
+              ) : going === "pending" || going === "failed" ? (
                 <Link href={`/songs/${song.id}?tab=publish`} title={going === "pending" ? "Sent: the website is being built (usually 1 to 3 minutes)" : "The website didn't update: the build failed or has not finished. Open Publish"} className={cn("flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] whitespace-nowrap", going === "pending" ? "border-amber-400/40 text-amber-200" : "border-red-400/40 text-red-200")}>
                   <Globe className="size-3" /> {going === "pending" ? "Going live…" : "Website ✗"}
                 </Link>

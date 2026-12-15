@@ -13,6 +13,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { nextSteps, type CheckItem, type Conflict, type LiveItem, type MovingCover, type NextStep } from "@lyric/video/website";
 
 import { GoingLive } from "@/components/going-live";
+import { SiteVisibilityButton } from "@/components/site-visibility";
 import { useGoToTab } from "@/components/song-stages";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -133,6 +134,7 @@ export function PublishStage({ projectId }: { projectId: string }) {
         <a href={view.pageUrl} target="_blank" rel="noreferrer" className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-xs underline" data-publish-page>
           The page <ExternalLink className="size-3" />
         </a>
+        <SiteVisibilityButton songId={projectId} />
         <Button onClick={() => (view.canPublish ? publish(false) : setBlocked(true))} disabled={busy || !view.ready} data-publish-button>
           {busy ? <Loader2 className="animate-spin" /> : <Upload />} {busy ? "Publishing…" : "Publish"}
         </Button>

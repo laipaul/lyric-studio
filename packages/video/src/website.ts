@@ -229,7 +229,7 @@ function liveItems(site: LiveSiteSong | null, release: { layers?: unknown } | nu
   const hero = filled(site.layers) || filled(release?.layers);
   const video = filled(site.youtubeThumb) || filled(site.motion) || reels.length > 0 || isUrl(links.youtube, /youtu\.?be/);
   const items: LiveItem[] = [
-    { id: "page", label: "The song's page is on the website", done: site.published !== false, hint: "It is hidden: tick Published in the website's admin.", tab: null },
+    { id: "page", label: "The song's page is on the website", done: site.published !== false, hint: "It is hidden from the website: Show on website (Publish tab) brings it back.", tab: null },
     { id: "preview", label: "30-second preview", done: filled(site.preview), hint: "Publish makes it from the song (just before the first chorus) once the lyrics are timed in Prepare → Lyrics Sync: press Publish again.", tab: "lyrics" },
     { id: "syncedLyrics", label: "Lyrics that light up as they are sung", done: filled(site.syncedLyrics), hint: "Publish sends them with the preview once the lyrics are timed in Prepare → Lyrics Sync: press Publish again.", tab: "lyrics" },
     { id: "hero", label: "Hero picture", done: hero || filled(site.cover), hint: "Add the cover in Prepare → Assets.", tab: "assets" },

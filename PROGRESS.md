@@ -4,6 +4,14 @@
 
 _The most recent steps (keep about 5). Everything earlier, in full: docs/history.md._
 
+### Hide from website / Show on website ✅ (to verify on the PC)
+Paul, 15 Dec 2026: "then I need a button on Lyric Studio to do that" (after taking Echoes Of Broken Hearts, 10 Shades Of
+Love and their songs off the site). Publish tab: Hide from website / Show on website; the Library's EP checklist: Hide EP
+from website / Show EP (the EP's page and all its songs, one commit). Asks first, listing the pages; only "published"
+changes, nothing is deleted; "Going live…" afterwards. Hidden songs: grey "Hidden" Website chip, "Hidden from website" in
+the checklist. Publish, Stories and Compilations already keep a hidden page hidden (they start from the site's file).
+(packages/video/src/node/site-visibility.ts, /api/site-visibility, components/site-visibility.tsx)
+
 ### Library: an EP's songs stay together in track order (Release date sort) ✅ (to verify on the PC)
 Paul, 15 Dec 2026: "the order of the Almost Memories is wrong". Its singles came out week by week, so sorting each song by its
 own date showed the EP backwards (4, 5, 6, 3, 2, 1). Now the songs of one EP stay together in track order, placed by the

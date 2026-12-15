@@ -320,7 +320,7 @@ export async function sendCompilation(ws: Workspace, name: string, o: { preview?
   await gh.call("PATCH", `/git/refs/heads/${encodeURIComponent(cfg.branch)}`, { sha: commit.sha, force: false });
   const commitUrl = commit.html_url ?? `https://github.com/${cfg.repo}/commit/${commit.sha}`;
   const hidden = existing && existing.published === false ? " It is still hidden on the website (switch it on in the website's admin)." : "";
-  const summary = `Sent “${r.name}” (${tracks.length} songs${sendCover ? ", the cover" : ""}). Live on the website in about a minute.${hidden}${notOn}`;
+  const summary = `Sent “${r.name}” (${tracks.length} songs${sendCover ? ", the cover" : ""}). It goes live once the website is built (usually 1 to 3 minutes).${hidden}${notOn}`;
   write(ws, { ...r, website: { slug, coverHash: coverHash ?? r.website?.coverHash, at: (deps.now?.() ?? new Date()).toISOString(), commitUrl, pageUrl } });
   return { ...out, status: "sent", summary, commitUrl };
 }

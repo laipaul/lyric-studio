@@ -13,11 +13,15 @@ import type { SongChecks } from "@lyric/video/publish-checks";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { SiteVisibilityButton } from "@/components/site-visibility";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 type Checks = { songs: Record<string, SongChecks> | null; error: string | null };
 const Ctx = createContext<Checks>({ songs: null, error: null });
+
+// One song's checks (undefined while reading), for the card's Website chip.
+export const useSongChecks = (id: string): SongChecks | undefined => useContext(Ctx).songs?.[id];
 
 export function PublishChecksProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<Checks>({ songs: null, error: null });
@@ -42,7 +46,7 @@ export function PublishChecksProvider({ children }: { children: React.ReactNode 
 
 const where = (id: string, s: { tab: string | null; href?: string }) => (s.tab ? `/songs/${id}?tab=${s.tab}` : s.href ?? `/songs/${id}?tab=publish`);
 const summary = (c: SongChecks) =>
-  c.missing.length ? `${c.missing.length} needed before Publish` : c.live ? (c.reminders ? `On the website · ${c.reminders} reminder${c.reminders === 1 ? "" : "s"}` : "On the website · all done") : "Ready to publish";
+  c.hidden ? "Hidden from website" : c.missing.length ? `${c.missing.length} needed before Publish` : c.live ? (c.reminders ? `On the website · ${c.reminders} reminder${c.reminders === 1 ? "" : "s"}` : "On the website · all done") : "Ready to publish";
 
 function SongChecklist({ c }: { c: SongChecks }) {
   return (
@@ -85,13 +89,13 @@ function Row({ n, label, hint, done, amber, href, data }: { n?: number; label: s
   );
 }
 
-// The card's icon (data-checklist=loading | blocked | ready).
+// The card's icon (data-checklist=loading | hidden | blocked | ready).
 export function ChecklistIcon({ songId, title }: { songId: string; title: string }) {
   const { songs } = useContext(Ctx);
   const [open, setOpen] = useState(false);
   const c = songs?.[songId];
   if (songs && !c) return null;
-  const state = !c ? "loading" : c.missing.length ? "blocked" : "ready";
+  const state = !c ? "loading" : c.hidden ? "hidden" : c.missing.length ? "blocked" : "ready";
   return (
     <>
       <button
@@ -106,7 +110,7 @@ export function ChecklistIcon({ songId, title }: { songId: string; title: string
         )}
       >
         {state === "loading" ? <Loader2 className="size-3 animate-spin" /> : <ListChecks className="size-3" />}
-        Checklist{c?.missing.length ? <span className="font-medium tabular-nums">{c.missing.length}</span> : c ? <span className="font-medium">✓</span> : null}
+        Checklist{state === "hidden" ? null : c?.missing.length ? <span className="font-medium tabular-nums">{c.missing.length}</span> : c ? <span className="font-medium">✓</span> : null}
       </button>
       {c ? (
         <Dialog open={open} onOpenChange={setOpen}>
@@ -152,6 +156,8 @@ export function EpChecklistButton({ ep }: { ep: string }) {
               </Button>
             </div>
           ) : (
+            <>
+            <SiteVisibilityButton ep={ep} className="self-start" />
             <ul className="flex flex-col gap-1" data-ep-songs>
               {list.map((s) => (
                 <li key={s.id}>
@@ -161,7 +167,7 @@ export function EpChecklistButton({ ep }: { ep: string }) {
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span>{s.title}</span>
                       <span className="text-muted-foreground text-xs">
-                        {s.missing.length ? `Needed: ${s.missing.map((i) => i.label).join(", ")}` : summary(s)}
+                        {s.hidden ? "Hidden from website" : s.missing.length ? `Needed: ${s.missing.map((i) => i.label).join(", ")}` : summary(s)}
                       </span>
                     </span>
                     <ChevronRight className="text-muted-foreground mt-0.5 size-4 shrink-0" />
@@ -169,6 +175,7 @@ export function EpChecklistButton({ ep }: { ep: string }) {
                 </li>
               ))}
             </ul>
+            </>
           )}
         </DialogContent>
       </Dialog>
