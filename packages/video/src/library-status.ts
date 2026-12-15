@@ -94,12 +94,22 @@ export const SONG_SORTS: { id: SongSort; label: string }[] = [
   { id: "released", label: "Release date" },
 ];
 
-export function sortSongs<T extends { title: string; createdAt: string; lastRun: string | null; released?: string | null; track?: number | null }>(songs: readonly T[], by: SongSort): T[] {
+export function sortSongs<T extends { title: string; createdAt: string; lastRun: string | null; released?: string | null; track?: number | null; ep?: string | null }>(songs: readonly T[], by: SongSort): T[] {
   const list = [...songs];
   // Release date (9 Dec 2026): newest release first; songs without a date after them, by title. Songs of one
   // release (same date) in track order (12 Dec 2026), songs without a track number after them.
-  if (by === "released")
-    return list.sort((a, b) => (b.released ?? "").localeCompare(a.released ?? "") || (a.track || 999) - (b.track || 999) || a.title.localeCompare(b.title, undefined, { sensitivity: "base", numeric: true }));
+  // 15 Dec 2026, Paul ("the order of the Almost Memories is wrong"): songs of one EP stay together in track order
+  // (its singles came out week by week); the block sits where its newest song would. No EP: as before.
+  if (by === "released") {
+    const epKey = (s: T) => (s.ep ?? "").trim().toLowerCase();
+    const epNewest = new Map<string, string>();
+    for (const s of list) {
+      const k = epKey(s);
+      if (k && (s.released ?? "") > (epNewest.get(k) ?? "")) epNewest.set(k, s.released ?? "");
+    }
+    const dateOf = (s: T) => (epKey(s) ? epNewest.get(epKey(s)) ?? "" : s.released ?? "");
+    return list.sort((a, b) => dateOf(b).localeCompare(dateOf(a)) || epKey(a).localeCompare(epKey(b)) || (a.track || 999) - (b.track || 999) || a.title.localeCompare(b.title, undefined, { sensitivity: "base", numeric: true }));
+  }
   if (by === "title") return list.sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: "base", numeric: true }));
   if (by === "added") return list.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   return list.sort((a, b) => (b.lastRun ?? b.createdAt).localeCompare(a.lastRun ?? a.createdAt));

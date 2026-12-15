@@ -4,6 +4,11 @@
 
 _The most recent steps (keep about 5). Everything earlier, in full: docs/history.md._
 
+### Library: an EP's songs stay together in track order (Release date sort) ✅ (to verify on the PC)
+Paul, 15 Dec 2026: "the order of the Almost Memories is wrong". Its singles came out week by week, so sorting each song by its
+own date showed the EP backwards (4, 5, 6, 3, 2, 1). Now the songs of one EP stay together in track order, placed by the
+EP's newest song; songs without an EP as before (library-status.ts sortSongs).
+
 ### "Going live": green only once the website really has it ✅ (to verify on the PC)
 Paul, 15 Dec 2026: "well at the moment it says green after seconds" (the Cloudflare builds were failing and nothing went
 live). After Publish, Compilations → Send to website and Stories → Send: "Going live…" (amber) until the deployed site
