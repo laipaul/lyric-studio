@@ -41,8 +41,8 @@ export const sungLines = (lines: string) =>
 export const clipHash = (lines: string) => createHash("sha1").update(lines, "utf8").digest("hex").slice(0, 8);
 
 // Where the option is sung: its lines as consecutive lines of the song (the first place they all match); else (an
-// option made of lines from different places, 15 Dec 2026) the same lines in that order within 25 s of singing.
-export const SPAN_MAX_MS = 25_000;
+// option made of lines from different places, 15 Dec 2026) the same lines in that order within 27 s of singing.
+export const SPAN_MAX_MS = 27_000;
 export function findLines(song: readonly ClipLine[], option: readonly string[]): { first: number; last: number; gaps?: boolean } | null {
   const want = option.map(norm);
   if (!want.length) return null;
@@ -190,10 +190,10 @@ export async function makeBouquetClips(ws: Workspace, slugs: readonly string[] =
       }
       let changed = false;
       for (const x of opts) {
-        if (typeof x?.lines !== "string" || !x.lines.trim()) continue;
+        if (typeof x?.lines !== "string" || !x.lines.trim() || x.show === false) continue; // a hidden option: no clip
         const at = findLines(c.lines, sungLines(x.lines));
         if (!at) {
-          rep.skipped.push({ lines: x.lines, why: "these lines are not found in this order in the timed lyrics (within 25 s)" });
+          rep.skipped.push({ lines: x.lines, why: "these lines are not found in this order in the timed lyrics (within 27 s)" });
           continue;
         }
         const cut = planCut(c.lines, at, c.downbeats, c.beats, c.songMs);

@@ -45,7 +45,7 @@ describe("bouquet clips", () => {
     expect(all.toMs - all.fromMs).toBeLessThanOrEqual(30_000);
   });
 
-  it("lines from two places: cut as one span when it is 25 s of singing or less", () => {
+  it("lines from two places: cut as one span when it is 27 s of singing or less", () => {
     expect(findLines(song, ["Through the silence, through the dawn.", "This heart of mine is still your home."])).toEqual({ first: 0, last: 2, gaps: true });
     const far = [...song, { text: "late", startMs: 50_000, sungEndMs: 52_000 }];
     expect(findLines(far, ["Through the silence, through the dawn.", "late"])).toBeNull();
