@@ -26,7 +26,7 @@ import { describeChanges, liveChecklist, missingRequired, noLastSent, planSiteSo
 import { songRuns, type VideoInfo } from "./exports";
 import { storedLineWords } from "./lyrics-view";
 import { readRecipe } from "./recipe";
-import { CANVAS_FILE, songPathsById } from "./song-folder";
+import { CANVAS_FILE, singleCoverFile, songPathsById } from "./song-folder";
 
 const run = promisify(execFile);
 
@@ -134,6 +134,7 @@ export function songForSite(ws: Workspace, projectId: string): SongForSite & { s
     story: texts.story ?? "",
     behindTheScenes: texts.behindTheScenes ?? "",
     cover: media(paths.cover),
+    singleCover: paths.legacy ? null : media(singleCoverFile(paths.root)),
     youtubeThumb: media(rel(yt?.thumbnail)),
     reelCover: media(rel(reel?.cover)),
     canvas: media(ownCanvas) ?? media(rel(canvas?.mp4)),

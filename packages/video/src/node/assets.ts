@@ -18,7 +18,7 @@ import { cardTags } from "./characters/library";
 const labelOf = (edits: ClipEdits, name: string) => Object.entries(edits.clips).find(([n]) => n.toLowerCase() === name.toLowerCase())?.[1].label ?? null;
 import { cachedFileHash, SOURCE_FILE, syncCollection } from "./collection";
 import { keepReplaced, placeRoleFile, storeCover, storeLyricsTxt } from "./project-settings";
-import { CANVAS_FILE, isRemovedSong, isWavFile, moveEntry, REELS_DIR, songPathsById } from "./song-folder";
+import { CANVAS_FILE, isRemovedSong, isWavFile, moveEntry, REELS_DIR, singleCoverFile, songPathsById } from "./song-folder";
 
 // A WAV without its extension keeps its name, with ".wav" added (so every program knows what it is).
 const wavName = (name: string) => (path.extname(name) ? name : `${name}.wav`);
@@ -62,6 +62,7 @@ export type SongAssets = {
   backingVocals: string | null; // the backing vocals (any name; never used for timing)
   canvas?: string | null; // Paul's own Spotify Canvas: <song folder>\canvas.mp4 (Publish sends it as the page's moving background)
   reels?: { name: string; file: string }[]; // his posted Instagram Reels in reels\ (stored only)
+  singleCover?: string | null; // a song released first as a single: its own artwork, single-cover.* (Publish sends it as singleCover)
   // Files put into the song folder by hand that the app could not place: the Assets tab asks "What is this file?" once.
   unassigned: UnassignedFile[];
   clips: ClipAsset[]; // every file of clips\; the Storyboard lists only role "story"
@@ -110,6 +111,8 @@ export async function songAssets(ws: Workspace, projectId: string, options: { ch
     const canvas = path.join(paths.root, CANVAS_FILE);
     out.canvas = existsSync(canvas) ? rel(ws, canvas) : null;
     out.reels = songReels(paths.root).map((name) => ({ name, file: rel(ws, path.join(paths.root, REELS_DIR, name)) }));
+    const single = singleCoverFile(paths.root);
+    out.singleCover = single ? rel(ws, single) : null;
   }
   if (!paths.clips) return out;
   const { hashes: _hashes, ...listed } = await folderClips(ws, paths.clips, songClipsCollection(projectId));
@@ -380,7 +383,7 @@ export function restoreClipTo(ws: Workspace, folder: string, name: string): stri
   return rel(ws, target);
 }
 
-export type AssetKind = "song" | "lyrics" | "cover" | "hints" | "vocals" | "backingVocals" | "canvas";
+export type AssetKind = "song" | "lyrics" | "cover" | "hints" | "vocals" | "backingVocals" | "canvas" | "singleCover";
 
 const REEL_FILE = /\.(mp4|mov|m4v)$/i;
 const songReels = (root: string) => {
@@ -405,10 +408,16 @@ export function addSongReels(ws: Workspace, projectId: string, files: readonly {
 }
 
 // Remove (Canvas or a Reel): the file moves to .studio\replaced\ (Assets → Replaced files restores it), never deleted.
-export function removeSongVideo(ws: Workspace, projectId: string, what: "canvas" | "reel", name = ""): string {
+export function removeSongVideo(ws: Workspace, projectId: string, what: "canvas" | "reel" | "singleCover", name = ""): string {
   const paths = songPathsById(ws, projectId);
   if (paths.legacy) throw new Error("This song has no folder yet.");
   if (what === "reel" && (path.basename(name) !== name || !songReels(paths.root).includes(name))) throw new Error(`There is no Reel "${name}" in this song.`);
+  if (what === "singleCover") {
+    // The single cover (15 Dec 2026) goes the same way: to Replaced files, restored as the single cover.
+    const single = singleCoverFile(paths.root);
+    if (!single) throw new Error("This song has no single cover.");
+    return path.basename(keepReplaced(paths.root, single, false, "singleCover"));
+  }
   const file = what === "canvas" ? path.join(paths.root, CANVAS_FILE) : path.join(paths.root, REELS_DIR, name);
   if (!existsSync(file)) throw new Error(what === "canvas" ? "This song has no Canvas." : `There is no Reel "${name}" in this song.`);
   return path.basename(keepReplaced(paths.root, file, false, what));
@@ -426,6 +435,7 @@ export function checkAsset(kind: AssetKind, file: string, name: string): string 
   if (kind === "backingVocals" && !(ext === ".wav" || (!ext && isWavFile(file)))) return `The backing vocals must be a WAV file (got ${name}).`;
   if (kind === "canvas" && ext !== ".mp4") return `The Spotify Canvas must be an MP4 video (got ${name}).`;
   if (kind === "cover" && ![".jpg", ".jpeg", ".png", ".webp"].includes(ext)) return `The cover must be a JPG, PNG or WEBP picture (got ${name}).`;
+  if (kind === "singleCover" && ![".jpg", ".jpeg", ".png", ".webp"].includes(ext)) return `The single cover must be a JPG, PNG or WEBP picture (got ${name}).`;
   if (kind === "hints") {
     if (ext !== ".lrc") return `The hints must be an .lrc file of tapped times (got ${name}).`;
     if (!/\[\d+:\d{1,2}(\.\d+)?\]/.test(readFileSync(file, "utf8"))) return "The hints file has no time stamps like [00:12.34].";
@@ -441,6 +451,14 @@ export async function replaceAsset(ws: Workspace, projectId: string, kind: Asset
   if (paths.legacy) throw new Error("This song has no folder yet: run the migration first (pnpm songs:migrate).");
   if (kind === "lyrics") return storeLyricsTxt(ws, projectId, file, name);
   if (kind === "cover") return storeCover(ws, projectId, file);
+  if (kind === "singleCover") {
+    // Copied in as single-cover.<ext> (the source stays where it is); the one there before goes to Replaced files.
+    const before = singleCoverFile(paths.root);
+    if (before) keepReplaced(paths.root, before, false, "singleCover");
+    const target = path.join(paths.root, `single-cover${path.extname(name).toLowerCase() === ".jpeg" ? ".jpg" : path.extname(name).toLowerCase()}`);
+    copyFileSync(file, target);
+    return rel(ws, target);
+  }
   if (kind === "canvas") {
     // Copied in as canvas.mp4 (the source stays where it is); the one there before goes to Replaced files.
     const info = await probeMedia(file).catch(() => null);

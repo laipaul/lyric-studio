@@ -52,6 +52,14 @@ describe("the site's song (pure)", () => {
     expect(plan.changes).toContain("release date");
     expect(planSiteSong({ title: "A", artist: "Life Lyrics", released: "soon" }, { title: "A", slug: "a", releaseDate: "" }, () => true).song.releaseDate).toBe("");
   });
+  it("sends a single's own cover as singleCover (the page keeps the EP cover)", () => {
+    const plan = planSiteSong({ title: "A", artist: "Life Lyrics", cover: { path: "/ep.jpg", hash: "e" }, singleCover: { path: "/s.png", hash: "s" } }, { title: "A", slug: "a" }, () => false);
+    expect(plan.song.singleCover).toBe("/media/covers/a-single.jpg");
+    expect(plan.song.cover).toBe("/media/covers/a.jpg");
+    expect(plan.media.find((m) => m.dest === "public/media/covers/a-single.jpg")).toMatchObject({ kind: "image", src: "/s.png" });
+    expect(plan.changes).toContain("single cover");
+    expect(planSiteSong({ title: "A", artist: "Life Lyrics" }, { title: "A", slug: "a" }, () => false).song.singleCover).toBeUndefined();
+  });
   it("fills empty fields, keeps what was changed on the website and asks about it", () => {
     const existing: SiteSong = { title: "Wedding Day", slug: "wedding-day", behindTheScenes: "Typed in the admin", lyrics: "", cover: "/media/covers/wedding-day.jpg", links: { spotify: "https://open.spotify.com/track/mine", apple: "" }, reels: [] };
     const plan = planSiteSong(
@@ -262,6 +270,21 @@ describe("Paul's own Canvas (14 Dec 2026)", () => {
     } finally {
       unlinkSync(own);
     }
+  });
+
+  it("Prepare → Assets: the single cover is added, sent, removed to Replaced files and restored (15 Dec 2026)", async () => {
+    const src = path.join(path.dirname(ws.dir), "Single art.png");
+    writeFileSync(src, "PNGDATA");
+    await expect(replaceAsset(ws, id, "singleCover", src, "Single art.mp4")).rejects.toThrow(/JPG, PNG or WEBP/);
+    expect(await replaceAsset(ws, id, "singleCover", src, "Single art.png")).toMatch(/single-cover\.png$/);
+    expect((await songAssets(ws, id, { queue: false })).singleCover).toMatch(/\/single-cover\.png$/);
+    expect(songForSite(ws, id).singleCover?.path).toMatch(/single-cover\.png$/);
+    const kept = removeSongVideo(ws, id, "singleCover");
+    expect((await songAssets(ws, id, { queue: false })).singleCover).toBeNull();
+    expect(songReplacedFiles(ws, id).find((f) => f.file === kept)?.role).toBe("singleCover");
+    await restoreReplacedFile(ws, id, kept);
+    expect((await songAssets(ws, id, { queue: false })).singleCover).toMatch(/single-cover\.png$/);
+    removeSongVideo(ws, id, "singleCover");
   });
 
   it("Prepare → Assets: Canvas and Reels are added, shown, removed to Replaced files and restored", async () => {

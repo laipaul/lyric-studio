@@ -25,12 +25,12 @@ import { api } from "@/lib/api";
 const clock = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, "0")}`;
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 const win = (rel: string) => rel.split("/").join("\\");
-const ACCEPT: Record<AssetKind, string> = { song: ".wav,.mp3", lyrics: ".txt", cover: ".jpg,.jpeg,.png,.webp", hints: ".lrc", vocals: ".wav", backingVocals: ".wav", canvas: ".mp4" };
+const ACCEPT: Record<AssetKind, string> = { song: ".wav,.mp3", lyrics: ".txt", cover: ".jpg,.jpeg,.png,.webp", hints: ".lrc", vocals: ".wav", backingVocals: ".wav", canvas: ".mp4", singleCover: ".jpg,.jpeg,.png,.webp" };
 // A workspace file as a URL (names may hold spaces, apostrophes or #).
 const fileUrl = (rel: string) => `/api/files/${rel.split("/").map(encodeURIComponent).join("/")}`;
 const ROLE_NAME: Record<string, string> = { lyrics: "the lyrics", vocals: "the vocal stem", backingVocals: "the backing vocals", notUsed: "not used" };
 const base = (rel: string) => rel.split("/").pop() ?? rel;
-const REPLACED_ROLE: Record<string, string> = { song: "the song file", lyrics: "the lyrics", vocals: "the vocal stem", backingVocals: "the backing vocals", cover: "the cover", canvas: "the Spotify Canvas", reel: "a Reel", hints: "the hints (tapped times)", shotlist: "the shot list", bible: "the story bible" };
+const REPLACED_ROLE: Record<string, string> = { song: "the song file", lyrics: "the lyrics", vocals: "the vocal stem", backingVocals: "the backing vocals", cover: "the cover", singleCover: "the single cover", canvas: "the Spotify Canvas", reel: "a Reel", hints: "the hints (tapped times)", shotlist: "the shot list", bible: "the story bible" };
 // What a Replace changes, in plain words, before it happens.
 function replaceWarning(kind: AssetKind, current: string, next: string): string {
   const kept = `The current one (${current}) is kept under Replaced files at the bottom of this page; Restore brings it back.`;
@@ -38,6 +38,7 @@ function replaceWarning(kind: AssetKind, current: string, next: string): string 
   if (kind === "lyrics") return `Replace the lyrics with ${next}?\n\n${kept}\n\nThe words are timed again at the next Make.`;
   if (kind === "vocals") return `Replace the vocal stem with ${next}?\n\n${kept}\n\nThe lyric timing runs again on the new stem.`;
   if (kind === "canvas") return `Replace the Spotify Canvas (${current}) with ${next}?\n\n${kept}\n\nThe next Publish sends the new one as the page's moving background.`;
+  if (kind === "singleCover") return `Replace the single cover (${current}) with ${next}?\n\n${kept}\n\nThe next Publish sends the new one: the picture the song is shared with.`;
   if (kind === "hints") return `Replace the tapped times (${current}) with ${next}?\n\n${kept}`;
   return `Replace ${current} with ${next}?\n\n${kept}`;
 }
@@ -53,7 +54,7 @@ function replaceWarning(kind: AssetKind, current: string, next: string): string 
 // ready for the 2c slots; then Hints (tapped times), backing vocals and the cover), the files to place and the one
 // Replaced files list (every kind, hints too).
 export type AssetsPart = "files" | "clips";
-const PART_KINDS: Record<Exclude<AssetsPart, "clips">, readonly string[]> = { files: ["song", "vocals", "lyrics", "hints", "backingVocals", "cover", "canvas", "reels"] };
+const PART_KINDS: Record<Exclude<AssetsPart, "clips">, readonly string[]> = { files: ["song", "vocals", "lyrics", "hints", "backingVocals", "cover", "singleCover", "canvas", "reels"] };
 // story: the story line (Prepare → Storyboard, 11 Nov 2026): the song's own clips, clips picked from a shared
 // collection and "the app picks" cards, in order (story-line.ts).
 type CastTag = { id: string; name: string; kind: "character" | "scene"; removed: boolean };
@@ -194,7 +195,12 @@ export function AssetsTab({ projectId, part = "files" }: { projectId: string; pa
   }
 
   // Remove the Canvas or a Reel: it moves to Replaced files (Restore brings it back), never deleted.
-  async function removeVideo(what: "canvas" | "reel", name = "") {
+  async function removeVideo(what: "canvas" | "reel" | "singleCover", name = "") {
+    if (what === "singleCover") {
+      if (!window.confirm("Remove the single cover?\n\nIt is kept under Replaced files at the bottom of this page; Restore brings it back. The song is then shared with its cover.")) return;
+      if (await send(null, "DELETE", "?singleCover=1")) setNotice({ ok: true, text: "The single cover is under Replaced files now." });
+      return;
+    }
     const label = what === "canvas" ? "the Spotify Canvas" : name;
     if (!window.confirm(`Remove ${label}?\n\nIt is kept under Replaced files at the bottom of this page; Restore brings it back.${what === "canvas" ? " Publish then uses a Canvas made in Make, if there is one." : ""}`)) return;
     if (await send(null, "DELETE", what === "canvas" ? "?canvas=1" : `?reel=${encodeURIComponent(name)}`)) setNotice({ ok: true, text: `${what === "canvas" ? "The Spotify Canvas" : name} is under Replaced files now.` });
@@ -231,7 +237,7 @@ export function AssetsTab({ projectId, part = "files" }: { projectId: string; pa
       if (r) setNotice({ ok: r.status === "lined-up", text: `${r.message}${r.retimed ? (r.status === "lined-up" ? " The lyric timing runs again on it now (see Tasks): every line follows the stem; your taps (hints.lrc) are kept, and starts you set by hand before the stem are reset once (Undo in the Lyrics tab)." : "") : ""}` });
       return;
     }
-    if (await send(body)) setNotice({ ok: true, text: `${file.name} is now the song's ${kind === "song" ? "song file" : kind === "lyrics" ? (data?.instrumental ? "story.txt" : "lyrics") : kind === "hints" ? "hints.lrc" : kind === "backingVocals" ? "backing vocals (kept for reference, not used for timing)" : kind === "canvas" ? "Spotify Canvas (the next Publish sends it as the page's moving background)" : "cover"}${current ? ` (the previous one, ${current}, is under Replaced files below)` : ""}.` });
+    if (await send(body)) setNotice({ ok: true, text: `${file.name} is now the song's ${kind === "song" ? "song file" : kind === "lyrics" ? (data?.instrumental ? "story.txt" : "lyrics") : kind === "hints" ? "hints.lrc" : kind === "backingVocals" ? "backing vocals (kept for reference, not used for timing)" : kind === "canvas" ? "Spotify Canvas (the next Publish sends it as the page's moving background)" : kind === "singleCover" ? "single cover (the next Publish sends it: the picture the song is shared with)" : "cover"}${current ? ` (the previous one, ${current}, is under Replaced files below)` : ""}.` });
   }
 
   // The file in use now for a kind (null: none yet, nothing is replaced).
@@ -239,6 +245,7 @@ export function AssetsTab({ projectId, part = "files" }: { projectId: string; pa
     if (!data) return null;
     if (kind === "reel") return null; // Reels sit side by side: restoring one replaces nothing
     if (kind === "canvas") return data.canvas ? base(data.canvas) : null;
+    if (kind === "singleCover") return data.singleCover ? base(data.singleCover) : null;
     if (kind === "song") return data.song?.name ?? null;
     if (kind === "lyrics") return data.lyrics ? base(data.lyrics.file) : null;
     if (kind === "vocals") return data.vocals?.name ?? null;
@@ -517,6 +524,35 @@ export function AssetsTab({ projectId, part = "files" }: { projectId: string; pa
           ),
           "Cover",
           data.cover ? win(data.cover.slice(data.folder.length + 1)) : "none (YouTube uses stills or clips)",
+        )}
+        {!has("singleCover") || !data.folderPath ? null : (
+          // 15 Dec 2026, Paul: "yes please add this single cover so that we can pick what to do". A song released first as a
+          // single keeps the single's own artwork here; the cover above stays the EP cover (the page's picture).
+          <li data-asset="singleCover" className="bg-card flex items-center gap-3 rounded-lg border px-4 py-3">
+            {data.singleCover ? (
+              // eslint-disable-next-line @next/next/no-img-element -- a local file served by /api/files
+              <img data-single-cover src={fileUrl(data.singleCover)} alt="" className="size-10 rounded object-cover" />
+            ) : (
+              <span className="text-brand">
+                <ImageIcon className="size-5" />
+              </span>
+            )}
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-medium">Single cover</p>
+              <p className="text-muted-foreground truncate text-xs">
+                {data.singleCover ? `${base(data.singleCover)} · the single's own artwork: the song is shared with it; its page keeps the cover above` : "none: only for a song also released as a single (its own artwork)"}
+              </p>
+            </div>
+            {data.singleCover ? (
+              <button type="button" disabled={busy} data-remove-single-cover onClick={() => void removeVideo("singleCover")} className="hover:bg-accent rounded-md border px-3 py-1.5 text-xs disabled:opacity-50">
+                Remove
+              </button>
+            ) : null}
+            <label className={cn("border-input hover:bg-accent cursor-pointer rounded-md border px-3 py-1.5 text-xs", busy && "pointer-events-none opacity-50")}>
+              {data.singleCover ? "Replace…" : "Add…"}
+              <input type="file" accept={ACCEPT.singleCover} className="hidden" data-replace="singleCover" onChange={(e) => replace("singleCover", e.target.files?.[0], e.target)} />
+            </label>
+          </li>
         )}
         {!has("canvas") || !data.folderPath ? null : (
           <li data-asset="canvas" className="bg-card flex items-center gap-3 rounded-lg border px-4 py-3">

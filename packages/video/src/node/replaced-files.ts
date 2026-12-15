@@ -29,6 +29,7 @@ function roleFromName(original: string): ReplacedRole | null {
   if (/^cover\.(jpe?g|png|webp)$/i.test(original)) return "cover";
   if (/\.lrc$/i.test(original)) return "hints";
   if (original.toLowerCase() === "canvas.mp4") return "canvas";
+  if (/^single-cover\.(jpe?g|png|webp)$/i.test(original)) return "singleCover";
   if (original === "shotlist.json") return "shotlist";
   if (original === "bible.md") return "bible";
   if (/\.txt$/i.test(original)) return "lyrics";

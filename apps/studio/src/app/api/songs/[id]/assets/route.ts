@@ -82,7 +82,7 @@ export async function POST(request: Request, { params }: Params) {
       if (!["lyrics", "vocals", "backingVocals", "notUsed"].includes(role)) return Response.json({ error: "Choose what the file is." }, { status: 400 });
       return Response.json({ stored: await withWorkspaceAsync((ws) => assignSongFile(ws, id, name, role as AssignRole)) });
     }
-    if (!["song", "lyrics", "cover", "hints", "vocals", "backingVocals", "canvas"].includes(kind)) return Response.json({ error: "Unknown kind of file." }, { status: 400 });
+    if (!["song", "lyrics", "cover", "hints", "vocals", "backingVocals", "canvas", "singleCover"].includes(kind)) return Response.json({ error: "Unknown kind of file." }, { status: 400 });
     const value = form.get("file");
     if (!(value instanceof File) || !value.size) return Response.json({ error: "Choose a file." }, { status: 400 });
     const one = await save(value, 0);
@@ -136,6 +136,7 @@ export async function DELETE(request: Request, { params }: Params) {
   const name = search.get("name") ?? "";
   try {
     // The Spotify Canvas (?canvas=1) or one Reel (?reel=<name>): moved to .studio\replaced\ (Replaced files restores it).
+    if (search.has("singleCover")) return Response.json({ movedTo: withWorkspace((ws) => removeSongVideo(ws, id, "singleCover")) });
     if (search.has("canvas")) return Response.json({ movedTo: withWorkspace((ws) => removeSongVideo(ws, id, "canvas")) });
     if (search.has("reel")) return Response.json({ movedTo: withWorkspace((ws) => removeSongVideo(ws, id, "reel", search.get("reel") ?? "")) });
     if (search.has("story")) return Response.json({ removedFrom: await withWorkspaceAsync((ws) => removeFromStory(ws, id, search.get("story"))) });

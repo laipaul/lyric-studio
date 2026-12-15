@@ -52,6 +52,14 @@ export const STORY_FILE = "story.txt";
 // moving background. His posted Instagram Reels are kept in reels\ (stored only, never sent anywhere).
 export const CANVAS_FILE = "canvas.mp4";
 export const REELS_DIR = "reels";
+// A song released first as a single (15 Dec 2026, Paul: "yes please add this single cover so that we can pick what to do"):
+// the single's own artwork, single-cover.jpg|png|webp in the song folder, next to the EP cover (cover.*). Publish sends it as
+// the song's singleCover, the picture the song is shared with; the page itself keeps the EP cover.
+export const SINGLE_COVER = /^single-cover\.(jpe?g|png|webp)$/i;
+export function singleCoverFile(root: string): string | null {
+  const name = existsSync(root) ? readdirSync(root).find((f) => SINGLE_COVER.test(f)) : undefined;
+  return name ? path.join(root, name) : null;
+}
 // Suno's vocal stems (analysis only: never edited, never mixed back, never in any output).
 export const VOCALS_FILE = "vocals.wav";
 export const BACKING_VOCALS_FILE = "backing-vocals.wav";

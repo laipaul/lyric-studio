@@ -9,7 +9,7 @@ export const EXPORT_FILE = new RegExp(`^${SONG}/exports/${RUN}/(?:[a-z0-9-]+/)?(
 export const VIDEO_FILE = new RegExp(`^${SONG}/exports/${RUN}/(?:[a-z0-9-]+/)?v\\d+\\.mp4$`, "i");
 export const SONG_CLIP_FILE = /^songs\/[^/]+\/[^/]+\/clips\/[^/]+\.(mp4|m4v|mov|webm|jpe?g|png|webp)$/i;
 // Paul's own Spotify Canvas and his Instagram Reels (Prepare → Assets, 14 Dec 2026).
-export const SONG_CANVAS_FILE = /^songs\/[^/]+\/[^/]+\/(?:canvas\.mp4|reels\/[^/]+\.(mp4|mov|m4v))$/i;
+export const SONG_CANVAS_FILE = /^songs\/[^/]+\/[^/]+\/(?:canvas\.mp4|single-cover\.(?:jpe?g|png|webp)|reels\/[^/]+\.(mp4|mov|m4v))$/i;
 // A song's Creation space (Prepare → Creation): pictures and videos from anywhere, and the takes animated here.
 export const SONG_PICTURE_FILE = /^songs\/[^/]+\/[^/]+\/pictures\/(?:[^/]+\.(jpe?g|png|webp|mp4|m4v|mov|webm)|takes\/[^/]+\.mp4)$/i;
 // A shared collection's clips (the Collections page plays them on hover).

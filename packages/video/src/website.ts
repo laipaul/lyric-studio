@@ -48,6 +48,7 @@ export type SongForSite = {
   youtubeThumb?: MediaFile | null;
   reelCover?: MediaFile | null;
   canvas?: MediaFile | null;
+  singleCover?: MediaFile | null; // a song released first as a single: its own artwork (15 Dec 2026), the picture the song is shared with
   hasYoutubeVideo?: boolean; // a kept YouTube video in the app (its thumbnail may be missing)
   hasReelsVideo?: boolean;
   hasVocalStem?: boolean;
@@ -221,7 +222,7 @@ export function newSiteSong(title: string, slug: string, artist: string): SiteSo
 const FIELD_LABEL: Record<string, string> = {
   release: "release", releaseDate: "release date", track: "track number", lyrics: "lyrics", story: "story", behindTheScenes: "behind the scenes",
   "links.spotify": "Spotify link", "links.apple": "Apple Music link", "links.youtube": "YouTube link",
-  cover: "cover", youtubeThumb: "YouTube thumbnail", motion: "Canvas loop", reel: "Reel cover", preview: "30-second preview", syncedLyrics: "lyrics that light up",
+  cover: "cover", youtubeThumb: "YouTube thumbnail", motion: "Canvas loop", reel: "Reel cover", singleCover: "single cover", preview: "30-second preview", syncedLyrics: "lyrics that light up",
 };
 export const fieldLabel = (f: string) => FIELD_LABEL[f] ?? f;
 
@@ -281,6 +282,8 @@ export function planSiteSong(input: SongForSite, existing: SiteSong | null, onSi
   // The story is not sent from here: Stories (node/stories.ts) is where it is written and sent (12 Dec 2026).
   text("behindTheScenes", input.behindTheScenes?.trim());
   file("cover", input.cover, `public/media/covers/${slug}.jpg`, "image", 1000, song.cover ?? "", (v) => (song.cover = v));
+  // The single's own artwork (15 Dec 2026): the site shares the song with it (link preview, Say it cards); the page keeps the EP cover.
+  file("singleCover", input.singleCover, `public/media/covers/${slug}-single.jpg`, "image", 1000, String(song.singleCover ?? ""), (v) => (song.singleCover = v));
   file("youtubeThumb", input.youtubeThumb, `public/media/video/${slug}-youtube.jpg`, "image", 1280, song.youtubeThumb ?? "", (v) => (song.youtubeThumb = v));
   file("motion", input.canvas, `public/media/video/${slug}-loop.mp4`, "loop", 540, song.motion ?? "", (v) => (song.motion = v));
   // The Reels list is the website's (the posted Reels' links are typed there): the app only gives the first Reel its cover.
