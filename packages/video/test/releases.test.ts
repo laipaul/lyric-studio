@@ -96,6 +96,13 @@ describe("releases", () => {
     expect(run.options_json).toMatchObject({ platforms: "reels,tiktok,shorts,youtube,canvas", variations: 1 });
   });
 
+  it("Make all for one platform only (e.g. YouTube)", async () => {
+    const plan = await makeAllPlan(ws, "In The Mood_ EP", "youtube");
+    expect(plan.songs.every((s) => s.platforms.every((p) => p.name === "youtube"))).toBe(true);
+    expect(plan.videos).toBe(plan.songs.length);
+    expect((await makeAllPlan(ws, "In The Mood_ EP", "canvas")).songs.flatMap((s) => s.platforms.map((p) => p.name))).not.toContain("youtube");
+  });
+
   it("the estimate learns from past renders on this PC", () => {
     const t0 = new Date("2026-10-29T10:00:00Z");
     const runRow = (minutes: number, states: { platform: string; name: string; status: string; progress: number }[]) =>

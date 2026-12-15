@@ -255,6 +255,7 @@ export function ReleaseDetail({ name }: { name: string }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [dialog, setDialog] = useState<"songs" | "rename" | "delete" | "make" | "send" | null>(null);
   const [plan, setPlan] = useState<MakeAllPlan | null>(null);
+  const [only, setOnly] = useState(""); // "" = all platforms
   const [busy, setBusy] = useState(false);
   const [send, setSend] = useState<CompilationSend | null>(null);
   const url = releaseUrl(name);
@@ -304,12 +305,13 @@ export function ReleaseDetail({ name }: { name: string }) {
     }
   }
 
-  async function openMake() {
+  async function openMake(platform = only) {
     setError(null);
     setPlan(null);
+    setOnly(platform);
     setDialog("make");
     try {
-      setPlan(await call<MakeAllPlan>(`${url}/make`));
+      setPlan(await call<MakeAllPlan>(`${url}/make${platform ? `?only=${encodeURIComponent(platform)}` : ""}`));
     } catch (e) {
       setError((e as Error).message);
     }
@@ -317,7 +319,7 @@ export function ReleaseDetail({ name }: { name: string }) {
   async function makeAll() {
     setBusy(true);
     try {
-      const r = await call<{ queued: { title: string; label: string }[] }>(`${url}/make`, { method: "POST" });
+      const r = await call<{ queued: { title: string; label: string }[] }>(`${url}/make`, { method: "POST", ...json({ only }) });
       setNotice(r.queued.length ? `Queued ${r.queued.length} song${r.queued.length === 1 ? "" : "s"}: ${r.queued.map((q) => `${q.title} (${q.label})`).join(", ")}. Follow them in Tasks; they render one at a time.` : "Nothing to make: every platform has a video.");
       setDialog(null);
       window.dispatchEvent(new Event("lyric-tasks-changed"));
@@ -363,7 +365,7 @@ export function ReleaseDetail({ name }: { name: string }) {
               <Button variant="outline" size="sm" onClick={() => setDialog("delete")} data-delete-release>
                 <Trash2 /> Delete…
               </Button>
-              <Button onClick={openMake} disabled={!view.rows.length} data-make-all>
+              <Button onClick={() => void openMake()} disabled={!view.rows.length} data-make-all>
                 <Package /> Make all
               </Button>
             </div>
@@ -532,6 +534,19 @@ export function ReleaseDetail({ name }: { name: string }) {
             <DialogTitle>Make all for “{name}”</DialogTitle>
             <DialogDescription>One video for every platform that has none yet (or whose last try failed), with each song&apos;s own recipe and clips. Videos waiting for review or approved are never made again.</DialogDescription>
           </DialogHeader>
+          {view ? (
+            <label className="flex items-center gap-2 text-sm">
+              <span className="text-muted-foreground">Make</span>
+              <select value={only} onChange={(e) => void openMake(e.target.value)} className="bg-background rounded-md border px-2 py-1" data-make-only>
+                <option value="">All platforms</option>
+                {view.platforms.map((p) => (
+                  <option key={p.name} value={p.name}>
+                    Only: {p.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
           {error && dialog === "make" ? <p className="text-sm text-red-200">{error}</p> : null}
           {!plan ? (
             <p className="text-muted-foreground text-sm">Checking what is missing…</p>

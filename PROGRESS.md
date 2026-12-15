@@ -10,7 +10,8 @@ Paul, 15 Dec 2026: "we already have Releases in place, check if that fits and re
 picture beside the file, workspace\releases\<name>.cover.jpg), Spotify and Apple Music album links, Release date, and
 Send to website (a preview first, then one commit: content/collections/<slug>.json in the best-love-songs-2026 format,
 each song linked to its own page, plus the cover; what the site already has there, intro, moving cover, published,
-stays). Best Love Songs 2025 is set up in it (14 of 15 songs: Without You Remix is not in the Library). Make all as it was.
+stays). Best Love Songs 2025 is set up in it (all 15 songs in Spotify's order; the Library's "Without You" is the Remix). Make all asks
+which platforms: All platforms (the default) or Only: <one platform> (Paul mostly wants Only: YouTube).
 Known: the older test "Make all: only what is missing" already failed before this step.
 
 ### YouTube: the thumbnail keeps the logo when the video has none ✅ (to verify on the PC)

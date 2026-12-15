@@ -343,13 +343,14 @@ export function renderSecondsPerUnit(ws: Workspace): { seconds: number; from: "h
   return count >= 2 && time > 0 ? { seconds: Math.round(time / count), from: "history" } : { seconds: DEFAULT_UNIT_S, from: "default" };
 }
 
-export async function makeAllPlan(ws: Workspace, name: string): Promise<MakeAllPlan> {
+// only: one platform (15 Dec 2026, Paul: "Only: YouTube" for the lyric videos); empty = every platform.
+export async function makeAllPlan(ws: Workspace, name: string, only?: string): Promise<MakeAllPlan> {
   const view = releaseView(ws, name);
   const plan: MakeAllPlan = { songs: [], skipped: [], videos: 0, estimateS: 0, estimateFrom: "default" };
   const labels = Object.fromEntries(view.platforms.map((p) => [p.name, p.label]));
   let u = 0;
   for (const row of view.rows) {
-    const missing = row.cells.filter((c) => MISSING.includes(c.state)).map((c) => ({ name: c.platform, label: labels[c.platform] ?? c.platform }));
+    const missing = row.cells.filter((c) => MISSING.includes(c.state) && (!only || c.platform === only)).map((c) => ({ name: c.platform, label: labels[c.platform] ?? c.platform }));
     if (!missing.length) continue;
     const blocking = (await songTodo(ws, row.id)).find((t) => t.blocking);
     if (blocking) {
@@ -367,8 +368,8 @@ export async function makeAllPlan(ws: Workspace, name: string): Promise<MakeAllP
 }
 
 // Queues the plan: one run per song (its missing platforms, one video each, its own recipe and clips).
-export async function makeAll(ws: Workspace, name: string): Promise<{ queued: { id: string; title: string; label: string }[]; plan: MakeAllPlan }> {
-  const plan = await makeAllPlan(ws, name);
+export async function makeAll(ws: Workspace, name: string, only?: string): Promise<{ queued: { id: string; title: string; label: string }[]; plan: MakeAllPlan }> {
+  const plan = await makeAllPlan(ws, name, only);
   const queued: { id: string; title: string; label: string }[] = [];
   for (const s of plan.songs) {
     const run = enqueueRun(ws, s.id, generateOptions(ws, s.id, { platforms: s.platforms.map((p) => p.name), variations: 1 }));
