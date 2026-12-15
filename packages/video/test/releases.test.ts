@@ -22,6 +22,7 @@ import {
   removedReleases,
   removeRelease,
   renderSecondsPerUnit,
+  pickPage,
   restoreRelease,
   sendCompilation,
   setReleaseCover,
@@ -94,6 +95,15 @@ describe("releases", () => {
     expect(queued.map((q) => q.title)).toEqual(["Love"]);
     const run = ws.db.select().from(makeRun).all().at(-1)!;
     expect(run.options_json).toMatchObject({ platforms: "reels,tiktok,shorts,youtube,canvas", variations: 1 });
+  });
+
+  it("two site pages from one song: the song's own address, then its EP, then the original before a version", () => {
+    const a = { slug: "all-i-know-is-mahal-kita-intimate", json: { title: "All I Know Is Mahal Kita (Intimate Version)" } };
+    const b = { slug: "all-i-know-is-mahal-kita", json: { title: "All I Know Is Mahal Kita", release: "Love Hunters & Love Stories" } };
+    expect(pickPage([a, b], "all-i-know-is-mahal-kital", "Love Hunters & Love Stories")).toBe(b);
+    expect(pickPage([a, b], "all-i-know-is-mahal-kital", null)).toBe(b);
+    expect(pickPage([b, a], "all-i-know-is-mahal-kita-intimate", null)).toBe(a);
+    expect(pickPage([], "x", null)).toBeUndefined();
   });
 
   it("Make all for one platform only (e.g. YouTube)", async () => {

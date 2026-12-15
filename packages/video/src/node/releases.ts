@@ -239,6 +239,12 @@ export type CompilationSend = {
   commitUrl: string | null;
 };
 
+export function pickPage<T extends { slug: string; json: Record<string, unknown> }>(found: T[], slug: string, ep: string | null): T | undefined {
+  const title = (p: T) => String(p.json.title ?? p.slug);
+  const score = (p: T) => (p.slug === slug || p.json.slug === slug ? 2 : 0) + (ep && String(p.json.release ?? "").toLowerCase() === ep.toLowerCase() ? 1 : 0);
+  return [...found].sort((a, b) => score(b) - score(a) || title(a).length - title(b).length)[0];
+}
+
 const fileHash = (f: string) => createHash("sha1").update(readFileSync(f)).digest("hex").slice(0, 16);
 
 export async function sendCompilation(ws: Workspace, name: string, o: { preview?: boolean } = {}, deps: { env?: NodeJS.ProcessEnv; fetch?: typeof fetch; media?: typeof makeMedia; now?: () => Date } = {}): Promise<CompilationSend> {
@@ -265,7 +271,11 @@ export async function sendCompilation(ws: Workspace, name: string, o: { preview?
     }
   }
   const tracks: CompilationTrack[] = songs.map((s) => {
-    const page = pages.find((pg) => matchesSong(s.artist, s.title, slugify(s.title), pg.json, pg.slug));
+    // Two pages may come from the same song here (15 Dec 2026: "All I Know Is Mahal Kita" and its Intimate Version
+    // single both name it): the one with the song's own address wins, then the one on the song's EP, then the
+    // shortest title (the original before a version).
+    const ep = songEp(ws, s.id) ?? null;
+    const page = pickPage(pages.filter((pg) => matchesSong(s.artist, s.title, slugify(s.title), pg.json, pg.slug)), slugify(s.title), ep);
     return { title: page && typeof page.json.title === "string" ? page.json.title : s.title, song: page ? String(page.json.slug ?? page.slug) : "" };
   });
   const file = compilationFile(slug);
