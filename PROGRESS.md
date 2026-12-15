@@ -4,6 +4,16 @@
 
 _The most recent steps (keep about 5). Everything earlier, in full: docs/history.md._
 
+### Publish: "Do this next" and a lock until the lyrics are timed ✅ (to verify on the PC)
+Paul, 15 Dec 2026: "when I click on Publish, you list the stuff to be done before Publish is allowed". Publish opens with
+"Do this next": 1 Vocal stem, 2 Lyrics Sync, 3 Publish, 4 Story, 5 Bouquet lines, 6 YouTube link, the next one highlighted,
+each with Open. Publish needs the Lyrics Sync now (it makes the 30-second preview and the lyrics that light up), on top of
+cover, lyrics, Spotify link and a video; pressed while something is missing it shows "Before you can publish" with an Open
+per item (no publish anyway), also for a page already live. The vocal stem stays recommended: without it the app times
+the lyrics on the vocals it separates itself (Demucs), as for the early Riffusion songs. Story, bouquet lines and YouTube
+are reminders only. Live songs not timed yet (they publish again once synced): Almost, Angel in the Light, Chasing
+Shadows, I love her always, Maybe it was Me, Stay with Me.
+
 ### Compilations (was Releases): order, cover, album links, Send to website ✅ (to verify on the PC)
 Paul, 15 Dec 2026: "we already have Releases in place, check if that fits and rename as Compilations". Top menu Compilations
 (/releases). A compilation (a best-of) lists songs that stay on their own EPs. New: ↑ / ↓ per song (the order), Cover (a

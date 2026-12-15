@@ -10,10 +10,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import type { CheckItem, Conflict, LiveItem, MovingCover } from "@lyric/video/website";
+import { nextSteps, type CheckItem, type Conflict, type LiveItem, type MovingCover, type NextStep } from "@lyric/video/website";
 
 import { useGoToTab } from "@/components/song-stages";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -53,6 +54,8 @@ export function PublishStage({ projectId }: { projectId: string }) {
   const [note, setNote] = useState<{ ok: boolean; text: string; pageUrl?: string } | null>(null);
   const [conflicts, setConflicts] = useState<Conflict[] | null>(null);
   const [useApp, setUseApp] = useState<Set<string>>(new Set());
+  const [liveItems, setLiveItems] = useState<LiveItem[] | null>(null);
+  const [blocked, setBlocked] = useState(false); // "Before you can publish" (15 Dec 2026, Paul)
 
   const load = useCallback(async () => {
     try {
@@ -107,6 +110,13 @@ export function PublishStage({ projectId }: { projectId: string }) {
   }
 
   const missing = view.checklist.filter((i) => i.level === "required" && !i.done).length;
+  const missingItems = view.checklist.filter((i) => i.level === "required" && !i.done);
+  const steps = nextSteps(view.checklist, liveItems, !!view.last);
+  const open = (st: { tab: string | null; href?: string }) => {
+    setBlocked(false);
+    if (st.tab) goTo(st.tab);
+    else if (st.href) router.push(st.href);
+  };
   return (
     <div data-publish className="flex max-w-4xl flex-col gap-5 pb-24">
       <section className="bg-card flex flex-wrap items-center gap-3 rounded-xl border p-4">
@@ -122,10 +132,37 @@ export function PublishStage({ projectId }: { projectId: string }) {
         <a href={view.pageUrl} target="_blank" rel="noreferrer" className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-xs underline" data-publish-page>
           The page <ExternalLink className="size-3" />
         </a>
-        <Button onClick={() => publish(false)} disabled={busy || !view.ready || !view.canPublish} data-publish-button>
+        <Button onClick={() => (view.canPublish ? publish(false) : setBlocked(true))} disabled={busy || !view.ready} data-publish-button>
           {busy ? <Loader2 className="animate-spin" /> : <Upload />} {busy ? "Publishing…" : "Publish"}
         </Button>
       </section>
+
+      <DoNext steps={steps} onOpen={open} />
+
+      <Dialog open={blocked} onOpenChange={setBlocked}>
+        <DialogContent data-publish-blocked>
+          <DialogHeader>
+            <DialogTitle>Before you can publish</DialogTitle>
+            <DialogDescription>Do {missingItems.length === 1 ? "this" : "these"} first, then press Publish again.</DialogDescription>
+          </DialogHeader>
+          <ul className="flex flex-col gap-2">
+            {missingItems.map((i) => (
+              <li key={i.id} data-blocked-item={i.id} className="flex items-start gap-2 text-sm">
+                <Circle className="mt-0.5 size-4 shrink-0 text-amber-300" />
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="text-amber-100">{i.label}</span>
+                  <span className="text-muted-foreground text-xs">{i.hint}</span>
+                </span>
+                {i.tab ? (
+                  <Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => open(i)} data-blocked-open={i.id}>
+                    Open <ChevronRight />
+                  </Button>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </DialogContent>
+      </Dialog>
 
       {note ? (
         <p data-publish-result={note.ok ? "ok" : "error"} className={note.ok ? "rounded-md border border-emerald-400/25 bg-emerald-400/5 p-3 text-sm text-emerald-200" : "rounded-md border border-red-400/30 bg-red-400/10 p-3 text-sm text-red-200"}>
@@ -193,7 +230,7 @@ export function PublishStage({ projectId }: { projectId: string }) {
         </div>
       ) : null}
 
-      <LiveChecklist projectId={projectId} published={view.last?.at ?? null} />
+      <LiveChecklist projectId={projectId} published={view.last?.at ?? null} onItems={setLiveItems} />
 
       <section data-publish-checklist className="grid gap-4 md:grid-cols-3">
         {LEVELS.map(({ level, title }) => (
@@ -293,7 +330,44 @@ function MovingCoverPreview({ cover }: { cover: MovingCover }) {
     </div>
   );
 }
-function LiveChecklist({ projectId, published }: { projectId: string; published: string | null }) {
+// "Do this next" (15 Dec 2026, Paul): the song's steps in order, the next one not done highlighted. Steps marked
+// "needed" block Publish; the story, bouquet lines and YouTube link are reminders only.
+function DoNext({ steps, onOpen }: { steps: NextStep[]; onOpen: (s: NextStep) => void }) {
+  const next = steps.find((s) => !s.done);
+  return (
+    <section data-do-next className="bg-card flex flex-col gap-2 rounded-xl border p-4">
+      <h3 className="text-sm font-medium">
+        Do this next <span className="text-muted-foreground text-xs font-normal">· {next ? `step ${steps.indexOf(next) + 1} of ${steps.length}` : "all done"}</span>
+      </h3>
+      <ol className="flex flex-col gap-1.5">
+        {steps.map((st, n) => {
+          const current = st === next;
+          return (
+            <li key={st.id} data-step={st.id} data-done={st.done} data-next={current || undefined} className={cn("flex items-start gap-2 rounded-md px-2 py-1 text-sm", current && "bg-brand/10 ring-brand/40 ring-1")}>
+              <span className={cn("mt-0.5 w-4 shrink-0 text-xs tabular-nums", current ? "text-brand" : "text-muted-foreground")}>{n + 1}</span>
+              {st.done ? <Check className="mt-0.5 size-4 shrink-0 text-emerald-300" /> : <Circle className={cn("mt-0.5 size-4 shrink-0", st.blocks ? "text-amber-300" : "text-muted-foreground")} />}
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span>
+                  {st.label}
+                  {st.blocks && st.id !== "publish" ? <span className="text-muted-foreground text-xs"> · needed to publish</span> : null}
+                  {!st.blocks && st.id !== "vocalStem" ? <span className="text-muted-foreground text-xs"> · reminder</span> : null}
+                </span>
+                {!st.done ? <span className="text-muted-foreground text-xs">{st.hint}</span> : null}
+              </span>
+              {!st.done && (st.tab || st.href) ? (
+                <Button size="sm" variant={current ? "default" : "outline"} className="h-7 px-2 text-xs" onClick={() => onOpen(st)} data-step-open={st.id}>
+                  Open <ChevronRight />
+                </Button>
+              ) : null}
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
+
+function LiveChecklist({ projectId, published, onItems }: { projectId: string; published: string | null; onItems?: (items: LiveItem[] | null) => void }) {
   const goTo = useGoToTab();
   const [live, setLive] = useState<Live | null>(null);
   const [busy, setBusy] = useState(false);
@@ -306,12 +380,13 @@ function LiveChecklist({ projectId, published }: { projectId: string; published:
       const d = (await r.json()) as Live & { error?: string };
       if (!r.ok || d.error) throw new Error(d.error ?? `The studio answered ${r.status}`);
       setLive(d);
+      onItems?.(d.status === "checked" ? d.items : null);
     } catch (e) {
       setError((e as Error).message);
     } finally {
       setBusy(false);
     }
-  }, [projectId]);
+  }, [projectId, onItems]);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- read the live page once Publish is shown, and after a publish
     void check();

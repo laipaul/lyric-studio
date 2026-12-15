@@ -12,11 +12,13 @@ import { findOrCreateSongProject, readRecipe, songPathsById, writeRecipe } from 
 import { addSongReels, removeSongVideo, replaceAsset, songAssets } from "../src/node/assets";
 import { restoreReplacedFile, songReplacedFiles } from "../src/node/replaced-files";
 import { askJenStory, importStories, saveEpStory, saveSongStory, sendStories, storiesPage } from "../src/node/stories";
-import { publishToWebsite, publishStatus, setWebsiteTexts, songForSite, websiteView } from "../src/node/website";
-import { convertLyrics, describeChanges, liveChecklist, missingRequired, movingCoverOf, previewPlan, noLastSent, planSiteSong, publishChecklist, slugify, type SiteSong } from "../src/website";
+import { publishToWebsite, publishStatus, setWebsiteTexts, songForSite, websiteView as view } from "../src/node/website";
+import { convertLyrics, describeChanges, liveChecklist, missingRequired, movingCoverOf, nextSteps, previewPlan, noLastSent, planSiteSong, publishChecklist, slugify, type SiteSong } from "../src/website";
 import { makeSong } from "./media-helpers";
 
 const M = (path: string, hash = "h1") => ({ path, hash });
+const yes = async () => true; // the lyrics are timed (Lyrics Sync)
+const websiteView = (ws: Workspace, id: string, e: NodeJS.ProcessEnv = process.env) => view(ws, id, e, yes);
 
 describe("the site's song (pure)", () => {
   it("slugs like the website", () => {
@@ -29,14 +31,25 @@ describe("the site's song (pure)", () => {
   });
   it("the checklist: cover, lyrics, Spotify and a video are required", () => {
     const empty = publishChecklist({ title: "A", artist: "Life Lyrics" });
-    expect(missingRequired(empty).map((i) => i.id)).toEqual(["cover", "lyrics", "spotify", "video"]);
-    const full = publishChecklist({ title: "A", artist: "Life Lyrics", cover: M("/c.jpg"), lyrics: "la", links: [{ service: "spotify", url: "s" }], canvas: M("/v1.mp4") });
+    expect(missingRequired(empty).map((i) => i.id)).toEqual(["cover", "lyrics", "spotify", "video", "lyricsSync"]);
+    const full = publishChecklist({ title: "A", artist: "Life Lyrics", cover: M("/c.jpg"), lyrics: "la", links: [{ service: "spotify", url: "s" }], canvas: M("/v1.mp4"), lyricsSynced: true });
     expect(missingRequired(full)).toEqual([]);
     expect(full.filter((i) => !i.done).map((i) => `${i.id}:${i.level}`)).toEqual(["vocalStem:recommended", "apple:recommended", "youtube:recommended", "story:optional", "behindTheScenes:optional"]);
     expect(publishChecklist({ title: "A", artist: "Life Lyrics", hasVocalStem: true }).find((i) => i.id === "vocalStem")!.done).toBe(true);
     const withLink = publishChecklist({ title: "A", artist: "Life Lyrics", links: [{ service: "youtube", url: "y" }] });
     expect(withLink.find((i) => i.id === "video")!.done).toBe(true); // a posted YouTube video counts
-    expect(publishChecklist({ title: "A", artist: "Life Lyrics", instrumental: true }).some((i) => i.id === "lyrics" || i.id === "vocalStem")).toBe(false);
+    expect(publishChecklist({ title: "A", artist: "Life Lyrics", instrumental: true }).some((i) => i.id === "lyrics" || i.id === "vocalStem" || i.id === "lyricsSync")).toBe(false);
+  });
+  it("Do this next (15 Dec 2026): stem, Lyrics Sync, Publish, then story, bouquet lines and YouTube as reminders", () => {
+    const base = { title: "A", artist: "Life Lyrics", cover: M("/c.jpg"), lyrics: "la", links: [{ service: "spotify", url: "s" }], canvas: M("/v1.mp4") };
+    const steps = nextSteps(publishChecklist(base), null, false);
+    expect(steps.map((s) => `${s.id}:${s.done}:${s.blocks}`)).toEqual(["vocalStem:false:false", "lyricsSync:false:true", "publish:false:true", "story:false:false", "bouquet:false:false", "youtube:false:false"]);
+    expect(steps.find((s) => s.id === "publish")!.hint).toBe("First: Lyrics Sync.");
+    // Synced without a Suno stem (the app's own separated vocals): it can publish; the live page answers for the rest.
+    const live = liveChecklist({ title: "A", published: true, story: "x", storyStatus: "final", lyricOptions: [{ lines: ["a"] }] }, null);
+    const after = nextSteps(publishChecklist({ ...base, lyricsSynced: true }), live, true);
+    expect(missingRequired(publishChecklist({ ...base, lyricsSynced: true }))).toEqual([]);
+    expect(after.filter((s) => !s.done).map((s) => s.id)).toEqual(["vocalStem", "youtube"]);
   });
   it("never sends the story (Stories does)", () => {
     const plan = planSiteSong({ title: "A", artist: "Life Lyrics", story: "From Publish" }, { title: "A", slug: "a", story: "" }, () => true);
@@ -184,10 +197,12 @@ afterAll(() => {
 });
 
 describe("publishToWebsite", () => {
-  const go = (gh: ReturnType<typeof fakeGitHub>, choice = {}, e: Record<string, string> = env) => publishToWebsite(ws, id, choice, { env: e, fetch: gh.fetch, media });
+  const go = (gh: ReturnType<typeof fakeGitHub>, choice = {}, e: Record<string, string> = env) => publishToWebsite(ws, id, choice, { env: e, fetch: gh.fetch, media, timed: yes });
 
   it("the checklist says what is missing, and the button waits for it", async () => {
-    const v = websiteView(ws, id, {});
+    const v = await websiteView(ws, id, {});
+    // Not timed yet: Lyrics Sync blocks Publish, for a new page and a live one alike.
+    expect(missingRequired((await view(ws, id, {}, async () => false)).checklist).map((i) => i.id)).toEqual(["video", "lyricsSync"]);
     expect(v.ready).toBe(false);
     expect(v.forThisArtist).toBe(true);
     expect(v.pageUrl).toBe("https://lifelyricsmusic.com/songs/wedding-day/");
@@ -199,8 +214,8 @@ describe("publishToWebsite", () => {
     const paths = songPathsById(ws, id);
     const r = readRecipe(paths.recipe!);
     writeRecipe(paths.recipe!, { ...r, links: [...(r.links ?? []), { service: "youtube", url: "https://youtu.be/abc" }] });
-    expect(websiteView(ws, id, env).canPublish).toBe(true);
-    expect(publishStatus(websiteView(ws, id, env)).text).toBe("Ready to publish");
+    expect((await websiteView(ws, id, env)).canPublish).toBe(true);
+    expect(publishStatus(await websiteView(ws, id, env)).text).toBe("Ready to publish");
   });
 
   it("sends nothing without a token, and names a refused token in plain words", async () => {
@@ -219,7 +234,7 @@ describe("publishToWebsite", () => {
     expect(page.lyrics).toBe("Morning light\non your face\n\n[Chorus]\nAnd today is yours\ntoo");
     expect(gh.state.file("public/media/covers/wedding-day.jpg")).toBe("JPEGDATA");
     expect(gh.state.commits.get(gh.state.head)!.message).toBe("Lyric Studio: publish Wedding Day (a new page with release, lyrics, Spotify link, YouTube link and cover)");
-    expect(publishStatus(websiteView(ws, id, env)).text).toMatch(/^Published /);
+    expect(publishStatus(await websiteView(ws, id, env)).text).toMatch(/^Published /);
     expect((await go(gh)).status).toBe("up-to-date");
 
     // Behind the scenes written in Publish goes up; written again, it replaces the one the app sent. The story does not (Stories sends it).
@@ -299,7 +314,7 @@ describe("Paul's own Canvas (14 Dec 2026)", () => {
     const a = await songAssets(ws, id, { queue: false });
     expect(a.canvas).toMatch(/\/canvas\.mp4$/);
     expect(a.reels?.map((r) => r.name)).toEqual(["Reel 25 Sep-2.mp4", "Reel 25 Sep.mp4"]);
-    expect(websiteView(ws, id, env).canvas).toBe(a.canvas);
+    expect((await websiteView(ws, id, env)).canvas).toBe(a.canvas);
 
     removeSongVideo(ws, id, "canvas");
     removeSongVideo(ws, id, "reel", "Reel 25 Sep-2.mp4");

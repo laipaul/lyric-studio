@@ -224,14 +224,15 @@ type Ref = { object: { sha: string } };
 type Commit = { sha: string; tree: { sha: string }; html_url?: string };
 type Tree = { tree: { path: string; type: string; sha: string }[]; truncated?: boolean };
 
-export type PublishDeps = { fetch?: Fetch; media?: (job: MediaJob, dir: string) => Promise<Buffer>; env?: NodeJS.ProcessEnv; now?: () => Date };
+export type PublishDeps = { fetch?: Fetch; media?: (job: MediaJob, dir: string) => Promise<Buffer>; env?: NodeJS.ProcessEnv; now?: () => Date; timed?: LyricsTimed };
 // decided: Paul has seen the conflicts; `replace` lists the ones to replace with the app's value (the others keep the website's).
 export type PublishChoice = { decided?: boolean; replace?: string[] };
 
 export async function publishToWebsite(ws: Workspace, projectId: string, choice: PublishChoice = {}, deps: PublishDeps = {}): Promise<PublishResult> {
   const cfg = websiteConfig(deps.env);
   if (!cfg.token) throw new Error("No WEBSITE_GITHUB_TOKEN in D:\\videomaker\\.env yet: nothing was sent. Add it (see the steps in Publish), then restart Lyric Studio.");
-  const song = await songForPublish(ws, projectId);
+  const published = await songForPublish(ws, projectId);
+  const song = published.instrumental || !published.lyrics ? published : { ...published, lyricsSynced: !!published.preview || (await (deps.timed ?? lyricsTimed)(ws, projectId)) };
   if (song.artist !== cfg.artist) throw new Error(`This song is by ${song.artist}: the website is ${cfg.artist}'s, so it is not sent.`);
   const missing = missingRequired(publishChecklist(song)).map((i) => i.label);
   if (missing.length) return { status: "not-ready", missing };
@@ -394,9 +395,14 @@ export type WebsiteView = {
   last: { at: string; summary: string; commitUrl: string | null } | null;
 };
 
-export function websiteView(ws: Workspace, projectId: string, env: NodeJS.ProcessEnv = process.env): WebsiteView {
+// Are the song's lyrics timed (Prepare → Lyrics Sync)? A stored alignment for its current lyrics; read only, never aligns.
+export type LyricsTimed = (ws: Workspace, projectId: string) => Promise<boolean>;
+export const lyricsTimed: LyricsTimed = async (ws, projectId) => !!(await storedLineWords(ws, projectId))?.length;
+
+export async function websiteView(ws: Workspace, projectId: string, env: NodeJS.ProcessEnv = process.env, timed: LyricsTimed = lyricsTimed): Promise<WebsiteView> {
   const cfg = websiteConfig(env);
-  const s = songForSite(ws, projectId);
+  const plain = songForSite(ws, projectId);
+  const s = plain.instrumental || !plain.lyrics ? plain : { ...plain, lyricsSynced: await timed(ws, projectId) };
   const checklist = publishChecklist(s);
   const f = readWebsiteFile(ws, projectId);
   return {

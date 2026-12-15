@@ -14,7 +14,7 @@ export async function GET(request: Request, { params }: Params) {
   const { id } = await params;
   try {
     if (new URL(request.url).searchParams.get("live")) return Response.json(await withWorkspaceAsync((ws) => checkLivePage(ws, id)));
-    return Response.json(withWorkspace((ws) => websiteView(ws, id)));
+    return Response.json(await withWorkspaceAsync((ws) => websiteView(ws, id)));
   } catch (error) {
     return Response.json({ error: (error as Error).message }, { status: 400 });
   }

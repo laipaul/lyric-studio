@@ -52,6 +52,7 @@ export type SongForSite = {
   hasYoutubeVideo?: boolean; // a kept YouTube video in the app (its thumbnail may be missing)
   hasReelsVideo?: boolean;
   hasVocalStem?: boolean;
+  lyricsSynced?: boolean; // the lyrics are timed (Prepare → Lyrics Sync): a stored alignment for the current lyrics
   // The 30-second preview and the lyrics that light up (12 Dec 2026): the song file and its lyric timing (previewPlan).
   preview?: { song: MediaFile; start: number; lrc: string } | null; // Suno's vocal stem is in the song folder (12 Dec 2026, Paul: in the checklist; it times the lyrics)
 };
@@ -134,7 +135,10 @@ export type CheckItem = { id: string; label: string; done: boolean; level: Check
 
 // What a song needs before it can be published (Paul, 8 Dec 2026): a cover, the lyrics, a Spotify link and at least
 // one video (Canvas, Reels or YouTube); Apple Music and YouTube links are recommended; the story and behind the
-// scenes are optional.
+// scenes are optional. 15 Dec 2026 (Paul: "when I click on Publish, you list the stuff to be done before Publish is
+// allowed"): the Lyrics Sync is needed too (it makes the 30-second preview and the lyrics that light up), for a new
+// page and for a page already live alike. The vocal stem stays recommended: without it the app times the lyrics on
+// the vocals it separates itself (Demucs), so a song synced that way can publish. Instrumentals need neither.
 export function publishChecklist(s: SongForSite): CheckItem[] {
   const video = !!(s.canvas || s.hasReelsVideo || s.reelCover || s.hasYoutubeVideo || s.youtubeThumb || songLink(s.links, "youtube"));
   const items: CheckItem[] = [
@@ -142,7 +146,12 @@ export function publishChecklist(s: SongForSite): CheckItem[] {
     ...(s.instrumental ? [] : [{ id: "lyrics", label: "Lyrics", done: !!s.lyrics?.trim(), level: "required" as const, hint: "Add the lyrics in Prepare → Assets.", tab: "assets" }]),
     { id: "spotify", label: "Spotify link", done: !!songLink(s.links, "spotify"), level: "required", hint: "Paste it in Prepare → Song Details → Links.", tab: "details" },
     { id: "video", label: "A Canvas, Reels or YouTube video", done: video, level: "required", hint: "Make one in Make, or put your own Canvas video in the song's folder as canvas.mp4 (it becomes the page's moving background).", tab: "generate" },
-    ...(s.instrumental ? [] : [{ id: "vocalStem", label: "Vocal stem", done: !!s.hasVocalStem, level: "recommended" as const, hint: "Add Suno's vocal stem in Prepare → Assets: it times the lyrics that light up on the page.", tab: "assets" }]),
+    ...(s.instrumental
+      ? []
+      : [
+          { id: "vocalStem", label: "Vocal stem", done: !!s.hasVocalStem, level: "recommended" as const, hint: "Add Suno's vocal stem in Prepare → Assets: it times the lyrics that light up on the page.", tab: "assets" },
+          { id: "lyricsSync", label: "Lyrics Sync", done: !!s.lyricsSynced, level: "required" as const, hint: "Time the lyrics in Prepare → Lyrics Sync: they make the 30-second preview and the lyrics that light up.", tab: "lyrics" },
+        ]),
     { id: "apple", label: "Apple Music link", done: !!songLink(s.links, "apple"), level: "recommended", hint: "Paste it in Prepare → Song Details → Links.", tab: "details" },
     { id: "youtube", label: "YouTube link", done: !!songLink(s.links, "youtube"), level: "recommended", hint: "Paste the posted video's link in Prepare → Song Details → Links.", tab: "details" },
     { id: "story", label: "The story", done: !!s.story?.trim(), level: "optional", hint: "Write it in Stories (top menu): the inspiration in one sentence, then the story.", tab: null },
@@ -151,6 +160,38 @@ export function publishChecklist(s: SongForSite): CheckItem[] {
   return items;
 }
 export const missingRequired = (items: CheckItem[]) => items.filter((i) => i.level === "required" && !i.done);
+
+// "Do this next" at the top of Publish (15 Dec 2026, Paul): the song's steps in order, the first not done is the next.
+// 1 vocal stem (recommended), 2 Lyrics Sync (needed to publish), 3 Publish, then reminders that never block: 4 the story,
+// 5 bouquet lines, 6 the YouTube link. live: the live page's checklist (null while it is read, or without a token);
+// published: the app has sent the page before.
+export type NextStep = { id: string; label: string; done: boolean; blocks: boolean; hint: string; tab: string | null; href?: string };
+export function nextSteps(checklist: CheckItem[], live: LiveItem[] | null, published: boolean): NextStep[] {
+  const check = (id: string) => checklist.find((i) => i.id === id);
+  const onLive = (id: string) => live?.find((i) => i.id === id);
+  const steps: NextStep[] = [];
+  for (const id of ["vocalStem", "lyricsSync"]) {
+    const c = check(id);
+    if (c) steps.push({ id, label: c.label, done: c.done, blocks: c.level === "required", hint: c.hint, tab: c.tab });
+  }
+  const pageLive = onLive("page");
+  const missing = missingRequired(checklist);
+  steps.push({
+    id: "publish",
+    label: "Publish",
+    done: pageLive ? pageLive.done : published,
+    blocks: true,
+    hint: missing.length ? `First: ${missing.map((i) => i.label).join(", ")}.` : "Press Publish above: the page is live in about a minute.",
+    tab: null,
+  });
+  const story = onLive("story");
+  steps.push({ id: "story", label: "The story", done: story ? story.done : !!check("story")?.done, blocks: false, hint: story?.hint ?? "Write it in Stories (top menu).", tab: null, href: "/stories" });
+  const bouquet = onLive("bouquet");
+  steps.push({ id: "bouquet", label: "Bouquet lines", done: !!bouquet?.done, blocks: false, hint: "Pick the lines a bouquet can carry in Bouquets (top menu).", tab: null, href: "/bouquets" });
+  const yt = check("youtube");
+  steps.push({ id: "youtube", label: "YouTube link", done: !!yt?.done, blocks: false, hint: "Paste the posted video's link in Prepare → Song Details → Links, then Publish.", tab: "details" });
+  return steps;
+}
 
 // ---- Ready for the website (12 Dec 2026, Paul: "maybe I need a checklist to go through") ------------------------
 // What the LIVE page has, read from the site's own copy of the song (and its release, for the layered hero), so

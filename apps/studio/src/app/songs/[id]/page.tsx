@@ -144,7 +144,7 @@ async function Song({ params, searchParams }: { params: Promise<{ id: string }>;
   // Publish (8 Dec 2026): the website checklist's state ("2 to do", "Ready to publish", "Published 8 Dec").
   let publishLine: StageStatus = { text: "Website", tone: "muted" };
   try {
-    publishLine = withWorkspace((ws) => publishStatus(websiteView(ws, id)));
+    publishLine = await withWorkspaceAsync(async (ws) => publishStatus(await websiteView(ws, id)));
   } catch {
     // shown in the stage itself
   }
