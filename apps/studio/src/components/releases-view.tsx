@@ -502,7 +502,7 @@ export function ReleaseDetail({ name }: { name: string }) {
           </DialogHeader>
           {error && dialog === "send" ? <p className="text-sm text-red-200">{error}</p> : null}
           {!send ? (
-            !error ? <p className="text-muted-foreground text-sm">Reading the website…</p> : null
+            !error ? <p className="text-muted-foreground text-sm">Reading the website (a few seconds)…</p> : null
           ) : (
             <div className="flex flex-col gap-3 text-sm">
               <ol className="flex max-h-64 list-decimal flex-col gap-0.5 overflow-y-auto pl-6" data-send-tracks>

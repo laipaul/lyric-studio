@@ -251,13 +251,17 @@ export async function sendCompilation(ws: Workspace, name: string, o: { preview?
   const slug = compilationSlug(r.name, r.website?.slug);
   const site = githubSite(cfg.token, cfg.repo, cfg.branch, deps.fetch);
   const { head, base } = await site.tree();
+  // The site's song pages, read 10 at a time (one by one took about 20 s).
   const pages: { slug: string; json: Record<string, unknown> }[] = [];
-  for (const p of (await site.list("content/songs")).filter((p) => p.endsWith(".json"))) {
-    const b = await site.read(p);
-    try {
-      if (b) pages.push({ slug: path.basename(p, ".json"), json: JSON.parse(b.toString("utf8")) as Record<string, unknown> });
-    } catch {
-      // a broken file on the site: left alone
+  const list = (await site.list("content/songs")).filter((p) => p.endsWith(".json"));
+  for (let i = 0; i < list.length; i += 10) {
+    const got = await Promise.all(list.slice(i, i + 10).map(async (p) => ({ p, b: await site.read(p) })));
+    for (const { p, b } of got) {
+      try {
+        if (b) pages.push({ slug: path.basename(p, ".json"), json: JSON.parse(b.toString("utf8")) as Record<string, unknown> });
+      } catch {
+        // a broken file on the site: left alone
+      }
     }
   }
   const tracks: CompilationTrack[] = songs.map((s) => {
