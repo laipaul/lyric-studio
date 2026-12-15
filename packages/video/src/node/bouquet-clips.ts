@@ -168,6 +168,7 @@ export async function makeBouquetClips(ws: Workspace, slugs: readonly string[] =
   const tmp = mkdtempSync(path.join(os.tmpdir(), "lyric-bouquet-clips-"));
   const gh = github(cfg.token, cfg.repo, deps.fetch);
   const tree: { path: string; mode: "100644"; type: "blob"; sha: string }[] = [];
+  const pageClips = new Map<string, Map<string, ClipField>>(); // page → its options' clips (by lines), to apply again if the site moved on
   const reports: ClipReport[] = [];
   try {
     for (const file of pages) {
@@ -217,6 +218,7 @@ export async function makeBouquetClips(ws: Workspace, slugs: readonly string[] =
         const text = `${JSON.stringify(page, null, 2)}\n`;
         const b = await gh.call<{ sha: string }>("POST", "/git/blobs", { content: Buffer.from(text, "utf8").toString("base64"), encoding: "base64" });
         tree.push({ path: file, mode: "100644", type: "blob", sha: b.sha });
+        pageClips.set(file, new Map(opts.filter((x) => x.clip && typeof x.lines === "string").map((x) => [x.lines as string, x.clip as ClipField])));
       }
     }
   } finally {
@@ -226,8 +228,29 @@ export async function makeBouquetClips(ws: Workspace, slugs: readonly string[] =
   const skipped = reports.reduce((n, r) => n + r.skipped.length, 0);
   const summary = `${made} clip${made === 1 ? "" : "s"} made${skipped ? `, ${skipped} line${skipped === 1 ? "" : "s"} skipped` : ""} (${reports.length} song${reports.length === 1 ? "" : "s"}).`;
   if (!tree.length || o.dryRun) return { branch, songs: reports, commitUrl: null, summary };
-  const t = await gh.call<{ sha: string }>("POST", "/git/trees", { base_tree: base, tree });
-  const commit = await gh.call<{ sha: string; html_url?: string }>("POST", "/git/commits", { message: `Lyric Studio: bouquet clips, ${summary}`, tree: t.sha, parents: [head] });
-  await gh.call("PATCH", `/git/refs/heads/${encodeURIComponent(branch)}`, { sha: commit.sha, force: false });
-  return { branch, songs: reports, commitUrl: commit.html_url ?? `https://github.com/${cfg.repo}/commit/${commit.sha}`, summary };
+  // One commit. When someone pushed to the branch meanwhile (the song pages are edited there too), the clips go on
+  // top of the new head: each page is read again and only its options' clip fields are set (the clips are the same).
+  let at = { head, base, tree };
+  for (let attempt = 0; ; attempt++) {
+    const t = await gh.call<{ sha: string }>("POST", "/git/trees", { base_tree: at.base, tree: at.tree });
+    const commit = await gh.call<{ sha: string; html_url?: string }>("POST", "/git/commits", { message: `Lyric Studio: bouquet clips, ${summary}`, tree: t.sha, parents: [at.head] });
+    try {
+      await gh.call("PATCH", `/git/refs/heads/${encodeURIComponent(branch)}`, { sha: commit.sha, force: false });
+      return { branch, songs: reports, commitUrl: commit.html_url ?? `https://github.com/${cfg.repo}/commit/${commit.sha}`, summary };
+    } catch (e) {
+      if ((e as { status?: number }).status !== 422 || attempt >= 4) throw e;
+    }
+    const fresh = githubSite(cfg.token, cfg.repo, branch, deps.fetch);
+    const now = await fresh.tree();
+    const next = tree.filter((e) => !pageClips.has(e.path));
+    for (const [file, clips] of pageClips) {
+      const buf = await fresh.read(file);
+      if (!buf) continue;
+      const page = JSON.parse(buf.toString("utf8")) as { lyricOptions?: Record<string, unknown>[] };
+      for (const x of page.lyricOptions ?? []) if (typeof x?.lines === "string" && clips.has(x.lines)) x.clip = clips.get(x.lines);
+      const b = await gh.call<{ sha: string }>("POST", "/git/blobs", { content: Buffer.from(`${JSON.stringify(page, null, 2)}\n`, "utf8").toString("base64"), encoding: "base64" });
+      next.push({ path: file, mode: "100644", type: "blob", sha: b.sha });
+    }
+    at = { head: now.head, base: now.base, tree: next };
+  }
 }
