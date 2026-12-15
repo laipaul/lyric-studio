@@ -3,31 +3,50 @@
 // referenced, never moved or changed. Removing a release moves its file to releases\_removed\ (Restore).
 // The release grid (songs x platforms, the Library's colours) and "Make all" (one video for every missing
 // platform of every song, queued for the worker) are built here. No rendering code is imported.
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 
 import { absPath, makeRun, project as projectTable, safeName, type Workspace } from "@lyric/db";
 
+import { cleanDate, cleanLink, collectionJson, collectionText, compilationCoverPath, compilationFile, compilationSlug, type CompilationTrack } from "../compilation";
 import { chipState, type ChipState } from "../library-status";
+import { matchesSong } from "../stories";
+import { slugify } from "../website";
+import { githubSite } from "./bouquets";
 import { platformLabels, songCard, type SongCard } from "./library";
 import { isRemovedSong } from "./song-folder";
 import { songEp } from "./project-settings";
 import { enqueueRun, generateOptions } from "./runs";
 import { RELEASE_PLATFORMS, songTodo } from "./song-stages";
+import { github, makeMedia, websiteConfig } from "./website";
 
 export const RELEASES_DIR = "releases";
 const REMOVED = "_removed";
 
-export type Release = { name: string; songs: string[]; createdAt: string };
+// Since 15 Dec 2026 (Compilations): a cover of its own (a file beside the release file), the Spotify and Apple Music
+// album links, the release date, and what was last sent to the website (its slug there and the cover's hash).
+export type Release = {
+  name: string;
+  songs: string[];
+  createdAt: string;
+  cover?: string; // file name in workspace\releases\ ("<name>.cover.jpg")
+  spotify?: string;
+  apple?: string;
+  released?: string; // YYYY-MM-DD
+  website?: { slug: string; coverHash?: string; at?: string; commitUrl?: string; pageUrl?: string };
+};
 export type ReleaseCell = { platform: string; state: ChipState | "unused"; videos: number; approved: number };
 export type ReleaseRow = { id: string; title: string; cover: string | null; cells: ReleaseCell[] };
-export type ReleaseView = Release & {
+export type ReleaseView = Omit<Release, "cover"> & {
   platforms: { name: string; label: string }[]; // the grid's columns: every platform a song of the release uses
   rows: ReleaseRow[];
   missingSongs: string[]; // ids no longer in the Library
   ready: number; // cells approved
   total: number; // cells the songs use
-  cover: string | null; // the first song's cover
+  cover: string | null; // its own cover, else the first song's cover (a workspace path for /api/files)
+  ownCover: boolean;
 };
 
 const dir = (ws: Workspace) => absPath(ws, RELEASES_DIR);
@@ -42,7 +61,7 @@ function cleanName(name: string): string {
 function read(file: string): Release | null {
   try {
     const r = JSON.parse(readFileSync(file, "utf8")) as Partial<Release>;
-    return { name: String(r.name ?? path.basename(file, ".json")), songs: Array.isArray(r.songs) ? r.songs.map(String) : [], createdAt: String(r.createdAt ?? "") };
+    return { ...r, name: String(r.name ?? path.basename(file, ".json")), songs: Array.isArray(r.songs) ? r.songs.map(String) : [], createdAt: String(r.createdAt ?? "") };
   } catch {
     return null;
   }
@@ -79,9 +98,13 @@ export function createRelease(ws: Workspace, name: string, songs: string[], now 
 }
 
 // Rename and / or a new song list (in the order given).
-export function updateRelease(ws: Workspace, name: string, change: { name?: string; songs?: string[] }): Release {
+export type ReleaseChange = { name?: string; songs?: string[]; spotify?: string; apple?: string; released?: string };
+export function updateRelease(ws: Workspace, name: string, change: ReleaseChange): Release {
   const r = getRelease(ws, name);
   let next: Release = { ...r };
+  if (change.spotify !== undefined) next.spotify = cleanLink("spotify", change.spotify);
+  if (change.apple !== undefined) next.apple = cleanLink("apple", change.apple);
+  if (change.released !== undefined) next.released = cleanDate(change.released);
   if (change.songs) {
     const ids = knownIds(ws);
     next.songs = [...new Set(change.songs)].filter((s) => ids.has(s));
@@ -101,6 +124,13 @@ export function updateRelease(ws: Workspace, name: string, change: { name?: stri
       renameSync(from, path.join(dir(ws), REMOVED, `${r.name} (renamed ${stamp()}).json`));
     }
     next = { ...next, name: clean };
+    // Its cover follows the new name (the website keeps the same page: its slug was saved when it was sent).
+    if (r.cover && existsSync(path.join(dir(ws), r.cover))) {
+      const to = `${clean}.cover${path.extname(r.cover)}`;
+      renameSync(path.join(dir(ws), r.cover), path.join(dir(ws), `${to}.moving`));
+      renameSync(path.join(dir(ws), `${to}.moving`), path.join(dir(ws), to));
+      next.cover = to;
+    }
   }
   write(ws, next);
   return next;
@@ -171,7 +201,114 @@ export function releaseView(ws: Workspace, name: string): ReleaseView {
       return { platform: pl.name, state, videos: p.videos, approved: p.approved };
     }),
   }));
-  return { ...r, platforms, rows, missingSongs: r.songs.filter((id) => !byId.has(id)), ready, total, cover: cards.find((c) => c.cover)?.cover ?? null };
+  const own = r.cover && existsSync(path.join(dir(ws), r.cover)) ? `${RELEASES_DIR}/${r.cover}` : null;
+  return { ...r, platforms, rows, missingSongs: r.songs.filter((id) => !byId.has(id)), ready, total, cover: own ?? cards.find((c) => c.cover)?.cover ?? null, ownCover: !!own };
+}
+
+// ---- Cover (15 Dec 2026) ------------------------------------------------------------------------------------
+// A picture of its own, kept beside the release file. A new one replaces the old, which moves to _removed\.
+const COVER_TYPES = [".jpg", ".jpeg", ".png", ".webp"];
+export function setReleaseCover(ws: Workspace, name: string, fileName: string, data: Buffer): Release {
+  const r = getRelease(ws, name);
+  const ext = path.extname(fileName).toLowerCase();
+  if (!COVER_TYPES.includes(ext)) throw new Error("The cover is a picture: JPG, PNG or WebP.");
+  if (r.cover && existsSync(path.join(dir(ws), r.cover))) {
+    mkdirSync(path.join(dir(ws), REMOVED), { recursive: true });
+    renameSync(path.join(dir(ws), r.cover), path.join(dir(ws), REMOVED, `${path.basename(r.cover, path.extname(r.cover))} (replaced ${stamp()})${path.extname(r.cover)}`));
+  }
+  const file = `${r.name}.cover${ext === ".jpeg" ? ".jpg" : ext}`;
+  writeFileSync(path.join(dir(ws), file), data);
+  const next = { ...r, cover: file };
+  write(ws, next);
+  return next;
+}
+
+// ---- Send to website (15 Dec 2026) --------------------------------------------------------------------------
+// One commit: content/collections/<slug>.json (the songs in this order, each linked to its own page on the site) and
+// the cover (public/media/covers/<slug>.jpg, only when it is new or changed). What the site already has in that file
+// (intro, subtitle, moving cover layers, published) stays.
+export type CompilationSend = {
+  status: "preview" | "sent" | "up-to-date";
+  slug: string;
+  tracks: { title: string; page: boolean }[];
+  noPage: string[];
+  cover: "new" | "same" | "none";
+  isNew: boolean;
+  summary: string;
+  pageUrl: string;
+  commitUrl: string | null;
+};
+
+const fileHash = (f: string) => createHash("sha1").update(readFileSync(f)).digest("hex").slice(0, 16);
+
+export async function sendCompilation(ws: Workspace, name: string, o: { preview?: boolean } = {}, deps: { env?: NodeJS.ProcessEnv; fetch?: typeof fetch; media?: typeof makeMedia; now?: () => Date } = {}): Promise<CompilationSend> {
+  const r = getRelease(ws, name);
+  const cfg = websiteConfig(deps.env);
+  if (!cfg.token) throw new Error("No WEBSITE_GITHUB_TOKEN in D:\\videomaker\\.env yet (the same token as Publish): nothing was sent. Add it, then restart Lyric Studio.");
+  const byId = new Map(ws.db.select().from(projectTable).all().filter((p) => !isRemovedSong(p.folder)).map((p) => [p.id, p]));
+  const songs = r.songs.flatMap((id) => (byId.has(id) ? [byId.get(id)!] : []));
+  if (!songs.length) throw new Error("Add the songs first (Songs), then send it.");
+  const slug = compilationSlug(r.name, r.website?.slug);
+  const site = githubSite(cfg.token, cfg.repo, cfg.branch, deps.fetch);
+  const { head, base } = await site.tree();
+  const pages: { slug: string; json: Record<string, unknown> }[] = [];
+  for (const p of (await site.list("content/songs")).filter((p) => p.endsWith(".json"))) {
+    const b = await site.read(p);
+    try {
+      if (b) pages.push({ slug: path.basename(p, ".json"), json: JSON.parse(b.toString("utf8")) as Record<string, unknown> });
+    } catch {
+      // a broken file on the site: left alone
+    }
+  }
+  const tracks: CompilationTrack[] = songs.map((s) => {
+    const page = pages.find((pg) => matchesSong(s.artist, s.title, slugify(s.title), pg.json, pg.slug));
+    return { title: page && typeof page.json.title === "string" ? page.json.title : s.title, song: page ? String(page.json.slug ?? page.slug) : "" };
+  });
+  const file = compilationFile(slug);
+  const existingBuf = await site.read(file);
+  let existing: Record<string, unknown> | null = null;
+  try {
+    existing = existingBuf ? (JSON.parse(existingBuf.toString("utf8")) as Record<string, unknown>) : null;
+  } catch {
+    existing = null;
+  }
+  const coverSrc = r.cover && existsSync(path.join(dir(ws), r.cover)) ? path.join(dir(ws), r.cover) : null;
+  const coverHash = coverSrc ? fileHash(coverSrc) : undefined;
+  const coverOnSite = (await site.list("public/media/covers")).includes(compilationCoverPath(slug));
+  const sendCover = !!coverSrc && (!coverOnSite || r.website?.coverHash !== coverHash);
+  const json = collectionJson(existing, { title: r.name, slug, cover: coverSrc ? `/media/covers/${slug}.jpg` : null, spotify: r.spotify ?? "", apple: r.apple ?? "", released: r.released ?? "", tracks });
+  const text = collectionText(json);
+  const pageUrl = `${cfg.url}/collections/${slug}/`;
+  const noPage = tracks.filter((t) => !t.song).map((t) => t.title);
+  const out: CompilationSend = { status: "preview", slug, tracks: tracks.map((t) => ({ title: t.title, page: !!t.song })), noPage, cover: sendCover ? "new" : coverSrc ? "same" : "none", isNew: !existing, summary: "", pageUrl, commitUrl: null };
+  const unchanged = !!existingBuf && existingBuf.toString("utf8").replace(/\r\n/g, "\n") === text && !sendCover;
+  const notOn = noPage.length ? ` ${noPage.length} song${noPage.length === 1 ? " has" : "s have"} no page on the website yet, so ${noPage.length === 1 ? "it is" : "they are"} listed without a link: ${noPage.join(", ")}.` : "";
+  if (o.preview) return { ...out, summary: unchanged ? `The website already has this compilation as it is here.${notOn}` : `Would send “${r.name}” (${tracks.length} songs${sendCover ? ", the cover" : ""})${existing ? "" : " as a new page"}.${notOn}` };
+  if (unchanged) return { ...out, status: "up-to-date", summary: `Already up to date: the website has this compilation as it is here.${notOn}` };
+  const gh = github(cfg.token, cfg.repo, deps.fetch);
+  const entries: { path: string; mode: "100644"; type: "blob"; sha: string }[] = [];
+  if (sendCover && coverSrc) {
+    const tmp = mkdtempSync(path.join(os.tmpdir(), "lyric-compilation-"));
+    try {
+      const src = path.join(tmp, `src${path.extname(coverSrc)}`);
+      copyFileSync(coverSrc, src);
+      const data = await (deps.media ?? makeMedia)({ kind: "image", src, dest: compilationCoverPath(slug), width: 1200 } as Parameters<typeof makeMedia>[0], tmp);
+      const b = await gh.call<{ sha: string }>("POST", "/git/blobs", { content: data.toString("base64"), encoding: "base64" });
+      entries.push({ path: compilationCoverPath(slug), mode: "100644", type: "blob", sha: b.sha });
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  }
+  const jb = await gh.call<{ sha: string }>("POST", "/git/blobs", { content: Buffer.from(text, "utf8").toString("base64"), encoding: "base64" });
+  entries.push({ path: file, mode: "100644", type: "blob", sha: jb.sha });
+  const tree = await gh.call<{ sha: string }>("POST", "/git/trees", { base_tree: base, tree: entries });
+  const commit = await gh.call<{ sha: string; html_url?: string }>("POST", "/git/commits", { message: `Lyric Studio: compilation ${r.name} (${tracks.length} songs${sendCover ? ", cover" : ""})`, tree: tree.sha, parents: [head] });
+  await gh.call("PATCH", `/git/refs/heads/${encodeURIComponent(cfg.branch)}`, { sha: commit.sha, force: false });
+  const commitUrl = commit.html_url ?? `https://github.com/${cfg.repo}/commit/${commit.sha}`;
+  const hidden = existing && existing.published === false ? " It is still hidden on the website (switch it on in the website's admin)." : "";
+  const summary = `Sent “${r.name}” (${tracks.length} songs${sendCover ? ", the cover" : ""}). Live on the website in about a minute.${hidden}${notOn}`;
+  write(ws, { ...r, website: { slug, coverHash: coverHash ?? r.website?.coverHash, at: (deps.now?.() ?? new Date()).toISOString(), commitUrl, pageUrl } });
+  return { ...out, status: "sent", summary, commitUrl };
 }
 
 // ---- Make all ---------------------------------------------------------------------------------------

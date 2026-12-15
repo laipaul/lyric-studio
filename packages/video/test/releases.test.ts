@@ -23,6 +23,8 @@ import {
   removeRelease,
   renderSecondsPerUnit,
   restoreRelease,
+  sendCompilation,
+  setReleaseCover,
   updateRelease,
 } from "../src/node/releases";
 
@@ -115,5 +117,63 @@ describe("releases", () => {
     expect(restoreRelease(ws, removed.file)).toBe("in the mood");
     expect(getRelease(ws, "in the mood").songs).toEqual([ids.Love, ids.Heart]);
     expect(existsSync(songPathsById(ws, ids.Heart).recipe!)).toBe(true);
+  });
+
+  it("compilations: links, date, its own cover (follows a rename) and the order", () => {
+    createRelease(ws, "Best Of", [ids.Heart, ids.Love]);
+    expect(updateRelease(ws, "Best Of", { spotify: "https://open.spotify.com/album/x?si=1", apple: "https://music.apple.com/album/y/1", released: "2025-12-19", songs: [ids.Love, ids.Heart] })).toMatchObject({ spotify: "https://open.spotify.com/album/x", released: "2025-12-19", songs: [ids.Love, ids.Heart] });
+    expect(() => updateRelease(ws, "Best Of", { apple: "https://evil.example" })).toThrow(/music\.apple\.com/);
+    expect(() => setReleaseCover(ws, "Best Of", "cover.gif", Buffer.from("x"))).toThrow(/JPG, PNG or WebP/);
+    setReleaseCover(ws, "Best Of", "My Cover.JPEG", Buffer.from("one"));
+    expect(releaseView(ws, "Best Of")).toMatchObject({ cover: "releases/Best Of.cover.jpg", ownCover: true });
+    setReleaseCover(ws, "Best Of", "b.png", Buffer.from("two")); // the old one is kept aside
+    expect(readdirSync(path.join(ws.dir, "releases", "_removed")).some((f) => f.startsWith("Best Of.cover (replaced "))).toBe(true);
+    const r = updateRelease(ws, "Best Of", { name: "Best Of 2025" });
+    expect(r.cover).toBe("Best Of 2025.cover.png");
+    expect(existsSync(path.join(ws.dir, "releases", "Best Of 2025.cover.png"))).toBe(true);
+    expect(getRelease(ws, "Best Of 2025")).toMatchObject({ spotify: "https://open.spotify.com/album/x", apple: "https://music.apple.com/album/y/1" });
+  });
+
+  it("Send to website: one commit with the collection file (each song linked to its page) and the cover", async () => {
+    const files: Record<string, string> = {
+      "content/songs/love.json": JSON.stringify({ title: "Love", slug: "love" }),
+      "content/collections/best-of-2025.json": JSON.stringify({ title: "Best Of 2025", slug: "best-of-2025", published: true, intro: "Kept", layers: { back: "/b.webp" }, tracks: [] }),
+    };
+    const sent: { path: string; text: string }[] = [];
+    const blobs: Record<string, string> = {};
+    let n = 0;
+    const fetch = (async (url: string, init?: RequestInit) => {
+      const u = String(url).replace("https://api.github.com/repos/laipaul/life-lyrics-website", "");
+      const ok = (j: unknown) => new Response(JSON.stringify(j), { status: 200 });
+      if (u.startsWith("/git/ref/heads/")) return ok({ object: { sha: "head" } });
+      if (u.startsWith("/git/commits/head")) return ok({ tree: { sha: "base" } });
+      if (u.startsWith("/git/trees/base")) return ok({ tree: Object.keys(files).map((p) => ({ path: p, type: "blob", sha: `sha:${p}` })) });
+      if (u.startsWith("/git/blobs/sha:")) return ok({ content: Buffer.from(files[u.slice("/git/blobs/sha:".length)]).toString("base64"), encoding: "base64" });
+      if (u === "/git/blobs") {
+        const b = JSON.parse(String(init!.body)) as { content: string };
+        blobs[`b${++n}`] = Buffer.from(b.content, "base64").toString("utf8");
+        return ok({ sha: `b${n}` });
+      }
+      if (u === "/git/trees") {
+        for (const e of (JSON.parse(String(init!.body)) as { tree: { path: string; sha: string }[] }).tree) sent.push({ path: e.path, text: blobs[e.sha] });
+        return ok({ sha: "t" });
+      }
+      if (u === "/git/commits") return ok({ sha: "c", html_url: "https://github.com/x/commit/c" });
+      if (u.startsWith("/git/refs/heads/")) return ok({});
+      return new Response("?", { status: 404 });
+    }) as typeof globalThis.fetch;
+    const env = { WEBSITE_GITHUB_TOKEN: "t" } as NodeJS.ProcessEnv;
+    const media = async () => Buffer.from("jpeg");
+    const preview = await sendCompilation(ws, "Best Of 2025", { preview: true }, { env, fetch, media });
+    expect(preview).toMatchObject({ status: "preview", slug: "best-of-2025", cover: "new", isNew: false, noPage: ["Heart"] });
+    expect(preview.tracks).toEqual([{ title: "Love", page: true }, { title: "Heart", page: false }]);
+    expect(sent).toEqual([]);
+    const r = await sendCompilation(ws, "Best Of 2025", {}, { env, fetch, media });
+    expect(r.status).toBe("sent");
+    expect(sent.map((s) => s.path)).toEqual(["public/media/covers/best-of-2025.jpg", "content/collections/best-of-2025.json"]);
+    const j = JSON.parse(sent[1].text) as Record<string, unknown>;
+    expect(j).toMatchObject({ title: "Best Of 2025", intro: "Kept", layers: { back: "/b.webp" }, cover: "/media/covers/best-of-2025.jpg", spotifyPlaylist: "https://open.spotify.com/album/x", releaseDate: "2025-12-19" });
+    expect(j.tracks).toEqual([{ title: "Love", song: "love" }, { title: "Heart", song: "" }]);
+    expect(getRelease(ws, "Best Of 2025").website).toMatchObject({ slug: "best-of-2025", pageUrl: "https://lifelyricsmusic.com/collections/best-of-2025/" });
   });
 });

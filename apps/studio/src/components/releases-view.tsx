@@ -1,12 +1,12 @@
 "use client";
 
-import { ArrowLeft, Check, Disc3, Package, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, Check, Disc3, Globe, ImageUp, Package, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { ChipState } from "@lyric/video/library-status";
-import type { MakeAllPlan, ReleaseView } from "@lyric/video/releases";
+import type { CompilationSend, MakeAllPlan, ReleaseView } from "@lyric/video/releases";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -52,8 +52,8 @@ export function ReleasesList() {
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 p-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl">Releases</h1>
-          <p className="text-muted-foreground text-sm">Songs you put out together (an EP, a batch): what is ready for each platform, and Make all for what is missing.</p>
+          <h1 className="text-3xl">Compilations</h1>
+          <p className="text-muted-foreground text-sm">Songs put out together (a best-of, an EP, a batch), in your order, with their cover and album links: Send to website makes its page; Make all makes the videos still missing.</p>
         </div>
       </div>
       {error ? <p className="rounded-md border border-red-400/30 bg-red-400/10 px-4 py-2 text-sm text-red-200">{error}</p> : null}
@@ -67,10 +67,10 @@ export function ReleasesList() {
               <span className="border-brand/50 text-brand flex size-12 items-center justify-center rounded-full border">
                 <Plus className="size-6" />
               </span>
-              <span className="text-sm font-medium">New release</span>
+              <span className="text-sm font-medium">New compilation</span>
               {!data.releases.length ? (
                 <span className="flex items-center gap-1 px-6 text-center text-xs">
-                  <Disc3 className="text-brand size-3.5 shrink-0" /> Group the songs you want to put out together.
+                  <Disc3 className="text-brand size-3.5 shrink-0" /> Group songs you put out together, e.g. a best-of.
                 </span>
               ) : null}
             </button>
@@ -100,7 +100,7 @@ export function ReleasesList() {
       )}
       {data?.removed.length ? (
         <details className="text-sm" data-removed-releases>
-          <summary className="text-muted-foreground cursor-pointer">Removed releases ({data.removed.length}) · kept in releases\_removed\</summary>
+          <summary className="text-muted-foreground cursor-pointer">Removed compilations ({data.removed.length}) · kept in releases\_removed\</summary>
           <ul className="mt-2 flex flex-col gap-1">
             {data.removed.map((r) => (
               <li key={r.file} className="flex items-center gap-3 text-xs">
@@ -116,7 +116,7 @@ export function ReleasesList() {
       {data ? (
         <SongsDialog
           open={creating}
-          title="New release"
+          title="New compilation"
           candidates={data.candidates}
           initialName=""
           initialSongs={[]}
@@ -158,7 +158,7 @@ function SongsDialog({
       <DialogContent data-songs-dialog>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>Tick the songs of this release. Their videos and settings stay as they are.</DialogDescription>
+          <DialogDescription>Tick its songs; you put them in order on its page. The songs stay on their own EPs, and their videos and settings stay as they are.</DialogDescription>
         </DialogHeader>
         {open ? <SongsForm candidates={candidates} initialName={initialName} initialSongs={initialSongs} askName={askName} onClose={onClose} onSave={onSave} /> : null}
       </DialogContent>
@@ -192,7 +192,7 @@ function SongsForm({ candidates, initialName, initialSongs, askName, onClose, on
         }
       }}
     >
-      {askName ? <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="release name (e.g. the EP's title)" data-release-name /> : null}
+      {askName ? <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="name (e.g. Best Love Songs 2025)" data-release-name /> : null}
       {askName && eps.length ? (
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
           <span className="text-muted-foreground">Pick an EP:</span>
@@ -253,9 +253,10 @@ export function ReleaseDetail({ name }: { name: string }) {
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [dialog, setDialog] = useState<"songs" | "rename" | "delete" | "make" | null>(null);
+  const [dialog, setDialog] = useState<"songs" | "rename" | "delete" | "make" | "send" | null>(null);
   const [plan, setPlan] = useState<MakeAllPlan | null>(null);
   const [busy, setBusy] = useState(false);
+  const [send, setSend] = useState<CompilationSend | null>(null);
   const url = releaseUrl(name);
   const load = () =>
     Promise.all([call<ReleaseView>(url), call<ListData>("/api/releases")])
@@ -265,6 +266,43 @@ export function ReleaseDetail({ name }: { name: string }) {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per release
   }, [name]);
+
+  // The order: ↑ / ↓ on a row saves the new order at once.
+  async function move(i: number, by: -1 | 1) {
+    if (!view) return;
+    const ids = view.rows.map((r) => r.id);
+    [ids[i], ids[i + by]] = [ids[i + by], ids[i]];
+    const missing = view.songs.filter((id) => !ids.includes(id));
+    try {
+      await call(url, { method: "PATCH", ...json({ songs: [...ids, ...missing] }) });
+      await load();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+  async function openSend() {
+    setError(null);
+    setSend(null);
+    setDialog("send");
+    try {
+      setSend(await call<CompilationSend>(`${url}/website`));
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+  async function sendNow() {
+    setBusy(true);
+    try {
+      const r = await call<CompilationSend>(`${url}/website`, { method: "POST" });
+      setNotice(r.summary);
+      setDialog(null);
+      await load();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function openMake() {
     setError(null);
@@ -294,9 +332,9 @@ export function ReleaseDetail({ name }: { name: string }) {
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 p-8" data-release-view={name}>
       <Link href="/releases" className="text-muted-foreground hover:text-foreground flex w-fit items-center gap-1 text-sm">
-        <ArrowLeft className="size-4" /> Releases
+        <ArrowLeft className="size-4" /> Compilations
       </Link>
-      {error && dialog !== "make" ? <p className="rounded-md border border-red-400/30 bg-red-400/10 px-4 py-2 text-sm text-red-200">{error}</p> : null}
+      {error && dialog !== "make" && dialog !== "send" ? <p className="rounded-md border border-red-400/30 bg-red-400/10 px-4 py-2 text-sm text-red-200">{error}</p> : null}
       {view ? (
         <>
           <div className="flex flex-wrap items-end justify-between gap-4">
@@ -335,6 +373,7 @@ export function ReleaseDetail({ name }: { name: string }) {
               {notice}
             </p>
           ) : null}
+          <Details view={view} url={url} onSaved={load} onError={setError} onSend={openSend} />
           {view.missingSongs.length ? <p className="text-xs text-amber-200">{view.missingSongs.length} song(s) of this release are no longer in the Library: remove them with “Songs”.</p> : null}
 
           {view.rows.length ? (
@@ -342,6 +381,7 @@ export function ReleaseDetail({ name }: { name: string }) {
               <table className="w-full text-sm" data-release-grid>
                 <thead>
                   <tr className="text-muted-foreground border-b text-left text-xs">
+                    <th className="w-16 px-2 py-2 font-normal" aria-label="Order" />
                     <th className="px-4 py-2 font-normal">Song</th>
                     {view.platforms.map((p) => (
                       <th key={p.name} className="px-2 py-2 text-center font-normal">
@@ -351,8 +391,17 @@ export function ReleaseDetail({ name }: { name: string }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {view.rows.map((row) => (
+                  {view.rows.map((row, i) => (
                     <tr key={row.id} data-release-row={row.title} className="border-b last:border-b-0">
+                      <td className="text-muted-foreground px-2 py-2 text-xs whitespace-nowrap">
+                        <span className="inline-block w-5 text-right tabular-nums">{i + 1}</span>
+                        <button type="button" title="Move up" aria-label={`Move ${row.title} up`} data-move-up={row.title} disabled={i === 0} onClick={() => move(i, -1)} className="hover:text-foreground ml-1 align-middle disabled:opacity-20">
+                          <ArrowUp className="size-3.5" />
+                        </button>
+                        <button type="button" title="Move down" aria-label={`Move ${row.title} down`} data-move-down={row.title} disabled={i === view.rows.length - 1} onClick={() => move(i, 1)} className="hover:text-foreground align-middle disabled:opacity-20">
+                          <ArrowDown className="size-3.5" />
+                        </button>
+                      </td>
                       <td className="px-4 py-2">
                         <Link href={`/songs/${row.id}`} className="flex items-center gap-3 hover:underline">
                           <span className="size-9 shrink-0 overflow-hidden rounded bg-black/40">
@@ -418,7 +467,7 @@ export function ReleaseDetail({ name }: { name: string }) {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Rename “{name}”</DialogTitle>
-            <DialogDescription>Only the release&apos;s name changes; its songs stay as they are.</DialogDescription>
+            <DialogDescription>Only the name changes here; its songs stay as they are. Once sent, its page on the website keeps its address.</DialogDescription>
           </DialogHeader>
           {dialog === "rename" ? <RenameForm initial={name} onCancel={() => setDialog(null)} onSave={async (to) => {
             const r = await call<{ name: string }>(url, { method: "PATCH", ...json({ name: to }) });
@@ -431,7 +480,7 @@ export function ReleaseDetail({ name }: { name: string }) {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Delete “{name}”?</DialogTitle>
-            <DialogDescription>The release moves to releases\_removed\ (you can restore it on the Releases page). Its songs and their videos are not touched.</DialogDescription>
+            <DialogDescription>It moves to releases\_removed\ (you can restore it on the Compilations page). Its songs and their videos are not touched, and its page on the website stays.</DialogDescription>
           </DialogHeader>
           <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={() => setDialog(null)}>
@@ -441,6 +490,40 @@ export function ReleaseDetail({ name }: { name: string }) {
               <Trash2 /> Delete
             </Button>
           </div>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={dialog === "send"} onOpenChange={(o) => !o && setDialog(null)}>
+        <DialogContent data-send-dialog>
+          <DialogHeader>
+            <DialogTitle>Send “{name}” to the website?</DialogTitle>
+            <DialogDescription>Its page on the website gets these songs in this order, each linked to its own page, with the cover and album links. The songs stay on their own EPs; what the website already has on that page (its intro, its moving cover) stays.</DialogDescription>
+          </DialogHeader>
+          {error && dialog === "send" ? <p className="text-sm text-red-200">{error}</p> : null}
+          {!send ? (
+            !error ? <p className="text-muted-foreground text-sm">Reading the website…</p> : null
+          ) : (
+            <div className="flex flex-col gap-3 text-sm">
+              <ol className="flex max-h-64 list-decimal flex-col gap-0.5 overflow-y-auto pl-6" data-send-tracks>
+                {send.tracks.map((t, i) => (
+                  <li key={i} className={t.page ? "" : "text-muted-foreground"}>
+                    {t.title}
+                    {t.page ? "" : " (no page yet: listed without a link)"}
+                  </li>
+                ))}
+              </ol>
+              <p className="text-muted-foreground" data-send-summary>
+                {send.summary} {send.isNew ? `New page: ${send.pageUrl}` : `Page: ${send.pageUrl}`}
+              </p>
+              <div className="flex justify-end gap-2">
+                <Button variant="outline" onClick={() => setDialog(null)}>
+                  Cancel
+                </Button>
+                <Button onClick={sendNow} disabled={busy} data-confirm-send>
+                  <Globe /> {busy ? "Sending…" : "Send"}
+                </Button>
+              </div>
+            </div>
+          )}
         </DialogContent>
       </Dialog>
       <Dialog open={dialog === "make"} onOpenChange={(o) => !o && setDialog(null)}>
@@ -502,6 +585,65 @@ export function ReleaseDetail({ name }: { name: string }) {
           )}
         </DialogContent>
       </Dialog>
+    </div>
+  );
+}
+
+// The compilation's cover, album links and release date (saved when a box is left), and Send to website.
+function Details({ view, url, onSaved, onError, onSend }: { view: ReleaseView; url: string; onSaved: () => Promise<unknown>; onError: (m: string) => void; onSend: () => void }) {
+  const fileRef = useRef<HTMLInputElement>(null);
+  const save = async (field: "spotify" | "apple" | "released", value: string) => {
+    if ((view[field] ?? "") === value.trim()) return;
+    try {
+      await call(url, { method: "PATCH", ...json({ [field]: value }) });
+      await onSaved();
+    } catch (e) {
+      onError((e as Error).message);
+    }
+  };
+  const upload = async (file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    try {
+      await call(`${url}/cover`, { method: "POST", body: form });
+      await onSaved();
+    } catch (e) {
+      onError((e as Error).message);
+    }
+  };
+  return (
+    <div className="flex flex-wrap items-end gap-3 rounded-xl border p-4" data-compilation-details>
+      <div className="flex flex-col gap-1">
+        <span className="text-muted-foreground text-xs">Cover</span>
+        <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()} data-compilation-cover>
+          <ImageUp /> {view.ownCover ? "Change cover…" : "Add cover…"}
+        </Button>
+        <input ref={fileRef} type="file" accept=".jpg,.jpeg,.png,.webp" className="hidden" data-compilation-cover-file onChange={(e) => (e.target.files?.[0] ? void upload(e.target.files[0]) : undefined, (e.target.value = ""))} />
+      </div>
+      <label className="flex min-w-64 flex-1 flex-col gap-1">
+        <span className="text-muted-foreground text-xs">Spotify album link</span>
+        <Input key={`s${view.spotify ?? ""}`} defaultValue={view.spotify ?? ""} placeholder="https://open.spotify.com/album/…" onBlur={(e) => void save("spotify", e.target.value)} data-compilation-spotify />
+      </label>
+      <label className="flex min-w-64 flex-1 flex-col gap-1">
+        <span className="text-muted-foreground text-xs">Apple Music album link</span>
+        <Input key={`a${view.apple ?? ""}`} defaultValue={view.apple ?? ""} placeholder="https://music.apple.com/…" onBlur={(e) => void save("apple", e.target.value)} data-compilation-apple />
+      </label>
+      <label className="flex flex-col gap-1">
+        <span className="text-muted-foreground text-xs">Release date</span>
+        <Input key={`d${view.released ?? ""}`} type="date" defaultValue={view.released ?? ""} onBlur={(e) => void save("released", e.target.value)} className="w-40" data-compilation-date />
+      </label>
+      <div className="flex flex-col items-start gap-1">
+        {view.website?.pageUrl ? (
+          <a href={view.website.pageUrl} target="_blank" rel="noreferrer" className="text-muted-foreground text-xs underline underline-offset-2" data-compilation-page>
+            On the website{view.website.at ? ` (sent ${new Date(view.website.at).toLocaleDateString()})` : ""}
+          </a>
+        ) : (
+          <span className="text-muted-foreground text-xs">Not on the website yet</span>
+        )}
+        <Button size="sm" onClick={onSend} disabled={!view.rows.length} data-send-compilation>
+          <Globe /> Send to website
+        </Button>
+      </div>
     </div>
   );
 }

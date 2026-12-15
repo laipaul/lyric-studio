@@ -4,6 +4,15 @@
 
 _The most recent steps (keep about 5). Everything earlier, in full: docs/history.md._
 
+### Compilations (was Releases): order, cover, album links, Send to website ✅ (to verify on the PC)
+Paul, 15 Dec 2026: "we already have Releases in place, check if that fits and rename as Compilations". Top menu Compilations
+(/releases). A compilation (a best-of) lists songs that stay on their own EPs. New: ↑ / ↓ per song (the order), Cover (a
+picture beside the file, workspace\releases\<name>.cover.jpg), Spotify and Apple Music album links, Release date, and
+Send to website (a preview first, then one commit: content/collections/<slug>.json in the best-love-songs-2026 format,
+each song linked to its own page, plus the cover; what the site already has there, intro, moving cover, published,
+stays). Best Love Songs 2025 is set up in it (14 of 15 songs: Without You Remix is not in the Library). Make all as it was.
+Known: the older test "Make all: only what is missing" already failed before this step.
+
 ### YouTube: the thumbnail keeps the logo when the video has none ✅ (to verify on the PC)
 Paul, 14 Dec 2026: new emblem set as the channel's YouTube watermark, so his brand.json now has logo.platforms []
 (no burned-in logo in new videos, no double logo). The 1280x720 thumbnail keeps the emblem (workspace\brand\logo.png,

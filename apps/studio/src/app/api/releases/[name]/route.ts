@@ -1,4 +1,5 @@
-// One release. GET: its grid. PATCH { name?, songs? }: rename / a new song list. DELETE: the release file
+// One release (a compilation). GET: its grid. PATCH { name?, songs?, spotify?, apple?, released? }: rename / a new song
+// list (in this order) / its album links and release date. DELETE: the release file
 // moves to releases\_removed\ (the songs and their videos are not touched).
 import { connection } from "next/server";
 
@@ -22,8 +23,9 @@ export async function GET(_request: Request, { params }: Params) {
 export async function PATCH(request: Request, { params }: Params) {
   const { name } = await params;
   try {
-    const body = (await request.json()) as { name?: string; songs?: string[] };
-    return Response.json(withWorkspace((ws) => updateRelease(ws, decodeURIComponent(name), { ...(body.name !== undefined ? { name: String(body.name) } : {}), ...(Array.isArray(body.songs) ? { songs: body.songs.map(String) } : {}) })));
+    const body = (await request.json()) as { name?: string; songs?: string[]; spotify?: string; apple?: string; released?: string };
+    const text = (k: "spotify" | "apple" | "released") => (body[k] !== undefined ? { [k]: String(body[k]) } : {});
+    return Response.json(withWorkspace((ws) => updateRelease(ws, decodeURIComponent(name), { ...(body.name !== undefined ? { name: String(body.name) } : {}), ...(Array.isArray(body.songs) ? { songs: body.songs.map(String) } : {}), ...text("spotify"), ...text("apple"), ...text("released") })));
   } catch (error) {
     return fail(error);
   }
