@@ -3,7 +3,7 @@ import { Suspense } from "react";
 
 import { knownArtists, listSongs, removedSongs } from "@lyric/video/library";
 import { migrationStatus } from "@lyric/video/migrate";
-import { onWebsite, siteSongSlugs } from "@lyric/video/website-node";
+import { onWebsite, recentlySent, siteSongSlugs } from "@lyric/video/website-node";
 
 import { LibraryView } from "@/components/library-view";
 import { MigrationBanner } from "@/components/migration-banner";
@@ -23,5 +23,6 @@ async function Library() {
   const { songs, artists, old, removed } = withWorkspace((ws) => ({ songs: listSongs(ws), artists: knownArtists(ws), old: migrationStatus(ws), removed: removedSongs(ws) }));
   // The Website chip (12 Dec 2026, Paul): which songs have their page on the website (the site's sitemap, cached).
   const website = await withWorkspaceAsync(async (ws) => onWebsite(ws, songs, await siteSongSlugs(ws))).catch(() => ({}) as Record<string, string | null>);
-  return <LibraryView songs={songs} artists={artists} removed={removed} website={website} banner={<MigrationBanner songs={old.songs} collections={old.collections} tidy={old.tidy} />} />;
+  const sent = withWorkspace((ws) => recentlySent(ws, Object.keys(website)));
+  return <LibraryView songs={songs} artists={artists} removed={removed} website={website} sent={sent} banner={<MigrationBanner songs={old.songs} collections={old.collections} tidy={old.tidy} />} />;
 }

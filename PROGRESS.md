@@ -4,6 +4,14 @@
 
 _The most recent steps (keep about 5). Everything earlier, in full: docs/history.md._
 
+### "Going live": green only once the website really has it ✅ (to verify on the PC)
+Paul, 15 Dec 2026: "well at the moment it says green after seconds" (the Cloudflare builds were failing and nothing went
+live). After Publish, Compilations → Send to website and Stories → Send: "Going live…" (amber) until the deployed site
+has that commit (the site's /version.json, written by every build, website commit 5808164; a later commit counts, by
+GitHub's compare) and the page answers with its title, checked every 15 s; then "Live on the website." (green). Not
+live 10 minutes after sending: red "The website didn't update", with a link to the Cloudflare builds. The Library's
+Website chip does the same for songs sent in the last half hour (amber "Going live…", red "Website ✗"). node/site-live.ts.
+
 ### Library: a Checklist on every song card, and an EP checklist ✅ (to verify on the PC)
 Paul, 15 Dec 2026: "by EP or song it'll be good to see what's missing by clicking on a Status or Checklist icon on that
 song card". Each card of the website's artist has a Checklist chip after Website: green ✓ when nothing blocks Publish,

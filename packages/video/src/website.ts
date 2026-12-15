@@ -181,7 +181,7 @@ export function nextSteps(checklist: CheckItem[], live: LiveItem[] | null, publi
     label: "Publish",
     done: pageLive ? pageLive.done : published,
     blocks: true,
-    hint: missing.length ? `First: ${missing.map((i) => i.label).join(", ")}.` : "Press Publish above: the page is live in about a minute.",
+    hint: missing.length ? `First: ${missing.map((i) => i.label).join(", ")}.` : "Press Publish above: the page goes live once the website is built (usually 1 to 3 minutes).",
     tab: null,
   });
   const story = onLive("story");

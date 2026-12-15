@@ -284,7 +284,7 @@ export async function publishToWebsite(ws: Workspace, projectId: string, choice:
         throw e;
       }
       const commitUrl = commit.html_url ?? `https://github.com/${cfg.repo}/commit/${commit.sha}`;
-      const summary = `Sent ${what}${kept.length ? `; kept the website's own ${kept.join(", ")}` : ""}. The page is live in about a minute.`;
+      const summary = `Sent ${what}${kept.length ? `; kept the website's own ${kept.join(", ")}` : ""}. It goes live once the website is built (usually 1 to 3 minutes).`;
       writeWebsiteFile(ws, projectId, { sent: plan.sent, last: { at: (deps.now?.() ?? new Date()).toISOString(), summary, commitUrl, pageUrl } });
       return { status: "published", slug: plan.slug, changes: plan.changes, kept, summary, pageUrl, commitUrl };
     }
@@ -334,6 +334,18 @@ export function onWebsite(ws: Workspace, songs: readonly { id: string; title: st
     const slug = slugify(s.title);
     const sent = readWebsiteFile(ws, s.id).last?.pageUrl ?? null;
     out[s.id] = slugs?.has(slug) ? `${cfg.url}/songs/${slug}/` : sent;
+  }
+  return out;
+}
+
+// Songs sent to the website in the last half hour (15 Dec 2026, Paul): the Library's Website chip shows "Going live"
+// until the deployed site has them (node/site-live.ts), red if it did not update.
+export type RecentSend = { at: string; commitUrl: string; pageUrl: string };
+export function recentlySent(ws: Workspace, ids: readonly string[], now: Date = new Date()): Record<string, RecentSend> {
+  const out: Record<string, RecentSend> = {};
+  for (const id of ids) {
+    const last = readWebsiteFile(ws, id).last;
+    if (last?.commitUrl && now.getTime() - new Date(last.at).getTime() < 30 * 60_000) out[id] = { at: last.at, commitUrl: last.commitUrl, pageUrl: last.pageUrl };
   }
   return out;
 }

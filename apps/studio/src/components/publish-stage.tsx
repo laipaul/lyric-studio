@@ -12,6 +12,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { nextSteps, type CheckItem, type Conflict, type LiveItem, type MovingCover, type NextStep } from "@lyric/video/website";
 
+import { GoingLive } from "@/components/going-live";
 import { useGoToTab } from "@/components/song-stages";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -126,7 +127,7 @@ export function PublishStage({ projectId }: { projectId: string }) {
             Website <span className="text-muted-foreground tracking-normal normal-case">· {host(view.siteUrl)}</span>
           </h2>
           <p className="text-muted-foreground text-xs">
-            {missing ? `${missing} thing${missing === 1 ? "" : "s"} still needed before this song can go on the website.` : "Ready: one click puts this song's page on your website (live in about a minute)."} What you change in the website&apos;s admin is never replaced without asking.
+            {missing ? `${missing} thing${missing === 1 ? "" : "s"} still needed before this song can go on the website.` : "Ready: one click puts this song's page on your website (live once the website is built, usually 1 to 3 minutes)."} What you change in the website&apos;s admin is never replaced without asking.
           </p>
         </div>
         <a href={view.pageUrl} target="_blank" rel="noreferrer" className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-xs underline" data-publish-page>
@@ -165,7 +166,7 @@ export function PublishStage({ projectId }: { projectId: string }) {
       </Dialog>
 
       {note ? (
-        <p data-publish-result={note.ok ? "ok" : "error"} className={note.ok ? "rounded-md border border-emerald-400/25 bg-emerald-400/5 p-3 text-sm text-emerald-200" : "rounded-md border border-red-400/30 bg-red-400/10 p-3 text-sm text-red-200"}>
+        <p data-publish-result={note.ok ? "ok" : "error"} className={note.ok ? "bg-card rounded-md border p-3 text-sm" : "rounded-md border border-red-400/30 bg-red-400/10 p-3 text-sm text-red-200"}>
           {note.text}{" "}
           {note.pageUrl ? (
             <a href={note.pageUrl} target="_blank" rel="noreferrer" className="text-brand inline-flex items-center gap-1 underline">
@@ -177,6 +178,10 @@ export function PublishStage({ projectId }: { projectId: string }) {
         <p data-publish-last className="text-muted-foreground text-xs">
           Last published {when(view.last.at)}: {view.last.summary}
         </p>
+      ) : null}
+      {/* 15 Dec 2026, Paul ("it says green after seconds"): green only once the website has it. */}
+      {view.last?.commitUrl && Date.now() - new Date(view.last.at).getTime() < 30 * 60_000 ? (
+        <GoingLive commitUrl={view.last.commitUrl} since={view.last.at} page={view.pageUrl} className="px-1" />
       ) : null}
 
       {conflicts ? (

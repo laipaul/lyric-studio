@@ -13,6 +13,7 @@ import type { StoriesPage, StoriesSend, StoryEp, StorySong } from "@lyric/video/
 import { STATUS_HINT, STATUS_LABEL, STORY_STATUSES, storyFromAnswer, type JenMode, type StoryState, type StoryStatus } from "@lyric/video/stories";
 
 import { EpSelect, NO_EP } from "@/components/library-view";
+import { GoingLive } from "@/components/going-live";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
@@ -143,6 +144,7 @@ export function StoriesList() {
             </Button>
           </div>
           {data?.lastSend ? <span className="text-muted-foreground text-xs">Last sent {when(data.lastSend.at)}</span> : data?.lastImport ? <span className="text-muted-foreground text-xs">Last imported {when(data.lastImport.at)}</span> : null}
+          {data?.lastSend?.commitUrl && Date.now() - new Date(data.lastSend.at).getTime() < 30 * 60_000 ? <GoingLive commitUrl={data.lastSend.commitUrl} since={data.lastSend.at} className="text-xs" /> : null}
           {data && !data.ready ? <span className="text-xs text-amber-200">Needs WEBSITE_GITHUB_TOKEN in D:\videomaker\.env (the same as Bouquets).</span> : null}
         </div>
       </div>

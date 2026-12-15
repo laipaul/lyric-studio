@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ChipState } from "@lyric/video/library-status";
 import type { CompilationSend, MakeAllPlan, ReleaseView } from "@lyric/video/releases";
 
+import { GoingLive } from "@/components/going-live";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -655,6 +656,9 @@ function Details({ view, url, onSaved, onError, onSend }: { view: ReleaseView; u
         ) : (
           <span className="text-muted-foreground text-xs">Not on the website yet</span>
         )}
+        {view.website?.commitUrl && view.website.at && Date.now() - new Date(view.website.at).getTime() < 30 * 60_000 ? (
+          <GoingLive commitUrl={view.website.commitUrl} since={view.website.at} page={view.website.pageUrl} className="text-xs" />
+        ) : null}
         <Button size="sm" onClick={onSend} disabled={!view.rows.length} data-send-compilation>
           <Globe /> Send to website
         </Button>

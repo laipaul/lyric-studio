@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
 import type { RemovedSong, SongCard as Song } from "@lyric/video/library";
+import type { RecentSend } from "@lyric/video/website-node";
 import { chipState, SONG_FILTERS, SONG_SORTS, songSummary, sortSongs, type SongFilter, type SongSort } from "@lyric/video/library-status";
 
 import { NewSongDialog } from "@/components/new-song-dialog";
@@ -34,7 +35,7 @@ export function EpSelect({ eps, value, onChange }: { eps: string[]; value: strin
 
 const filtersOf = (s: Song) => songSummary(cardPlatforms(s).map((p) => chipState(p))).filters;
 
-export function LibraryView({ songs, artists, banner, removed = [], website = {} }: { songs: Song[]; artists: string[]; banner?: React.ReactNode; removed?: RemovedSong[]; website?: Record<string, string | null> }) {
+export function LibraryView({ songs, artists, banner, removed = [], website = {}, sent = {} }: { songs: Song[]; artists: string[]; banner?: React.ReactNode; removed?: RemovedSong[]; website?: Record<string, string | null>; sent?: Record<string, RecentSend> }) {
   const [query, setQuery] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
   const [filter, setFilter] = useState<SongFilter>("all");
@@ -121,7 +122,7 @@ export function LibraryView({ songs, artists, banner, removed = [], website = {}
       <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-5" data-songs-grid>
         <NewSongDialog artists={artists} onDone={setNotice} tile />
         {shown.map((s) => (
-          <SongCard key={s.id} song={s} website={s.id in website ? website[s.id] : undefined} />
+          <SongCard key={s.id} song={s} website={s.id in website ? website[s.id] : undefined} sent={sent[s.id]} />
         ))}
       </div>
       {removed.length ? <DeletedSongs removed={removed} /> : null}
