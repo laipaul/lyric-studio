@@ -7,6 +7,7 @@ import { useState } from "react";
 import type { SongCard as Song } from "@lyric/video/library";
 import { CHIP_TITLE, chipCount, chipState, songSummary, type ChipState } from "@lyric/video/library-status";
 
+import { ChecklistIcon } from "@/components/publish-checks";
 import { SongStyleBadge } from "@/components/song-style";
 import { StatusBadge } from "@/components/status-badge";
 import { api } from "@/lib/api";
@@ -178,6 +179,11 @@ export function SongCard({ song, website }: { song: Song; website?: string | nul
                   <Globe className="size-3" /> Website <span className="font-medium">—</span>
                 </Link>
               )}
+            </li>
+          ) : null}
+          {website !== undefined ? (
+            <li>
+              <ChecklistIcon songId={song.id} title={song.title} />
             </li>
           ) : null}
         </ul>

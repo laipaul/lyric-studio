@@ -83,6 +83,7 @@
     "./exports": "./src/node/exports.ts",
     "./website": "./src/website.ts",
     "./website-node": "./src/node/website.ts",
+    "./publish-checks": "./src/node/publish-checks.ts",
     "./stories": "./src/stories.ts",
     "./stories-node": "./src/node/stories.ts",
     "./captions": "./src/node/captions.ts",

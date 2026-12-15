@@ -8,6 +8,7 @@ import type { RemovedSong, SongCard as Song } from "@lyric/video/library";
 import { chipState, SONG_FILTERS, SONG_SORTS, songSummary, sortSongs, type SongFilter, type SongSort } from "@lyric/video/library-status";
 
 import { NewSongDialog } from "@/components/new-song-dialog";
+import { EpChecklistButton, PublishChecksProvider } from "@/components/publish-checks";
 import { cardPlatforms, SongCard } from "@/components/song-card";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
@@ -58,6 +59,7 @@ export function LibraryView({ songs, artists, banner, removed = [], website = {}
   }, [songs, query, filter, sort, ep]);
 
   return (
+    <PublishChecksProvider>
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 p-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
@@ -68,6 +70,7 @@ export function LibraryView({ songs, artists, banner, removed = [], website = {}
         </div>
         <div className="flex items-center gap-3">
           {eps.length ? <EpSelect eps={eps} value={ep} onChange={setEp} /> : null}
+          {ep && ep !== NO_EP ? <EpChecklistButton ep={ep} /> : null}
           <div className="relative w-64">
             <Search className="text-muted-foreground absolute top-2.5 left-2.5 size-4" />
             <Input placeholder="Search songs, artists, EPs" className="pl-8" value={query} onChange={(e) => setQuery(e.target.value)} />
@@ -123,6 +126,7 @@ export function LibraryView({ songs, artists, banner, removed = [], website = {}
       </div>
       {removed.length ? <DeletedSongs removed={removed} /> : null}
     </div>
+    </PublishChecksProvider>
   );
 }
 

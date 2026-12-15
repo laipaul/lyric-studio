@@ -12,6 +12,7 @@ import { findOrCreateSongProject, readRecipe, songPathsById, writeRecipe } from 
 import { addSongReels, removeSongVideo, replaceAsset, songAssets } from "../src/node/assets";
 import { restoreReplacedFile, songReplacedFiles } from "../src/node/replaced-files";
 import { askJenStory, importStories, saveEpStory, saveSongStory, sendStories, storiesPage } from "../src/node/stories";
+import { publishChecks } from "../src/node/publish-checks";
 import { publishToWebsite, publishStatus, setWebsiteTexts, songForSite, websiteView as view } from "../src/node/website";
 import { convertLyrics, describeChanges, liveChecklist, missingRequired, movingCoverOf, nextSteps, previewPlan, noLastSent, planSiteSong, publishChecklist, slugify, type SiteSong } from "../src/website";
 import { makeSong } from "./media-helpers";
@@ -216,6 +217,15 @@ describe("publishToWebsite", () => {
     writeRecipe(paths.recipe!, { ...r, links: [...(r.links ?? []), { service: "youtube", url: "https://youtu.be/abc" }] });
     expect((await websiteView(ws, id, env)).canPublish).toBe(true);
     expect(publishStatus(await websiteView(ws, id, env)).text).toBe("Ready to publish");
+  });
+
+  it("the Library's checklist (15 Dec 2026): the same needed items as the Publish lock, per song", async () => {
+    const [c] = await publishChecks(ws, { env: {}, timed: async () => false });
+    expect(c.id).toBe(id);
+    expect(c.missing.map((i) => i.id)).toEqual(missingRequired((await view(ws, id, {}, async () => false)).checklist).map((i) => i.id));
+    expect(c.steps.find((st) => st.id === "lyricsSync")).toMatchObject({ done: false, blocks: true });
+    const [ok] = await publishChecks(ws, { env: {}, timed: yes });
+    expect(ok.missing.map((i) => i.id)).not.toContain("lyricsSync");
   });
 
   it("sends nothing without a token, and names a refused token in plain words", async () => {

@@ -4,6 +4,14 @@
 
 _The most recent steps (keep about 5). Everything earlier, in full: docs/history.md._
 
+### Library: a Checklist on every song card, and an EP checklist ✅ (to verify on the PC)
+Paul, 15 Dec 2026: "by EP or song it'll be good to see what's missing by clicking on a Status or Checklist icon on that
+song card". Each card of the website's artist has a Checklist chip after Website: green ✓ when nothing blocks Publish,
+amber with a count when something does; a click lists what blocks, then the steps (as in Publish), each with Open. With
+an EP chosen in the Library, "EP checklist" lists its songs in track order with what each still needs; a song opens its
+own list. One source for all three: node/publish-checks.ts (the Publish tab's own rules), read once when the Library
+opens (about 10 to 15 s for every song; the chips show a spinner until then).
+
 ### Publish: "Do this next" and a lock until the lyrics are timed ✅ (to verify on the PC)
 Paul, 15 Dec 2026: "when I click on Publish, you list the stuff to be done before Publish is allowed". Publish opens with
 "Do this next": 1 Vocal stem, 2 Lyrics Sync, 3 Publish, 4 Story, 5 Bouquet lines, 6 YouTube link, the next one highlighted,
