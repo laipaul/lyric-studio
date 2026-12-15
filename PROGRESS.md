@@ -6,7 +6,7 @@ _The most recent steps (keep about 5). Everything earlier, in full: docs/history
 
 ### Bouquet clips ✅ (to verify on the PC)
 Paul, 15 Dec 2026: "i agree go" (the bouquet plan, step 2). For every bouquet line of a website song page, a short MP3
-of the song cut on the beat around that line (start on a bar where nobody sings yet, about 3.5 s before; end two bars
+of the song cut on the beat around that line (a 2.5 to 6 s lead-in from a quiet bar or a line start, `at` where the line is sung; end two bars
 after the phrase, faded; 30 s at most), so the person receiving the bouquet hears the line sung. Written to the site
 in one commit: public/media/clips/<slug>-<sha1 of the lines, 8>.mp3 and lyricOptions[i].clip {src, from, to} (seconds
 of the song, the .lrc timebase). `pnpm bouquet-clips [slugs] [--branch b] [--dry]`; Publish runs it for the song in

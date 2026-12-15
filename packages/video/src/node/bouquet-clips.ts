@@ -32,7 +32,7 @@ const MAX_MS = 30_000;
 
 export type ClipLine = { text: string; startMs: number; sungEndMs?: number; words?: { text: string; startMs: number }[] };
 export type ClipCut = { fromMs: number; toMs: number; fadeFromMs: number; t0: number; t1: number; first: number; last: number };
-export type ClipField = { src: string; from: number; to: number };
+export type ClipField = { src: string; from: number; at: number; to: number }; // at: where the option's first line is sung
 
 const norm = (s: string) => s.replace(/^\s*\*\s*/, "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/['’]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 // The sung words of an option: its lines without {name} (and the comma beside it).
@@ -40,38 +40,80 @@ export const sungLines = (lines: string) =>
   lines.replace(/\r/g, "").split("\n").map((l) => l.replace(/,?\s*\{name\}\s*$/g, "").replace(/\{name\}\s*,?\s*/g, "").trim()).filter(Boolean);
 export const clipHash = (lines: string) => createHash("sha1").update(lines, "utf8").digest("hex").slice(0, 8);
 
-// Where the option is sung: its lines as consecutive lines of the song (the first place they all match).
-export function findLines(song: readonly ClipLine[], option: readonly string[]): { first: number; last: number } | null {
+// Where the option is sung: its lines as consecutive lines of the song (the first place they all match); else (an
+// option made of lines from different places, 15 Dec 2026) the same lines in that order within 25 s of singing.
+export const SPAN_MAX_MS = 25_000;
+export function findLines(song: readonly ClipLine[], option: readonly string[]): { first: number; last: number; gaps?: boolean } | null {
   const want = option.map(norm);
+  if (!want.length) return null;
   for (let i = 0; i + want.length <= song.length; i++) {
     if (want.every((w, k) => norm(song[i + k].text) === w)) return { first: i, last: i + want.length - 1 };
+  }
+  for (let i = 0; i < song.length; i++) {
+    if (norm(song[i].text) !== want[0]) continue;
+    let j = i;
+    let ok = true;
+    for (const w of want.slice(1)) {
+      let k = j + 1;
+      while (k < song.length && norm(song[k].text) !== w) k++;
+      if (k >= song.length) { ok = false; break; }
+      j = k;
+    }
+    if (!ok) continue;
+    const end = song[j].sungEndMs ?? song[j + 1]?.startMs ?? song[j].startMs + 6000;
+    if (end - song[i].startMs <= SPAN_MAX_MS) return { first: i, last: j, gaps: true };
   }
   return null;
 }
 
-// The cut (all in ms of the song). downbeats: bar starts; beats: every beat (for the fallback start).
+// When each line is being sung: [start, sung end) (without a sung end: the last word plus 0.7 s, at most the next line).
+const spans = (song: readonly ClipLine[]) =>
+  song.map((l, i) => {
+    const next = song[i + 1]?.startMs ?? Infinity;
+    const end = l.sungEndMs ?? Math.min(next, Math.max(l.startMs, ...(l.words ?? []).map((w) => w.startMs)) + 700);
+    const w = (l.words ?? []).map((x) => x.startMs).filter((x) => Number.isFinite(x)).sort((a, b) => a - b);
+    return { start: l.startMs, end: Math.min(end, next), words: w };
+  });
+// A pause between two words of more than 2.5 s is music, not singing (a line held across a break in the alignment).
+const WORD_GAP_MS = 2500;
+
+// The cut (all in ms of the song). downbeats: bar starts; beats: every beat.
+// The start (15 Dec 2026, a lead-in of 2.5 to 6 s so the music arrives before their words): the latest point at or
+// before t0 − 2.5 s and not before t0 − 6 s that is a bar start where nobody is singing, or the start of a line
+// (a bar start just before it is taken instead). Nothing there: the start of the line before. The words sung before
+// `at` (t0) play as music only on the card.
 export function planCut(song: readonly ClipLine[], at: { first: number; last: number }, downbeats: readonly number[], beats: readonly number[], songMs: number): ClipCut {
-  const first = song[at.first];
+  void beats;
+  const sp = spans(song);
+  const t0 = song[at.first].startMs;
   const last = song[at.last];
-  const t0 = first.startMs;
   const nextStart = song[at.last + 1]?.startMs ?? songMs;
   const t1 = last.sungEndMs !== undefined ? Math.min(last.sungEndMs, nextStart) : Math.min(nextStart, last.startMs + 6000);
-  // The previous line's last sung moment: nobody may be singing at the start.
-  const prev = song[at.first - 1];
-  const prevEnd = prev ? (prev.sungEndMs ?? Math.max(prev.startMs, ...(prev.words ?? []).map((w) => w.startMs)) + 700) : 0;
-  const bars = [...downbeats].sort((a, b) => a - b);
+  const bars = [...downbeats].sort((x, y) => x - y);
   const bar = (() => {
-    const gaps = bars.slice(1).map((d, i) => d - bars[i]).filter((g) => g > 800 && g < 6000).sort((a, b) => a - b);
+    const gaps = bars.slice(1).map((d, i) => d - bars[i]).filter((g) => g > 800 && g < 6000).sort((x, y) => x - y);
     return gaps[Math.floor(gaps.length / 2)] ?? 2000;
   })();
-  const target = t0 - 3500;
-  const okFrom = bars.filter((d) => d >= Math.max(0, t0 - 6000) && d <= t0 - 400 && d >= prevEnd);
+  const singing = (x: number) =>
+    sp.some((s) => {
+      if (!(x > s.start + 60 && x < s.end - 60)) return false;
+      if (!s.words.length) return true;
+      const marks = [s.start, ...s.words.filter((w) => w > s.start), s.end];
+      const k = marks.findIndex((m, i) => m <= x && x < (marks[i + 1] ?? Infinity));
+      return k < 0 || marks[k + 1] - marks[k] <= WORD_GAP_MS || x - marks[k] < 700;
+    });
+  const lo = Math.max(0, t0 - 6000);
+  const hi = t0 - 2500;
+  const lineStarts = song.map((l) => l.startMs).filter((x) => x >= lo && x <= hi).map((x) => {
+    const b = bars.filter((d) => d <= x && d >= x - 250 && !singing(d)).at(-1);
+    return b ?? x;
+  });
+  const quietBars = bars.filter((d) => d >= lo && d <= hi && !singing(d));
+  const points = [...quietBars, ...lineStarts].sort((x, y) => x - y);
   let fromMs: number;
-  if (okFrom.length) fromMs = okFrom.reduce((a, b) => (Math.abs(b - target) < Math.abs(a - target) ? b : a));
-  else {
-    const beat = [...beats].sort((a, b) => a - b).find((b) => b >= prevEnd && b <= t0 - 200);
-    fromMs = beat ?? Math.max(0, Math.min(prevEnd, t0 - 200));
-  }
+  if (points.length) fromMs = points.at(-1)!;
+  else if (at.first > 0) fromMs = song[at.first - 1].startMs;
+  else fromMs = Math.max(0, t0 - 3500);
   // The end: the bar start after the line's end, then two bars of fade.
   const after = bars.findIndex((d) => d >= t1);
   let fadeFromMs = after >= 0 ? bars[after] : t1;
@@ -150,14 +192,14 @@ export async function makeBouquetClips(ws: Workspace, slugs: readonly string[] =
         if (typeof x?.lines !== "string" || !x.lines.trim()) continue;
         const at = findLines(c.lines, sungLines(x.lines));
         if (!at) {
-          rep.skipped.push({ lines: x.lines, why: "these lines are not found, in this order, in the timed lyrics" });
+          rep.skipped.push({ lines: x.lines, why: "these lines are not found in this order in the timed lyrics (within 25 s)" });
           continue;
         }
         const cut = planCut(c.lines, at, c.downbeats, c.beats, c.songMs);
         const dest = `${CLIP_DIR}/${slug}-${clipHash(x.lines)}.mp3`;
-        const field: ClipField = { src: "/" + dest.replace(/^public\//, ""), from: Math.round(cut.fromMs / 10) / 100, to: Math.round(cut.toMs / 10) / 100 };
+        const field: ClipField = { src: "/" + dest.replace(/^public\//, ""), from: Math.round(cut.fromMs / 10) / 100, at: Math.round(cut.t0 / 10) / 100, to: Math.round(cut.toMs / 10) / 100 };
         const old = x.clip as ClipField | undefined;
-        if (old && old.src === field.src && old.from === field.from && old.to === field.to && onSite.has(dest)) {
+        if (old && old.src === field.src && old.from === field.from && old.at === field.at && old.to === field.to && onSite.has(dest)) {
           rep.same++;
           continue;
         }
