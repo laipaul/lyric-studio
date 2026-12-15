@@ -190,7 +190,10 @@ function liveItems(site: LiveSiteSong | null, release: { layers?: unknown } | nu
     { id: "page", label: "The song's page is on the website", done: site.published !== false, hint: "It is hidden: tick Published in the website's admin.", tab: null },
     { id: "preview", label: "30-second preview", done: filled(site.preview), hint: "Publish makes it from the song (just before the first chorus) once the lyrics are timed in Prepare → Lyrics Sync: press Publish again.", tab: "lyrics" },
     { id: "syncedLyrics", label: "Lyrics that light up as they are sung", done: filled(site.syncedLyrics), hint: "Publish sends them with the preview once the lyrics are timed in Prepare → Lyrics Sync: press Publish again.", tab: "lyrics" },
-    { id: "hero", label: hero ? "Hero picture (layered)" : "Hero picture", done: hero || filled(site.cover), hint: "Add the cover in Prepare → Assets.", tab: "assets" },
+    { id: "hero", label: "Hero picture", done: hero || filled(site.cover), hint: "Add the cover in Prepare → Assets.", tab: "assets" },
+    // 15 Dec 2026, Paul ("this is a miss on my workflow checklist, add it so that we don't forget what I mean"): when Paul
+    // says "cross-fade the cover" he means THIS, the moving cover: the cover split into layers that drift apart as you scroll.
+    { id: "movingCover", label: "Moving cover (the cover's layers move as you scroll)", done: hero, hint: "Ask Claude to \"cross-fade the cover\": it splits the cover into 2–3 layers (about $0.05 each) and adds them to the website. On an EP, its songs with the EP cover share it.", tab: null },
     { id: "spotify", label: "Spotify link", done: isUrl(links.spotify, /open\.spotify\.com\/(intl-[a-z]+\/)?track\//), hint: "Paste the song's Spotify link (open.spotify.com/track/…) in Prepare → Song Details → Links, then Publish.", tab: "details" },
     { id: "apple", label: "Apple Music link", done: isUrl(links.apple, /music\.apple\.com\//), hint: "Paste the Apple Music link in Prepare → Song Details → Links, then Publish.", tab: "details" },
     { id: "youtube", label: "YouTube link", done: isUrl(links.youtube, /(youtube\.com|youtu\.be)\//), hint: "Paste the posted video's link in Prepare → Song Details → Links, then Publish.", tab: "details" },

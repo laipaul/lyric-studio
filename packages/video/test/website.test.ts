@@ -352,12 +352,14 @@ describe("Ready for the website (the live page's checklist)", () => {
   });
   it("lists what the page misses: no preview, a playlist link, a Reel without its link, a draft story, no track", () => {
     const site = { ...full, preview: "", syncedLyrics: "", links: { ...full.links, spotify: "https://open.spotify.com/playlist/xyz" }, reels: [{ url: "" }], storyStatus: "draft", track: 0, lyricOptions: [] };
-    expect(ids(liveChecklist(site, null))).toEqual(["preview", "syncedLyrics", "spotify", "reels", "story", "bouquet", "track"]);
+    expect(ids(liveChecklist(site, null))).toEqual(["preview", "syncedLyrics", "movingCover", "spotify", "reels", "story", "bouquet", "track"]);
   });
   it("the cover counts as the hero; a song outside an EP needs no track; no page at all says so", () => {
     const solo = { ...full, release: "", track: undefined };
     const items = liveChecklist(solo, null);
     expect(items.find((i) => i.id === "hero")?.done).toBe(true);
+    expect(items.find((i) => i.id === "movingCover")?.done).toBe(false); // the cover alone is not the moving cover
+    expect(liveChecklist(solo, { layers: { back: "/a.webp", front: "/b.webp" } }).find((i) => i.id === "movingCover")?.done).toBe(true);
     expect(items.some((i) => i.id === "track")).toBe(false);
     expect(liveChecklist(null, null).map((i) => i.id)).toEqual(["page"]);
   });
