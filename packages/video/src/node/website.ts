@@ -22,6 +22,7 @@ import { promisify } from "node:util";
 import { absPath, ffmpegBin, openWorkspace, project as projectTable, type Workspace } from "@lyric/db";
 import { eq } from "drizzle-orm";
 
+import { chosenCoverEffect, withEffect } from "./cover-effect";
 import { describeChanges, liveChecklist, missingRequired, movingCoverOf, type MovingCover, noLastSent, planSiteSong, previewPlan, publishChecklist, siteJson, slugify, type CheckItem, type LiveItem, type LiveSiteSong, type Conflict, type LastSent, type MediaFile, type MediaJob, type SiteSong, type SongForSite } from "../website";
 import { songRuns, type VideoInfo } from "./exports";
 import { storedLineWords } from "./lyrics-view";
@@ -62,6 +63,7 @@ export type WebsiteFile = {
   sitePages?: string[];
   storyJen?: { mode: "suggest" | "critique"; at: string; model: string; text: string }; // Ask Jen's last answer in Stories
   behindTheScenes?: string;
+  coverEffect?: string; // the moving-cover effect chosen in Publish for the song's own layers (node/cover-effect.ts)
   sent?: LastSent;
   last?: { at: string; summary: string; commitUrl: string | null; pageUrl: string };
 };
@@ -258,11 +260,36 @@ export async function publishToWebsite(ws: Workspace, projectId: string, choice:
         existing = JSON.parse(existingText) as SiteSong;
       }
       const plan = planSiteSong(song, existing, (p) => onSite.has(p), lastSent, replace);
+      // The moving cover's effect chosen here (16 Dec 2026): the song's own layers on its page, the EP's in its release.
+      const ownEffect = withEffect(plan.song, chosenCoverEffect(ws, { id: projectId }));
+      if (ownEffect) { plan.song = ownEffect; plan.changes.push("moving cover effect"); }
+      const epName = (typeof plan.song.release === "string" ? plan.song.release.trim() : "") || (song.ep ?? "").trim();
+      const epEffect = epName ? chosenCoverEffect(ws, { ep: (song.ep ?? "").trim() || epName }) : undefined;
+      let releaseOut: { path: string; text: string } | null = null;
+      if (epEffect) {
+        const blobText = async (p: string) => {
+          const e = tree.tree.find((t) => t.path === p);
+          if (!e) return null;
+          const b = await gh.call<{ content: string; encoding: string }>("GET", `/git/blobs/${e.sha}`);
+          try { return JSON.parse(Buffer.from(b.content, b.encoding === "base64" ? "base64" : "utf8").toString("utf8")) as Record<string, unknown>; } catch { return null; }
+        };
+        const fits = (r: Record<string, unknown> | null) => !!r && String(r.match ?? r.title ?? "").trim().toLowerCase() === epName.toLowerCase();
+        const first = `content/releases/${slugify(epName)}.json`;
+        let relPath: string | null = null;
+        let rel = await blobText(first);
+        if (fits(rel)) relPath = first;
+        else for (const t of tree.tree.filter((x) => x.type === "blob" && x.path.startsWith("content/releases/") && x.path.endsWith(".json") && x.path !== first)) {
+          rel = await blobText(t.path);
+          if (fits(rel)) { relPath = t.path; break; }
+        }
+        const next = relPath && rel ? withEffect(rel, epEffect) : null;
+        if (relPath && next) { releaseOut = { path: relPath, text: JSON.stringify(next, null, 2) + "\n" }; plan.changes.push("the EP's moving cover effect"); }
+      }
       const pageUrl = `${cfg.url}/songs/${plan.slug}/`;
       if (plan.conflicts.length && !choice.decided) return { status: "needs-choice", slug: plan.slug, conflicts: plan.conflicts, pageUrl };
       const kept = plan.conflicts.map((c) => c.label);
       const text = siteJson(plan.song);
-      if (existing && text === existingText && !plan.media.length) {
+      if (existing && text === existingText && !plan.media.length && !releaseOut) {
         writeWebsiteFile(ws, projectId, { sent: plan.sent });
         return { status: "up-to-date", slug: plan.slug, changes: [], kept, summary: `Already up to date: the site has everything this song has here${kept.length ? ` (the website's own ${kept.join(", ")} kept)` : ""}.`, pageUrl, commitUrl: null };
       }
@@ -274,6 +301,10 @@ export async function publishToWebsite(ws: Workspace, projectId: string, choice:
       }
       const jb = await gh.call<{ sha: string }>("POST", "/git/blobs", { content: Buffer.from(text, "utf8").toString("base64"), encoding: "base64" });
       entries.push({ path: plan.file, mode: "100644", type: "blob", sha: jb.sha });
+      if (releaseOut) {
+        const rb = await gh.call<{ sha: string }>("POST", "/git/blobs", { content: Buffer.from(releaseOut.text, "utf8").toString("base64"), encoding: "base64" });
+        entries.push({ path: releaseOut.path, mode: "100644", type: "blob", sha: rb.sha });
+      }
       const newTree = await gh.call<{ sha: string }>("POST", "/git/trees", { base_tree: base.tree.sha, tree: entries });
       const what = describeChanges(plan.changes, plan.isNew);
       const commit = await gh.call<Commit>("POST", "/git/commits", { message: `Lyric Studio: publish ${song.title} (${what})`, tree: newTree.sha, parents: [head.object.sha] });
@@ -400,7 +431,7 @@ export async function checkLivePage(ws: Workspace, projectId: string, deps: { fe
     release = found ?? release;
   }
   const items = liveChecklist(site, release, song);
-  return { status: "checked", pageUrl: `${cfg.url}/songs/${song.slug}/`, items, missing: items.filter((i) => !i.done).length, movingCover: movingCoverOf(site, release, cfg.url, song.title) };
+  return { status: "checked", pageUrl: `${cfg.url}/songs/${song.slug}/`, items, missing: items.filter((i) => !i.done).length, movingCover: movingCoverOf(site, release, cfg.url, song.title, { song: chosenCoverEffect(ws, { id: projectId }), ep: song.ep?.trim() ? chosenCoverEffect(ws, { ep: song.ep }) : undefined }) };
 }
 
 // ---- what Publish shows (local only: no network) --------------------------------------------------------------

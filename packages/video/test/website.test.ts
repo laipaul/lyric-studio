@@ -11,10 +11,11 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { findOrCreateSongProject, readRecipe, songPathsById, writeRecipe } from "../src/node";
 import { addSongReels, removeSongVideo, replaceAsset, songAssets } from "../src/node/assets";
 import { restoreReplacedFile, songReplacedFiles } from "../src/node/replaced-files";
-import { askJenStory, importStories, saveEpStory, saveSongStory, sendStories, storiesPage } from "../src/node/stories";
+import { askJenStory, importStories, saveEpStory, saveSongStory, sendStories, storiesPage, writeEp } from "../src/node/stories";
 import { publishChecks } from "../src/node/publish-checks";
-import { publishToWebsite, publishStatus, setWebsiteTexts, songForSite, websiteView as view } from "../src/node/website";
-import { convertLyrics, describeChanges, liveChecklist, missingRequired, movingCoverOf, nextSteps, previewPlan, noLastSent, planSiteSong, reelLinks, publishChecklist, slugify, type SiteSong } from "../src/website";
+import { publishToWebsite, publishStatus, setWebsiteTexts, songForSite, websiteView as view, writeWebsiteFile } from "../src/node/website";
+import { chosenCoverEffect, setCoverEffect, withEffect } from "../src/node/cover-effect";
+import { convertLyrics, coverEffectOf, describeChanges, liveChecklist, missingRequired, movingCoverOf, nextSteps, previewPlan, noLastSent, planSiteSong, reelLinks, publishChecklist, slugify, type SiteSong } from "../src/website";
 import { makeSong } from "./media-helpers";
 
 const M = (path: string, hash = "h1") => ({ path, hash });
@@ -427,10 +428,29 @@ describe("Ready for the website (the live page's checklist)", () => {
   });
   it("the moving cover: the song's own layers, else its release's, as addresses on the website (15 Dec 2026)", () => {
     const rel = { layers: { back: "/media/layers/ep/sky.webp", front: "/media/layers/ep/sofa.webp", scene: "landscape", titleFront: true } };
-    expect(movingCoverOf({ title: "A" }, rel, "https://site.com/", "A")).toEqual({ back: "https://site.com/media/layers/ep/sky.webp", middle: undefined, front: "https://site.com/media/layers/ep/sofa.webp", scene: "landscape", titleFront: true, title: "A", from: "release" });
+    expect(movingCoverOf({ title: "A" }, rel, "https://site.com/", "A")).toEqual({ back: "https://site.com/media/layers/ep/sky.webp", middle: undefined, front: "https://site.com/media/layers/ep/sofa.webp", scene: "landscape", titleFront: true, title: "A", from: "release", effect: "front", onSite: "front", epTitle: null });
     expect(movingCoverOf({ layers: { back: "/b.webp", front: "/f.webp" } }, rel, "https://site.com", "A")?.from).toBe("song");
     expect(movingCoverOf({ title: "A" }, null, "https://site.com", "A")).toBeNull();
     expect(movingCoverOf(null, { layers: { back: "/b.webp" } }, "https://site.com", "A")).toBeNull(); // no front: a flat cover
+  });
+  it("the moving cover's effect: the file's own, else the EP's agreed start, else the older switches (16 Dec 2026)", () => {
+    expect(coverEffectOf({ effect: "sky", titleFront: true })).toBe("sky");
+    expect(coverEffectOf({ titleFront: true }, "Close Enough To Feel")).toBe("front");
+    expect(coverEffectOf({ titleFront: true, scene: "landscape" }, "Let It Be Love")).toBe("rise"); // the agreed start wins over the old switch
+    expect(coverEffectOf({ scene: "landscape" }, "Almost Memories")).toBe("sky");
+    expect(coverEffectOf({ titleGhost: true, titleFront: true })).toBe("see-through");
+    expect(coverEffectOf({ scene: "face" })).toBe("rise");
+    const rel = { title: "Perfect Day", layers: { back: "/b.webp", front: "/f.webp" } };
+    const m = movingCoverOf({ title: "A" }, rel, "https://site.com", "A", { ep: "see-through" });
+    expect([m?.effect, m?.onSite, m?.epTitle]).toEqual(["see-through", "rise", "Perfect Day"]);
+    expect(movingCoverOf({ layers: { back: "/b.webp", front: "/f.webp", effect: "front" } }, rel, "https://site.com", "A", { ep: "sky" })?.effect).toBe("front"); // the song's own layers: the EP's choice is not theirs
+  });
+  it("Publish puts the chosen effect in layers, keeping the rest; nothing without layers or when it is the same", () => {
+    const page = { title: "A", layers: { back: "/b.webp", front: "/f.webp", titleFront: true } };
+    expect(withEffect(page, "rise")).toEqual({ title: "A", layers: { back: "/b.webp", front: "/f.webp", titleFront: true, effect: "rise" } });
+    expect(withEffect({ title: "A" }, "rise")).toBeNull();
+    expect(withEffect({ layers: { ...page.layers, effect: "rise" } }, "rise")).toBeNull();
+    expect(withEffect(page, undefined)).toBeNull();
   });
   it("the cover counts as the hero; a song outside an EP needs no track; no page at all says so", () => {
     const solo = { ...full, release: "", track: undefined };
@@ -470,5 +490,31 @@ describe("liveChecklist: saved in the app, not on the live page yet (13 Dec 2026
     expect(yt.pending).toBe(true);
     expect(yt.hint).toMatch(/click Publish/);
     expect(items.find((i) => i.id === "apple")!.pending).toBeUndefined();
+  });
+});
+
+describe("the moving cover's effect goes with Publish (16 Dec 2026)", () => {
+  it("the EP's chosen effect goes into its release file in the same commit; the song's own effect into its page", async () => {
+    const rel = { title: "Perfect Day", match: "Perfect Day", layers: { back: "/media/layers/pd/room.webp", front: "/media/layers/pd/bride.webp", titleFront: true } };
+    const gh = fakeGitHub({ "content/releases/perfect-day-ep.json": JSON.stringify(rel, null, 2) + "\n" });
+    try {
+      expect(chosenCoverEffect(ws, { ep: "Perfect Day" })).toBeUndefined();
+      setCoverEffect(ws, { ep: "Perfect Day" }, "see-through");
+      expect(() => setCoverEffect(ws, { ep: "Perfect Day" }, "spin")).toThrow(/Unknown effect/);
+      const r = await publishToWebsite(ws, id, { decided: true }, { env, fetch: gh.fetch, media, timed: yes });
+      expect(r.status).toBe("published");
+      const sent = JSON.parse(gh.state.file("content/releases/perfect-day-ep.json")!);
+      expect(sent.layers).toEqual({ ...rel.layers, effect: "see-through" }); // titleFront kept: the site reads effect first
+      expect(gh.state.calls.filter((c) => c.startsWith("PATCH")).length).toBe(1); // one commit
+      // The song's own layers: its own effect, on its page.
+      const page = JSON.parse(gh.state.file("content/songs/wedding-day.json")!);
+      gh.state.edit("content/songs/wedding-day.json", JSON.stringify({ ...page, layers: { back: "/b.webp", front: "/f.webp" } }, null, 2) + "\n");
+      setCoverEffect(ws, { id }, "sky");
+      expect((await publishToWebsite(ws, id, { decided: true }, { env, fetch: gh.fetch, media, timed: yes })).status).toBe("published");
+      expect(JSON.parse(gh.state.file("content/songs/wedding-day.json")!).layers.effect).toBe("sky");
+    } finally {
+      writeEp(ws, "Perfect Day", { coverEffect: undefined });
+      writeWebsiteFile(ws, id, { coverEffect: undefined });
+    }
   });
 });

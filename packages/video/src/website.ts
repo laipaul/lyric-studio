@@ -268,8 +268,42 @@ function liveItems(site: LiveSiteSong | null, release: { layers?: unknown } | nu
 
 // The moving cover a song's page shows (15 Dec 2026, Paul: "so I can't see the hero in Lyric Studio?" → a view-only
 // preview in Publish): the song's own layers, else its release's, as full addresses on the website. null: a flat cover.
-export type MovingCover = { back: string; middle?: string; front: string; scene?: string; titleFront?: boolean; title: string; from: "song" | "release" };
-export function movingCoverOf(site: Record<string, unknown> | null, release: { layers?: unknown } | null, siteUrl: string, songTitle: string): MovingCover | null {
+// The effect of a moving cover (16 Dec 2026, Paul: "you still give the different choices per song because each song
+// might need different effects"): one per song with its own layers, else its EP's, shared by the EP's songs. The site
+// reads layers.effect first and falls back to titleFront / titleGhost (kept in the files). layers.float (water) is its
+// own switch, not an effect.
+export const COVER_EFFECTS = [
+  { value: "rise", label: "Rise over", hint: "The title opens clear above the person's head, holds almost still while you scroll, and the person rises in front of it." },
+  { value: "see-through", label: "See-through", hint: "The title sits behind the person; the hidden letters show faintly through." },
+  { value: "front", label: "Title in front", hint: "The title stays on top of every layer, always readable." },
+  { value: "sky", label: "Sky title", hint: "For wide landscapes: the title sits in the sky, the landscape drifts up under it." },
+] as const;
+export type CoverEffect = (typeof COVER_EFFECTS)[number]["value"];
+export const isCoverEffect = (v: unknown): v is CoverEffect => COVER_EFFECTS.some((e) => e.value === v);
+// The EPs' starting effects as agreed with Paul (16 Dec 2026), used until an effect is chosen or on the site.
+const EP_START: Record<string, CoverEffect> = {
+  "perfect day": "rise", "best love songs 2025": "rise", "don't rush the truth": "rise", "in the mood for life": "rise", "let it be love": "rise",
+  "love hunters & love stories": "rise", "misplaced space": "rise", "never forever": "rise", "never truly broken": "rise", "no blame no tears": "rise",
+  "quiet heartbreaks": "rise", "silence always knows": "rise", "close enough to feel": "front", "almost memories": "sky", "dreams of past days": "sky",
+  "the night can wait": "sky",
+};
+const epKey = (t: string) => t.trim().toLowerCase().replace(/[\u2018\u2019]/g, "'");
+// The effect a cover's layers show: their own effect, else (an EP) the agreed start, else what the older switches mean.
+export function coverEffectOf(L: Record<string, unknown> | null | undefined, epTitle?: string | null): CoverEffect {
+  if (L && isCoverEffect(L.effect)) return L.effect;
+  if (epTitle && EP_START[epKey(epTitle)]) return EP_START[epKey(epTitle)];
+  if (L?.titleGhost === true) return "see-through";
+  if (L?.titleFront === true) return "front";
+  if (L?.scene === "landscape") return "sky";
+  return "rise";
+}
+export type MovingCover = {
+  back: string; middle?: string; front: string; scene?: string; titleFront?: boolean; title: string; from: "song" | "release";
+  effect: CoverEffect; // what the preview shows: the effect chosen here, else the site's
+  onSite: CoverEffect; // what the website has now
+  epTitle: string | null; // the EP whose cover it is (from "release")
+};
+export function movingCoverOf(site: Record<string, unknown> | null, release: { layers?: unknown; title?: string; match?: string } | null, siteUrl: string, songTitle: string, chosen: { song?: CoverEffect; ep?: CoverEffect } = {}): MovingCover | null {
   const own = site?.layers && typeof site.layers === "object" ? (site.layers as Record<string, unknown>) : null;
   const rel = release?.layers && typeof release.layers === "object" ? (release.layers as Record<string, unknown>) : null;
   const L = own && own.back && own.front ? own : rel && rel.back && rel.front ? rel : null;
@@ -279,6 +313,11 @@ export function movingCoverOf(site: Record<string, unknown> | null, release: { l
     back: url(L.back)!, middle: url(L.middle), front: url(L.front)!,
     scene: typeof L.scene === "string" ? L.scene : undefined, titleFront: L.titleFront === true,
     title: songTitle, from: L === own ? "song" : "release",
+    ...(() => {
+      const epTitle = L === own ? null : (release?.title ?? release?.match ?? null);
+      const onSite = coverEffectOf(L, epTitle);
+      return { onSite, effect: (L === own ? chosen.song : chosen.ep) ?? onSite, epTitle };
+    })(),
   };
 }
 

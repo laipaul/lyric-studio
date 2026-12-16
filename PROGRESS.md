@@ -4,6 +4,14 @@
 
 _The most recent steps (keep about 5). Everything earlier, in full: docs/history.md._
 
+### Moving cover: an Effect per song and per EP ✅ (to verify on the PC)
+16 Dec 2026, Paul: "you still give the different choices per song because each song might need different effects".
+- Publish → under the moving-cover preview: **Effect** = Rise over / See-through / Title in front / Sky title; the preview plays it (Rise over: the title holds still and the person rises in front of it).
+- The song's own cover, or its EP's (shared by the EP's songs; also in the Library's EP checklist).
+- Saved here only; Publish sends it as layers.effect (the page, or the EP's release file, one commit). Nothing goes live before.
+- The website side (placement and depths per effect) is built separately on the site's title-rules branch.
+- Tests: packages/video/test/website.test.ts ("the moving cover's effect").
+
 ### Instagram Reel links per song, sent to the website ✅ (to verify on the PC)
 Paul, 16 Dec 2026: "can u link all my Instagram reels to lyrics studio per song ?"
 - New link type **Instagram Reel** (song-links.ts `instagramReel`): a pasted instagram.com/reel/… or /p/… link is

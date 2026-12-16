@@ -26,7 +26,7 @@ const SITE_SONGS = "content/songs";
 const SITE_RELEASES = "content/releases";
 
 type Saved = { inspiration?: string; story?: string; storyStatus?: string; storySent?: string; sitePages?: string[]; storyJen?: JenAnswer };
-type EpFile = Saved & { ep: string };
+type EpFile = Saved & { ep: string; coverEffect?: string }; // coverEffect: the EP's moving-cover effect chosen here (node/cover-effect.ts)
 type Library = { lastImport?: { at: string; summary: string }; lastSend?: { at: string; summary: string; commitUrl: string | null } };
 
 const root = (ws: Workspace) => absPath(ws, DIR);
@@ -47,10 +47,10 @@ const writeLibrary = (ws: Workspace, change: Library) => writeJson(path.join(roo
 
 const textOf = (s: Saved): StoryText => ({ inspiration: s.inspiration ?? "", story: s.story ?? "", storyStatus: asStatus(s.storyStatus) });
 
-function readEp(ws: Workspace, ep: string): EpFile {
+export function readEp(ws: Workspace, ep: string): EpFile {
   return { ...readJson<EpFile>(epFile(ws, ep), { ep }), ep };
 }
-function writeEp(ws: Workspace, ep: string, change: Partial<EpFile>): EpFile {
+export function writeEp(ws: Workspace, ep: string, change: Partial<EpFile>): EpFile {
   const next = { ...readEp(ws, ep), ...change, ep };
   writeJson(epFile(ws, ep), next);
   return next;

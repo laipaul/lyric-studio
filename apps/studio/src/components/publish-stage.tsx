@@ -12,6 +12,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { nextSteps, type CheckItem, type Conflict, type LiveItem, type MovingCover, type NextStep } from "@lyric/video/website";
 
+import { CoverEffectPicker } from "@/components/cover-effect";
 import { GoingLive } from "@/components/going-live";
 import { SiteVisibilityButton } from "@/components/site-visibility";
 import { useGoToTab } from "@/components/song-stages";
@@ -304,18 +305,24 @@ function MovingCoverPreview({ cover }: { cover: MovingCover }) {
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, []);
-  // How far each layer moves (share of the box) as the page scrolls: the same depths as the site's hero.
-  const depth = { back: 0.16, title: 0.3, middle: cover.scene === "landscape" ? 0.07 : 0.03, front: cover.scene === "face" ? 0.03 : 0 };
+  // The effect (16 Dec 2026): each layer lags the scroll by its depth, like the site's hero (the title nearly still on
+  // "Rise over", so the person rises in front of it). Seen from a view that follows at REF, so nothing leaves the box.
+  const e = cover.effect;
+  const depth = { back: 0.38, title: e === "rise" ? 0.8 : 0.3, middle: cover.scene === "landscape" ? 0.16 : 0.07, front: cover.scene === "face" ? 0.07 : 0 };
+  const REF = 0.8, SCROLL = 0.3; // the view's own lag; how far the page scrolls (share of the box)
+  const shift = (d: number) => (-p * SCROLL * (REF - d) * 100).toFixed(2);
   const layer = (src: string | undefined, d: number, key: string) =>
     src ? (
       // eslint-disable-next-line @next/next/no-img-element -- the website's own layer
-      <img key={key} src={src} alt="" data-moving-layer={key} className="absolute inset-0 size-full object-cover" style={{ transform: `translateY(${(-p * d * 100).toFixed(2)}%) scale(1.12)` }} />
+      <img key={key} src={src} alt="" data-moving-layer={key} className="absolute inset-0 size-full object-cover" style={{ transform: `translateY(${shift(d)}%) scale(${key === "back" ? 1.3 : 1.12})`, transformOrigin: "top" }} />
     ) : null;
-  const title = (
-    <p key="title" className="absolute inset-x-2 top-[14%] text-center font-serif text-xl leading-tight text-white italic drop-shadow-[0_2px_8px_rgba(0,0,0,0.6)]" style={{ transform: `translateY(${(-p * depth.title * 100).toFixed(2)}%)` }}>
+  const titleText = (ghost: boolean) => (
+    <p key={ghost ? "ghost" : "title"} aria-hidden={ghost || undefined} data-moving-title={ghost ? "ghost" : e} className={`absolute inset-x-2 text-center font-serif leading-tight text-white italic drop-shadow-[0_2px_8px_rgba(0,0,0,0.6)] ${e === "sky" ? "top-[6%] text-2xl" : e === "rise" ? "top-[8%] text-xl" : "top-[14%] text-xl"}`} style={{ transform: `translateY(${shift(depth.title)}%)`, opacity: ghost ? 0.35 : 1 }}>
       {cover.title}
     </p>
   );
+  const onTop = e === "front" || e === "sky";
+  const title = titleText(false);
   return (
     <div
       ref={box}
@@ -330,10 +337,11 @@ function MovingCoverPreview({ cover }: { cover: MovingCover }) {
       }}
     >
       {layer(cover.back, depth.back, "back")}
-      {cover.titleFront ? null : title}
+      {onTop ? null : title}
       {layer(cover.middle, depth.middle, "middle")}
       {layer(cover.front, depth.front, "front")}
-      {cover.titleFront ? title : null}
+      {onTop ? title : null}
+      {e === "see-through" ? titleText(true) : null}
     </div>
   );
 }
@@ -437,7 +445,14 @@ function LiveChecklist({ projectId, published, onItems }: { projectId: string; p
       {live?.status === "checked" && live.movingCover ? (
         <figure className="flex flex-col gap-1">
           <MovingCoverPreview cover={live.movingCover} />
-          <figcaption className="text-muted-foreground w-44 text-xs">Moving cover{live.movingCover.from === "release" ? " (the EP's)" : ""}: hover to scroll it</figcaption>
+          <figcaption className="text-muted-foreground w-44 text-xs">Moving cover{live.movingCover.from === "release" ? ` (the EP's, shared by its songs)` : ""}: hover to scroll it</figcaption>
+          <CoverEffectPicker
+            className="w-44"
+            value={live.movingCover.effect}
+            onSite={live.movingCover.onSite}
+            target={{ id: projectId, scope: live.movingCover.from === "release" ? "ep" : "song" }}
+            onChange={(effect) => setLive((l) => (l?.status === "checked" && l.movingCover ? { ...l, movingCover: { ...l.movingCover, effect } } : l))}
+          />
         </figure>
       ) : null}
       <ul className="grid flex-1 gap-x-6 gap-y-2 md:grid-cols-2">

@@ -10,7 +10,9 @@ import Link from "next/link";
 import { createContext, useContext, useEffect, useState } from "react";
 
 import type { SongChecks } from "@lyric/video/publish-checks";
+import type { CoverEffect } from "@lyric/video/website";
 
+import { CoverEffectPicker } from "@/components/cover-effect";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SiteVisibilityButton } from "@/components/site-visibility";
@@ -128,6 +130,24 @@ export function ChecklistIcon({ songId, title }: { songId: string; title: string
 }
 
 // The EP's songs in track order, each with what it still misses; a song opens its own checklist.
+// The EP's moving-cover effect, shared by its songs (16 Dec 2026): saved here, sent with the next Publish of one of them.
+function EpCoverEffect({ ep }: { ep: string }) {
+  const [value, setValue] = useState<CoverEffect | null>(null);
+  useEffect(() => {
+    let on = true;
+    void api(`/api/cover-effect?ep=${encodeURIComponent(ep)}`).then((r) => r.json()).then((d: { effect?: CoverEffect }) => { if (on && d.effect) setValue(d.effect); }).catch(() => {});
+    return () => { on = false; };
+  }, [ep]);
+  if (!value) return null;
+  return (
+    <div className="rounded-md border p-2" data-ep-cover-effect>
+      <p className="mb-1 text-xs font-medium">The EP&apos;s moving cover</p>
+      <CoverEffectPicker value={value} target={{ ep }} onChange={setValue} />
+      <p className="text-muted-foreground mt-1 text-xs">Shared by its songs (unless a song has its own picture); goes to the website with the next Publish of one of them.</p>
+    </div>
+  );
+}
+
 export function EpChecklistButton({ ep }: { ep: string }) {
   const { songs } = useContext(Ctx);
   const [open, setOpen] = useState(false);
@@ -158,6 +178,7 @@ export function EpChecklistButton({ ep }: { ep: string }) {
           ) : (
             <>
             <SiteVisibilityButton ep={ep} className="self-start" />
+            <EpCoverEffect ep={ep} />
             <ul className="flex flex-col gap-1" data-ep-songs>
               {list.map((s) => (
                 <li key={s.id}>
