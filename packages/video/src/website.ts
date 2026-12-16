@@ -280,12 +280,12 @@ export const COVER_EFFECTS = [
 ] as const;
 export type CoverEffect = (typeof COVER_EFFECTS)[number]["value"];
 export const isCoverEffect = (v: unknown): v is CoverEffect => COVER_EFFECTS.some((e) => e.value === v);
-// The EPs' starting effects as agreed with Paul (16 Dec 2026), used until an effect is chosen or on the site.
+// The EPs' effects as Paul picked them (16 Dec 2026), used until an effect is chosen here or is on the site.
 const EP_START: Record<string, CoverEffect> = {
   "perfect day": "rise", "best love songs 2025": "rise", "don't rush the truth": "rise", "in the mood for life": "rise", "let it be love": "rise",
   "love hunters & love stories": "rise", "misplaced space": "rise", "never forever": "rise", "never truly broken": "rise", "no blame no tears": "rise",
-  "quiet heartbreaks": "rise", "silence always knows": "rise", "close enough to feel": "front", "almost memories": "sky", "dreams of past days": "sky",
-  "the night can wait": "sky",
+  "quiet heartbreaks": "rise", "silence always knows": "rise", "close enough to feel": "rise", "almost memories": "rise", "dreams of past days": "sky",
+  "the night can wait": "rise",
 };
 const epKey = (t: string) => t.trim().toLowerCase().replace(/[\u2018\u2019]/g, "'");
 // The effect a cover's layers show: their own effect, else (an EP) the agreed start, else what the older switches mean.

@@ -435,9 +435,10 @@ describe("Ready for the website (the live page's checklist)", () => {
   });
   it("the moving cover's effect: the file's own, else the EP's agreed start, else the older switches (16 Dec 2026)", () => {
     expect(coverEffectOf({ effect: "sky", titleFront: true })).toBe("sky");
-    expect(coverEffectOf({ titleFront: true }, "Close Enough To Feel")).toBe("front");
+    expect(coverEffectOf({ titleFront: true }, "Close Enough To Feel")).toBe("rise"); // Paul's pick wins over the old switch
     expect(coverEffectOf({ titleFront: true, scene: "landscape" }, "Let It Be Love")).toBe("rise"); // the agreed start wins over the old switch
-    expect(coverEffectOf({ scene: "landscape" }, "Almost Memories")).toBe("sky");
+    expect(coverEffectOf({ scene: "landscape" }, "Dreams Of Past Days")).toBe("sky");
+    expect(coverEffectOf({ scene: "landscape" }, "Almost Memories")).toBe("rise");
     expect(coverEffectOf({ titleGhost: true, titleFront: true })).toBe("see-through");
     expect(coverEffectOf({ scene: "face" })).toBe("rise");
     const rel = { title: "Perfect Day", layers: { back: "/b.webp", front: "/f.webp" } };
