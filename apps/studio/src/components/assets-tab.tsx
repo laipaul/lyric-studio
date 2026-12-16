@@ -586,7 +586,7 @@ export function AssetsTab({ projectId, part = "files" }: { projectId: string; pa
               </span>
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium">Instagram Reels</p>
-                <p className="text-muted-foreground truncate text-xs">{data.reels?.length ? `${data.reels.length} Reel${data.reels.length === 1 ? "" : "s"} · kept with the song (reels folder)` : "none: add the Reels you posted (MP4)"}</p>
+                <p className="text-muted-foreground text-xs" data-reel-links={data.reelLinks ?? 0}>{[data.reels?.length ? `${data.reels.length} video${data.reels.length === 1 ? "" : "s"} kept with the song (reels folder)` : "no video files yet (MP4, optional)", data.reelLinks ? `${data.reelLinks} Reel link${data.reelLinks === 1 ? "" : "s"} in Song Details → Links: on the website` : "no Reel link yet: paste it in Song Details → Links for the website"].join(" · ")}</p>
               </div>
               <label className={cn("border-input hover:bg-accent cursor-pointer rounded-md border px-3 py-1.5 text-xs", busy && "pointer-events-none opacity-50")}>
                 Add…

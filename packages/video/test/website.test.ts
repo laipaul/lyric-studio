@@ -348,6 +348,12 @@ describe("Paul's own Canvas (14 Dec 2026)", () => {
     const a = await songAssets(ws, id, { queue: false });
     expect(a.canvas).toMatch(/\/canvas\.mp4$/);
     expect(a.reels?.map((r) => r.name)).toEqual(["Reel 25 Sep-2.mp4", "Reel 25 Sep.mp4"]);
+    // The card also counts the Reel links (Song Details → Links), which are what the website shows (16 Dec 2026).
+    const recipeFile = songPathsById(ws, id).recipe!, before = readRecipe(recipeFile);
+    expect(a.reelLinks).toBe(0);
+    writeRecipe(recipeFile, { ...before, links: [...(before.links ?? []), { service: "instagramReel", url: "https://www.instagram.com/reel/abc/" }] });
+    expect((await songAssets(ws, id, { queue: false })).reelLinks).toBe(1);
+    writeRecipe(recipeFile, before);
     expect((await websiteView(ws, id, env)).canvas).toBe(a.canvas);
 
     removeSongVideo(ws, id, "canvas");

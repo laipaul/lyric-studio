@@ -23,6 +23,7 @@ import { CANVAS_FILE, isRemovedSong, isWavFile, moveEntry, REELS_DIR, singleCove
 // A WAV without its extension keeps its name, with ".wav" added (so every program knows what it is).
 const wavName = (name: string) => (path.extname(name) ? name : `${name}.wav`);
 import { enqueueLyricTiming } from "./runs";
+import { readRecipe } from "./recipe";
 import { resolveVoiceSource, storedStemCheck, type StemCheckRunner } from "./voice-source";
 import { storeProjectHint } from "./song-project";
 import { markNotUsed, type FileRole } from "./file-links";
@@ -62,6 +63,7 @@ export type SongAssets = {
   backingVocals: string | null; // the backing vocals (any name; never used for timing)
   canvas?: string | null; // Paul's own Spotify Canvas: <song folder>\canvas.mp4 (Publish sends it as the page's moving background)
   reels?: { name: string; file: string }[]; // his posted Instagram Reels in reels\ (stored only)
+  reelLinks?: number; // the song's Instagram Reel links (Song Details → Links): what the website's Reels show (16 Dec 2026)
   singleCover?: string | null; // a song released first as a single: its own artwork, single-cover.* (Publish sends it as singleCover)
   // Files put into the song folder by hand that the app could not place: the Assets tab asks "What is this file?" once.
   unassigned: UnassignedFile[];
@@ -111,6 +113,7 @@ export async function songAssets(ws: Workspace, projectId: string, options: { ch
     const canvas = path.join(paths.root, CANVAS_FILE);
     out.canvas = existsSync(canvas) ? rel(ws, canvas) : null;
     out.reels = songReels(paths.root).map((name) => ({ name, file: rel(ws, path.join(paths.root, REELS_DIR, name)) }));
+    out.reelLinks = (readRecipe(paths.recipe).links ?? []).filter((l) => l.service === "instagramReel" && l.url?.trim()).length;
     const single = singleCoverFile(paths.root);
     out.singleCover = single ? rel(ws, single) : null;
   }
