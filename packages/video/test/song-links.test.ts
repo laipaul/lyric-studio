@@ -20,6 +20,9 @@ describe("song links", () => {
     expect(detectService("https://open.spotify.com/track/abc?si=1")).toBe("spotify");
     expect(detectService("music.apple.com/fr/album/x")).toBe("appleMusic");
     expect(detectService("https://music.youtube.com/watch?v=1")).toBe("youtubeMusic");
+    expect(detectService("https://www.instagram.com/reel/DPwDMc2Cg3k/?igsh=abc")).toBe("instagramReel");
+    expect(detectService("https://www.instagram.com/p/DPwDMc2Cg3k/")).toBe("instagramReel");
+    expect(detectService("https://www.instagram.com/lifelyricsstudio/")).toBe("instagram");
     expect(detectService("https://www.youtube.com/watch?v=1")).toBe("youtube");
     expect(detectService("https://youtu.be/1")).toBe("youtube");
     expect(detectService("https://ffm.to/holdon")).toBe("featurefm");

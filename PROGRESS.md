@@ -4,6 +4,16 @@
 
 _The most recent steps (keep about 5). Everything earlier, in full: docs/history.md._
 
+### Instagram Reel links per song, sent to the website ✅ (to verify on the PC)
+Paul, 16 Dec 2026: "can u link all my Instagram reels to lyrics studio per song ?"
+- New link type **Instagram Reel** (song-links.ts `instagramReel`): a pasted instagram.com/reel/… or /p/… link is
+  recognised as one (the profile link stays "Instagram"); a song can have several.
+- **Publish** sends them to the page's Reels (src/website.ts reelLinks, planSiteSong): a Reel the page lacks fills
+  the first Reel with no link (the app's Reel cover keeps its place), else is added with the song's cover. The site's
+  Reels, covers and captions are never removed or changed. "Ready for the website" now points to Song Details → Links.
+- 51 approved links written into the songs' song.json on 16 Dec 2026 (list: project file
+  instagram-reels/All Reels to Lyric Studio songs - proposed.csv). Tests: website, song-links.
+
 ### Bouquet clips ✅ (to verify on the PC)
 Paul, 15 Dec 2026: "i agree go" (the bouquet plan, step 2). For every bouquet line of a website song page, a short MP3
 of the song cut on the beat around that line (a 2.5 to 6 s lead-in from a quiet bar or a line start, `at` where the line is sung; end two bars

@@ -38,6 +38,8 @@ export const LINK_SERVICES: LinkService[] = [
   { id: "smartlink", label: "Smart link (other)", group: "Smart links & marketing", hosts: [], smart: true },
   { id: "website", label: "Artist website", group: "Artist & social", hosts: [] },
   { id: "instagram", label: "Instagram", group: "Artist & social", hosts: ["instagram.com", "instagr.am"] },
+  // One posted Reel of this song (16 Dec 2026): a song can have several; Publish sends them to the website's Reels.
+  { id: "instagramReel", label: "Instagram Reel", group: "Artist & social", hosts: ["instagram.com/reel", "instagram.com/reels", "instagram.com/p", "instagr.am/reel", "instagr.am/p"] },
   { id: "tiktok", label: "TikTok", group: "Artist & social", hosts: ["tiktok.com", "vm.tiktok.com"] },
   { id: "facebook", label: "Facebook", group: "Artist & social", hosts: ["facebook.com", "fb.com", "fb.me", "m.facebook.com"] },
   { id: "x", label: "X (Twitter)", group: "Artist & social", hosts: ["x.com", "twitter.com"] },

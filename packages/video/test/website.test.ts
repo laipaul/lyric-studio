@@ -14,7 +14,7 @@ import { restoreReplacedFile, songReplacedFiles } from "../src/node/replaced-fil
 import { askJenStory, importStories, saveEpStory, saveSongStory, sendStories, storiesPage } from "../src/node/stories";
 import { publishChecks } from "../src/node/publish-checks";
 import { publishToWebsite, publishStatus, setWebsiteTexts, songForSite, websiteView as view } from "../src/node/website";
-import { convertLyrics, describeChanges, liveChecklist, missingRequired, movingCoverOf, nextSteps, previewPlan, noLastSent, planSiteSong, publishChecklist, slugify, type SiteSong } from "../src/website";
+import { convertLyrics, describeChanges, liveChecklist, missingRequired, movingCoverOf, nextSteps, previewPlan, noLastSent, planSiteSong, reelLinks, publishChecklist, slugify, type SiteSong } from "../src/website";
 import { makeSong } from "./media-helpers";
 
 const M = (path: string, hash = "h1") => ({ path, hash });
@@ -77,6 +77,25 @@ describe("the site's song (pure)", () => {
     expect(plan.media.find((m) => m.dest === "public/media/covers/a-single.jpg")).toMatchObject({ kind: "image", src: "/s.png" });
     expect(plan.changes).toContain("single cover");
     expect(planSiteSong({ title: "A", artist: "Life Lyrics" }, { title: "A", slug: "a" }, () => false).song.singleCover).toBeUndefined();
+  });
+  it("sends the song's Instagram Reel links to the page's Reels, never removing the site's", () => {
+    const links = [
+      { service: "instagramReel", url: "https://www.instagram.com/reel/AAA111/?igsh=x" },
+      { service: "instagram", url: "https://www.instagram.com/lifelyricsstudio/reel/BBB222/" },
+      { service: "instagramReel", url: "https://instagram.com/reel/AAA111/" },
+      { service: "instagram", url: "https://www.instagram.com/lifelyricsstudio/" },
+    ];
+    expect(reelLinks(links)).toEqual(["https://www.instagram.com/reel/AAA111/", "https://www.instagram.com/reel/BBB222/"]);
+    const existing: SiteSong = { title: "A", slug: "a", cover: "/media/covers/a.jpg", reels: [{ url: "", cover: "/media/reels/a-1.jpg", caption: "Mine" }, { url: "https://www.instagram.com/reel/BBB222/", cover: "/x.jpg", caption: "Kept" }] };
+    const plan = planSiteSong({ title: "A", artist: "Life Lyrics", links }, existing, () => true);
+    expect(plan.song.reels).toEqual([
+      { url: "https://www.instagram.com/reel/AAA111/", cover: "/media/reels/a-1.jpg", caption: "Mine" },
+      { url: "https://www.instagram.com/reel/BBB222/", cover: "/x.jpg", caption: "Kept" },
+    ]);
+    expect(plan.changes).toEqual(["Instagram Reel link"]);
+    const added = planSiteSong({ title: "A", artist: "Life Lyrics", links: links.slice(0, 1) }, { title: "A", slug: "a", cover: "/media/covers/a.jpg", reels: [] }, () => true);
+    expect(added.song.reels).toEqual([{ url: "https://www.instagram.com/reel/AAA111/", cover: "/media/covers/a.jpg", caption: "A · Reel" }]);
+    expect(planSiteSong({ title: "A", artist: "Life Lyrics", links }, plan.song, () => true).changes).toEqual([]);
   });
   it("fills empty fields, keeps what was changed on the website and asks about it", () => {
     const existing: SiteSong = { title: "Wedding Day", slug: "wedding-day", behindTheScenes: "Typed in the admin", lyrics: "", cover: "/media/covers/wedding-day.jpg", links: { spotify: "https://open.spotify.com/track/mine", apple: "" }, reels: [] };

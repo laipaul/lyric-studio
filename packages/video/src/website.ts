@@ -128,6 +128,23 @@ export function songLink(links: SongForSite["links"], key: keyof typeof LINK_SER
   return (links ?? []).find((l) => LINK_SERVICES[key].includes(String(l.service).toLowerCase()))?.url ?? "";
 }
 
+// The song's posted Reels (16 Dec 2026): its "Instagram Reel" links, as https://www.instagram.com/reel/<id>/ (an
+// Instagram link that points at a Reel counts too). Same Reel twice: once.
+export function reelId(url: string | undefined): string | null {
+  const m = String(url ?? "").match(/instagr(?:am\.com|\.am)\/(?:[^/?#]+\/)?(?:reels?|p)\/([A-Za-z0-9_-]+)/i);
+  return m ? m[1] : null;
+}
+export function reelLinks(links: SongForSite["links"]): string[] {
+  const out: string[] = [];
+  for (const l of links ?? []) {
+    const s = String(l.service).toLowerCase();
+    if (s !== "instagramreel" && s !== "instagram") continue;
+    const id = reelId(l.url);
+    if (id && !out.some((u) => reelId(u) === id)) out.push(`https://www.instagram.com/reel/${id}/`);
+  }
+  return out;
+}
+
 // ---- the checklist ----------------------------------------------------------------------------------------------
 
 export type CheckLevel = "required" | "recommended" | "optional";
@@ -239,7 +256,7 @@ function liveItems(site: LiveSiteSong | null, release: { layers?: unknown } | nu
     { id: "spotify", label: "Spotify link", done: isUrl(links.spotify, /open\.spotify\.com\/(intl-[a-z]+\/)?track\//), hint: "Paste the song's Spotify link (open.spotify.com/track/…) in Prepare → Song Details → Links, then Publish.", tab: "details" },
     { id: "apple", label: "Apple Music link", done: isUrl(links.apple, /music\.apple\.com\//), hint: "Paste the Apple Music link in Prepare → Song Details → Links, then Publish.", tab: "details" },
     { id: "youtube", label: "YouTube link", done: isUrl(links.youtube, /(youtube\.com|youtu\.be)\//), hint: "Paste the posted video's link in Prepare → Song Details → Links, then Publish.", tab: "details" },
-    ...(reels.length ? [{ id: "reels", label: `Instagram link for each Reel (${reelsLinked} of ${reels.length})`, done: reelsLinked === reels.length, hint: "Paste each Reel's Instagram link in the website's admin (Songs → this song → Instagram Reels).", tab: null }] : []),
+    ...(reels.length ? [{ id: "reels", label: `Instagram link for each Reel (${reelsLinked} of ${reels.length})`, done: reelsLinked === reels.length, hint: "Paste each posted Reel's link in Prepare → Song Details → Links (it is recognised as an Instagram Reel), then Publish.", tab: "details" }] : []),
     { id: "story", label: "The story, reviewed", done: filled(site.story) && site.storyStatus === "final", hint: filled(site.story) ? "Read it and mark it Final in Stories." : "Write it in Stories (top menu).", tab: null, href: "/stories" },
     { id: "bouquet", label: "Bouquet lines (lyric options)", done: lines, hint: "Pick the lines a bouquet can carry in Bouquets (top menu).", tab: null, href: "/bouquets" },
     { id: "releaseDate", label: "Release date", done: filled(site.releaseDate), hint: "Set it in Prepare → Song Details, then Publish.", tab: "details" },
@@ -350,6 +367,17 @@ export function planSiteSong(input: SongForSite, existing: SiteSong | null, onSi
     const first = song.reels![0];
     if (!first.cover || first.cover === `/media/reels/${slug}-1.jpg`)
       file("reel", input.reelCover, `public/media/reels/${slug}-1.jpg`, "image", 720, first.cover ?? "", (v) => (first.cover = v));
+  }
+  // The posted Reels (16 Dec 2026): each app Reel link the page lacks fills the first Reel with no link (the app's
+  // Reel cover keeps its place), else is added at the end with the song's cover until it has its own. The site's
+  // Reels, covers and captions are never removed or changed.
+  for (const url of reelLinks(input.links)) {
+    const reels = (song.reels ??= []);
+    if (reels.some((r) => reelId(r.url) === reelId(url))) continue;
+    const empty = reels.find((r) => !String(r.url ?? "").trim());
+    if (empty) empty.url = url;
+    else reels.push({ url, cover: song.cover ?? "", caption: `${song.title || input.title} · Reel` });
+    if (!changes.includes("Instagram Reel link")) changes.push("Instagram Reel link");
   }
   // The preview and the lyrics that light up (12 Dec 2026): made once, when the page has none (a hand-made one stays).
   if (input.preview && !input.instrumental) {
