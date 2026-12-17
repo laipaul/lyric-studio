@@ -4,6 +4,13 @@
 
 _The most recent steps (keep about 5). Everything earlier, in full: docs/history.md._
 
+### Pinned: EPs and songs the website puts first, by season ✅ (to verify on the PC)
+17 Dec 2026, Paul: "put forward certain EPs or songs like Instagram reel pin to profile", then "like the seasonal calendar which EP or songs fit the mood".
+- New header page **Pinned** (/pinned): **All year** pins and **seasons** (name, from day, to day), up to 3 EPs or songs each, with ←/→ order and × to unpin. "Today" says what the site shows now.
+- Starts from a calendar suggested by mood (Christmas, New Year, Valentine's Day, Wedding season); nothing goes live before **Send to website** (one commit of content/pins.json).
+- Website: the home page and Releases show the pins first with a pin mark; a season's pins come first while it is on (visitor's own date, ?today=02-10 to test), then the All year ones, at most 3; a pinned EP leaves its usual place.
+- Tests: packages/video/test/site-pins.test.ts.
+
 ### Moving cover: an Effect per song and per EP ✅ (to verify on the PC)
 16 Dec 2026, Paul: "you still give the different choices per song because each song might need different effects".
 - Publish → under the moving-cover preview: **Effect** = Rise over / See-through / Title in front / Sky title; the preview plays it (Rise over: the title holds still and the person rises in front of it).
@@ -1086,15 +1093,6 @@ locked cards can't be edited").
 - Compare: a video dropped on the shot that is a copy of a take (the draft test's "BridetestUpscale draft upscaled
   pro.mp4" …) shows that take's tag; any other video or picture says "Your video · <source>" / "Picture · <source>".
 - Tests: test/breathing.test.ts; creation-production, singer, characters e2e.
-
-### Readable take tags in Compare and Creation ✅ (to verify on the PC)
-- Paul (25 Nov 2026): "how do I distinguish which take and run was it?" … "add timestamp".
-- Every take gets one short tag, written by the app (take-facts.ts takeTag): its name (Paul's own name or the draft
-  test's label first), what made it, its feeling, its cost and when: "Take 3 · Draft 480p · joy · $0.54 · 25 Nov, 11:06",
-  "Take 4 · final of 3 · 1080p · $0.20 · …", "Take 5 · Jennifer's face · $1.62 · …", "singing, lines 9-11 · 480p".
-- Compare shows it in full under each video (data-compare-tag), the picture's name smaller below; Creation's take row
-  shows what made it (data-take-source) above its facts. Hover: service and model, facts, Film look, Feel, pictures sent.
-- Tests: test/take-tag.test.ts; creation-production, pictures and singer e2e.
 
 
 ## Nextgen sprint, step 2: Lip-sync readiness ✅ (to verify on the PC; thresholds to calibrate on your clips)

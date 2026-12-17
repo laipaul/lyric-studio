@@ -87,6 +87,8 @@
     "./site-live": "./src/node/site-live.ts",
     "./site-visibility": "./src/node/site-visibility.ts",
     "./cover-effect": "./src/node/cover-effect.ts",
+    "./site-pins": "./src/site-pins.ts",
+    "./site-pins-node": "./src/node/site-pins.ts",
     "./stories": "./src/stories.ts",
     "./stories-node": "./src/node/stories.ts",
     "./captions": "./src/node/captions.ts",
