@@ -193,4 +193,47 @@ describe("releases", () => {
     expect(j.tracks).toEqual([{ title: "Love", song: "love" }, { title: "Heart", song: "" }]);
     expect(getRelease(ws, "Best Of 2025").website).toMatchObject({ slug: "best-of-2025", pageUrl: "https://lifelyricsmusic.com/collections/best-of-2025/" });
   });
+  it("playlists (19 Dec 2026): a Spotify playlist link, a moment and a few words; sent as kind playlist", async () => {
+    const p = createRelease(ws, "Wedding songs", [ids.Love, ids.Heart], new Date(), "playlist");
+    expect(p.kind).toBe("playlist");
+    expect(() => createRelease(ws, "wedding songs", [])).toThrow(/playlist “Wedding songs” already exists/);
+    expect(() => updateRelease(ws, "Wedding songs", { spotify: "https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy" })).toThrow(/Copy link to playlist/);
+    expect(updateRelease(ws, "Wedding songs", { spotify: "https://open.spotify.com/intl-fr/playlist/37i9dQZF1DXcBWIGoYBM5M?si=abc", moment: " Wedding ", intro: "For the big day" })).toMatchObject({ spotify: "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M", moment: "Wedding", intro: "For the big day" });
+    const files: Record<string, string> = {
+      "content/songs/love.json": JSON.stringify({ title: "Love", slug: "love" }),
+      "content/collections/best-of.json": JSON.stringify({ title: "Best Of", slug: "best-of", tracks: [] }),
+    };
+    const sent: { path: string; text: string }[] = [];
+    const blobs: Record<string, string> = {};
+    let n = 0;
+    const fetch = (async (url: string, init?: RequestInit) => {
+      const u = String(url).replace("https://api.github.com/repos/laipaul/life-lyrics-website", "");
+      const ok = (j: unknown) => new Response(JSON.stringify(j), { status: 200 });
+      if (u.startsWith("/git/ref/heads/")) return ok({ object: { sha: "head" } });
+      if (u.startsWith("/git/commits/head")) return ok({ tree: { sha: "base" } });
+      if (u.startsWith("/git/trees/base")) return ok({ tree: Object.keys(files).map((x) => ({ path: x, type: "blob", sha: `sha:${x}` })) });
+      if (u.startsWith("/git/blobs/sha:")) return ok({ content: Buffer.from(files[u.slice("/git/blobs/sha:".length)]).toString("base64"), encoding: "base64" });
+      if (u === "/git/blobs") {
+        blobs[`b${++n}`] = Buffer.from((JSON.parse(String(init!.body)) as { content: string }).content, "base64").toString("utf8");
+        return ok({ sha: `b${n}` });
+      }
+      if (u === "/git/trees") {
+        for (const e of (JSON.parse(String(init!.body)) as { tree: { path: string; sha: string }[] }).tree) sent.push({ path: e.path, text: blobs[e.sha] });
+        return ok({ sha: "t" });
+      }
+      if (u === "/git/commits") return ok({ sha: "c", html_url: "https://github.com/x/commit/c" });
+      if (u.startsWith("/git/refs/heads/")) return ok({});
+      return new Response("?", { status: 404 });
+    }) as typeof globalThis.fetch;
+    const env = { WEBSITE_GITHUB_TOKEN: "t" } as NodeJS.ProcessEnv;
+    const r = await sendCompilation(ws, "Wedding songs", {}, { env, fetch, media: async () => Buffer.from("jpeg") });
+    expect(r.status).toBe("sent");
+    const j = JSON.parse(sent.find((x) => x.path === "content/collections/wedding-songs.json")!.text) as Record<string, unknown>;
+    expect(j).toMatchObject({ kind: "playlist", title: "Wedding songs", moment: "Wedding", intro: "For the big day", spotifyPlaylist: "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M", tracks: [{ title: "Love", song: "love" }, { title: "Heart", song: "" }] });
+    expect(j.apple).toBeUndefined();
+    // A playlist never overwrites a compilation of the same name on the site.
+    createRelease(ws, "Best Of", [ids.Love], new Date(), "playlist");
+    updateRelease(ws, "Best Of", { spotify: "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M" });
+    await expect(sendCompilation(ws, "Best Of", { preview: true }, { env, fetch })).rejects.toThrow(/already has a compilation/);
+  });
 });

@@ -10,7 +10,7 @@ import path from "node:path";
 
 import { absPath, makeRun, project as projectTable, safeName, type Workspace } from "@lyric/db";
 
-import { cleanDate, cleanLink, collectionJson, collectionText, compilationCoverPath, compilationFile, compilationSlug, type CompilationTrack } from "../compilation";
+import { cleanDate, cleanLink, cleanPlaylistLink, collectionJson, collectionText, compilationCoverPath, compilationFile, compilationSlug, type CompilationTrack } from "../compilation";
 import { chipState, type ChipState } from "../library-status";
 import { matchesSong } from "../stories";
 import { slugify } from "../website";
@@ -35,6 +35,9 @@ export type Release = {
   spotify?: string;
   apple?: string;
   released?: string; // YYYY-MM-DD
+  kind?: "playlist"; // a Spotify playlist by theme or moment (19 Dec 2026), shown on the Playlists page
+  moment?: string;
+  intro?: string;
   website?: { slug: string; coverHash?: string; at?: string; commitUrl?: string; pageUrl?: string };
 };
 export type ReleaseCell = { platform: string; state: ChipState | "unused"; videos: number; approved: number };
@@ -88,21 +91,29 @@ export function getRelease(ws: Workspace, name: string): Release {
 
 const knownIds = (ws: Workspace) => new Set(ws.db.select({ id: projectTable.id }).from(projectTable).all().map((p) => p.id));
 
-export function createRelease(ws: Workspace, name: string, songs: string[], now = new Date()): Release {
+// Compilations and playlists share one folder (and so one list of names).
+const taken = (ws: Workspace, clean: string, except?: string) => {
+  const same = listReleases(ws).find((x) => x.name !== except && x.name.toLowerCase() === clean.toLowerCase());
+  if (same) throw new Error(`A ${same.kind === "playlist" ? "playlist" : "compilation"} “${same.name}” already exists: pick another name.`);
+};
+
+export function createRelease(ws: Workspace, name: string, songs: string[], now = new Date(), kind?: "playlist"): Release {
   const clean = cleanName(name);
-  if (listReleases(ws).some((r) => r.name.toLowerCase() === clean.toLowerCase())) throw new Error(`A release "${clean}" already exists.`);
+  taken(ws, clean);
   const ids = knownIds(ws);
-  const r: Release = { name: clean, songs: [...new Set(songs)].filter((s) => ids.has(s)), createdAt: now.toISOString() };
+  const r: Release = { name: clean, songs: [...new Set(songs)].filter((s) => ids.has(s)), createdAt: now.toISOString(), ...(kind === "playlist" ? { kind } : {}) };
   write(ws, r);
   return r;
 }
 
 // Rename and / or a new song list (in the order given).
-export type ReleaseChange = { name?: string; songs?: string[]; spotify?: string; apple?: string; released?: string };
+export type ReleaseChange = { name?: string; songs?: string[]; spotify?: string; apple?: string; released?: string; moment?: string; intro?: string };
 export function updateRelease(ws: Workspace, name: string, change: ReleaseChange): Release {
   const r = getRelease(ws, name);
   let next: Release = { ...r };
-  if (change.spotify !== undefined) next.spotify = cleanLink("spotify", change.spotify);
+  if (change.spotify !== undefined) next.spotify = r.kind === "playlist" ? cleanPlaylistLink(change.spotify) : cleanLink("spotify", change.spotify);
+  if (change.moment !== undefined) next.moment = change.moment.trim().slice(0, 60);
+  if (change.intro !== undefined) next.intro = change.intro.trim().slice(0, 1200);
   if (change.apple !== undefined) next.apple = cleanLink("apple", change.apple);
   if (change.released !== undefined) next.released = cleanDate(change.released);
   if (change.songs) {
@@ -111,7 +122,7 @@ export function updateRelease(ws: Workspace, name: string, change: ReleaseChange
   }
   if (change.name !== undefined && change.name.trim() !== r.name) {
     const clean = cleanName(change.name);
-    if (listReleases(ws).some((x) => x.name !== r.name && x.name.toLowerCase() === clean.toLowerCase())) throw new Error(`A release "${clean}" already exists.`);
+    taken(ws, clean, r.name);
     const from = fileOf(ws, r.name);
     const to = fileOf(ws, clean);
     if (from.toLowerCase() === to.toLowerCase()) {
@@ -146,12 +157,12 @@ export function removeRelease(ws: Workspace, name: string): string {
   return path.relative(ws.dir, to).split(path.sep).join("/");
 }
 
-export function removedReleases(ws: Workspace): { file: string; name: string }[] {
+export function removedReleases(ws: Workspace): { file: string; name: string; playlist: boolean }[] {
   const d = path.join(dir(ws), REMOVED);
   if (!existsSync(d)) return [];
   return readdirSync(d)
     .filter((f) => / \(removed [^)]+\)\.json$/.test(f))
-    .map((f) => ({ file: f, name: f.replace(/ \(removed [^)]+\)\.json$/, "") }));
+    .map((f) => ({ file: f, name: f.replace(/ \(removed [^)]+\)\.json$/, ""), playlist: read(path.join(d, f))?.kind === "playlist" }));
 }
 
 export function restoreRelease(ws: Workspace, file: string): string {
@@ -290,15 +301,19 @@ export async function sendCompilation(ws: Workspace, name: string, o: { preview?
   const coverHash = coverSrc ? fileHash(coverSrc) : undefined;
   const coverOnSite = (await site.list("public/media/covers")).includes(compilationCoverPath(slug));
   const sendCover = !!coverSrc && (!coverOnSite || r.website?.coverHash !== coverHash);
-  const json = collectionJson(existing, { title: r.name, slug, cover: coverSrc ? `/media/covers/${slug}.jpg` : null, spotify: r.spotify ?? "", apple: r.apple ?? "", released: r.released ?? "", tracks });
+  const playlist = r.kind === "playlist";
+  if (playlist && !r.spotify) throw new Error("Paste the playlist's Spotify link first (Share → Copy link to playlist): it is what visitors save.");
+  if (existing && (existing.kind === "playlist") !== playlist) throw new Error(`The website already has a ${playlist ? "compilation" : "playlist"} called “${String(existing.title ?? slug)}”: rename this one, then send it.`);
+  const json = collectionJson(existing, { title: r.name, slug, cover: coverSrc ? `/media/covers/${slug}.jpg` : null, spotify: r.spotify ?? "", apple: playlist ? "" : (r.apple ?? ""), released: playlist ? "" : (r.released ?? ""), tracks, ...(playlist ? { kind: "playlist" as const, moment: r.moment ?? "", intro: r.intro ?? "" } : {}) });
   const text = collectionText(json);
   const pageUrl = `${cfg.url}/collections/${slug}/`;
   const noPage = tracks.filter((t) => !t.song).map((t) => t.title);
   const out: CompilationSend = { status: "preview", slug, tracks: tracks.map((t) => ({ title: t.title, page: !!t.song })), noPage, cover: sendCover ? "new" : coverSrc ? "same" : "none", isNew: !existing, summary: "", pageUrl, commitUrl: null };
   const unchanged = !!existingBuf && existingBuf.toString("utf8").replace(/\r\n/g, "\n") === text && !sendCover;
+  const what = playlist ? "playlist" : "compilation";
   const notOn = noPage.length ? ` ${noPage.length} song${noPage.length === 1 ? " has" : "s have"} no page on the website yet, so ${noPage.length === 1 ? "it is" : "they are"} listed without a link: ${noPage.join(", ")}.` : "";
-  if (o.preview) return { ...out, summary: unchanged ? `The website already has this compilation as it is here.${notOn}` : `Would send “${r.name}” (${tracks.length} songs${sendCover ? ", the cover" : ""})${existing ? "" : " as a new page"}.${notOn}` };
-  if (unchanged) return { ...out, status: "up-to-date", summary: `Already up to date: the website has this compilation as it is here.${notOn}` };
+  if (o.preview) return { ...out, summary: unchanged ? `The website already has this ${what} as it is here.${notOn}` : `Would send “${r.name}” (${tracks.length} songs${sendCover ? ", the cover" : ""})${existing ? "" : " as a new page"}.${notOn}` };
+  if (unchanged) return { ...out, status: "up-to-date", summary: `Already up to date: the website has this ${what} as it is here.${notOn}` };
   const gh = github(cfg.token, cfg.repo, deps.fetch);
   const entries: { path: string; mode: "100644"; type: "blob"; sha: string }[] = [];
   if (sendCover && coverSrc) {
@@ -316,7 +331,7 @@ export async function sendCompilation(ws: Workspace, name: string, o: { preview?
   const jb = await gh.call<{ sha: string }>("POST", "/git/blobs", { content: Buffer.from(text, "utf8").toString("base64"), encoding: "base64" });
   entries.push({ path: file, mode: "100644", type: "blob", sha: jb.sha });
   const tree = await gh.call<{ sha: string }>("POST", "/git/trees", { base_tree: base, tree: entries });
-  const commit = await gh.call<{ sha: string; html_url?: string }>("POST", "/git/commits", { message: `Lyric Studio: compilation ${r.name} (${tracks.length} songs${sendCover ? ", cover" : ""})`, tree: tree.sha, parents: [head] });
+  const commit = await gh.call<{ sha: string; html_url?: string }>("POST", "/git/commits", { message: `Lyric Studio: ${playlist ? "playlist" : "compilation"} ${r.name} (${tracks.length} songs${sendCover ? ", cover" : ""})`, tree: tree.sha, parents: [head] });
   await gh.call("PATCH", `/git/refs/heads/${encodeURIComponent(cfg.branch)}`, { sha: commit.sha, force: false });
   const commitUrl = commit.html_url ?? `https://github.com/${cfg.repo}/commit/${commit.sha}`;
   const hidden = existing && existing.published === false ? " It is still hidden on the website (switch it on in the website's admin)." : "";

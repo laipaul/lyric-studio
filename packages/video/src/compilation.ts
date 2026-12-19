@@ -14,6 +14,11 @@ export type CompilationInput = {
   apple: string;
   released: string; // YYYY-MM-DD or ""
   tracks: CompilationTrack[];
+  // A playlist (19 Dec 2026, Paul: "make playlists by theme or moments so visitors on my website can click save"):
+  // his own Spotify playlist with the songs he picked here; the site's page offers "Save on Spotify".
+  kind?: "playlist";
+  moment?: string; // its theme or life moment (Wedding, Missing you...)
+  intro?: string; // a few words on its page
 };
 
 export const compilationSlug = (name: string, saved?: string) => (saved && /^[a-z0-9-]+$/.test(saved) ? saved : slugify(name));
@@ -28,6 +33,16 @@ export function cleanLink(kind: "spotify" | "apple", raw: unknown): string {
   if (!ok.test(v)) throw new Error(kind === "spotify" ? "The Spotify link starts with https://open.spotify.com/ (Share → Copy link to album)." : "The Apple Music link starts with https://music.apple.com/ (Share → Copy Link).");
   return v.split("?")[0];
 }
+// A playlist's link: Share → Copy link to playlist on Spotify (open.spotify.com/playlist/<id>, ?si=… dropped).
+export function cleanPlaylistLink(raw: unknown): string {
+  const v = String(raw ?? "").trim();
+  if (!v) return "";
+  const m = v.match(/^https:\/\/open\.spotify\.com\/(?:intl-[a-z-]+\/)?playlist\/([A-Za-z0-9]{22})(?:[/?#].*)?$/i);
+  if (!m) throw new Error("Paste the playlist's link from Spotify: Share → Copy link to playlist (it starts with https://open.spotify.com/playlist/).");
+  return `https://open.spotify.com/playlist/${m[1]}`;
+}
+export const PLAYLIST_MOMENTS = ["Love", "Wedding", "First dance", "Anniversary", "Missing you", "Heartbreak", "Healing", "In loving memory", "Lonely nights", "Hope", "Memories", "Secret love", "Thank you", "Family", "Christmas"];
+
 export function cleanDate(raw: unknown): string {
   const v = String(raw ?? "").trim();
   if (!v) return "";
@@ -44,6 +59,11 @@ export function collectionJson(existing: Record<string, unknown> | null, c: Comp
   if (c.spotify) next.spotifyPlaylist = c.spotify;
   if (c.apple) next.apple = c.apple;
   if (c.released) next.releaseDate = c.released;
+  if (c.kind === "playlist") {
+    next.kind = "playlist";
+    if (c.moment) next.moment = c.moment;
+    if (c.intro) next.intro = c.intro;
+  }
   next.tracks = c.tracks.map((t) => ({ title: t.title, song: t.song }));
   return next;
 }

@@ -4,6 +4,11 @@
 
 _The most recent steps (keep about 5). Everything earlier, in full: docs/history.md._
 
+### Playlists: Spotify playlists by theme or moment, sent to the website ✅ (to verify on the PC)
+- 19 Dec 2026, Paul: "make playlists by theme or moments so visitors on my website can click save". New header item **Playlists**: works like Compilations (pick the songs, put them in order, cover), plus the playlist's Spotify link, a theme or moment and a few words; **Send to website** makes its page (content/collections/<slug>.json, kind "playlist").
+- Check on the PC: click Update; Playlists → New playlist → tick songs → paste the Spotify link (Share → Copy link to playlist) → pick a moment → Send to website shows what would be sent.
+- The website's playlist page (Save on Spotify) is a separate preview on the website's branch until Paul approves it.
+
 ### Pinned: EPs and songs the website puts first, by season ✅ (to verify on the PC)
 17 Dec 2026, Paul: "put forward certain EPs or songs like Instagram reel pin to profile", then "like the seasonal calendar which EP or songs fit the mood".
 - New header page **Pinned** (/pinned): **All year** pins and **seasons** (name, from day, to day), up to 3 EPs or songs each, with ←/→ order and × to unpin. "Today" says what the site shows now.
