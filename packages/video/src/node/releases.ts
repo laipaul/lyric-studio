@@ -10,8 +10,9 @@ import path from "node:path";
 
 import { absPath, makeRun, project as projectTable, safeName, type Workspace } from "@lyric/db";
 
-import { cleanDate, cleanLink, cleanPlaylistLink, collectionJson, collectionText, compilationCoverPath, compilationFile, compilationSlug, type CompilationTrack } from "../compilation";
+import { cleanDate, cleanLink, cleanMoments, cleanPlaylistLink, collectionJson, collectionText, compilationCoverPath, compilationFile, compilationSlug, type CompilationTrack } from "../compilation";
 import { chipState, type ChipState } from "../library-status";
+import { AUDIENCES, baseTitleKey, PLAYLIST_SUGGESTIONS, titleKey, type PlaylistAudience } from "../playlist-suggestions";
 import { matchesSong } from "../stories";
 import { slugify } from "../website";
 import { githubSite } from "./bouquets";
@@ -36,8 +37,10 @@ export type Release = {
   apple?: string;
   released?: string; // YYYY-MM-DD
   kind?: "playlist"; // a Spotify playlist by theme or moment (19 Dec 2026), shown on the Playlists page
-  moment?: string;
+  moments?: string[]; // several allowed (Paul's adviser, 19 Dec 2026)
+  audience?: PlaylistAudience; // For someone / For myself / both
   intro?: string;
+  launch?: boolean; // one of the five suggested to launch first
   website?: { slug: string; coverHash?: string; at?: string; commitUrl?: string; pageUrl?: string };
 };
 export type ReleaseCell = { platform: string; state: ChipState | "unused"; videos: number; approved: number };
@@ -64,6 +67,10 @@ function cleanName(name: string): string {
 function read(file: string): Release | null {
   try {
     const r = JSON.parse(readFileSync(file, "utf8")) as Partial<Release>;
+    // The first playlists (19 Dec 2026) had one "moment".
+    const old = (r as { moment?: unknown }).moment;
+    if (!r.moments && typeof old === "string" && old) r.moments = cleanMoments(old);
+    delete (r as { moment?: unknown }).moment;
     return { ...r, name: String(r.name ?? path.basename(file, ".json")), songs: Array.isArray(r.songs) ? r.songs.map(String) : [], createdAt: String(r.createdAt ?? "") };
   } catch {
     return null;
@@ -107,12 +114,13 @@ export function createRelease(ws: Workspace, name: string, songs: string[], now 
 }
 
 // Rename and / or a new song list (in the order given).
-export type ReleaseChange = { name?: string; songs?: string[]; spotify?: string; apple?: string; released?: string; moment?: string; intro?: string };
+export type ReleaseChange = { name?: string; songs?: string[]; spotify?: string; apple?: string; released?: string; moments?: string | string[]; audience?: string; intro?: string };
 export function updateRelease(ws: Workspace, name: string, change: ReleaseChange): Release {
   const r = getRelease(ws, name);
   let next: Release = { ...r };
   if (change.spotify !== undefined) next.spotify = r.kind === "playlist" ? cleanPlaylistLink(change.spotify) : cleanLink("spotify", change.spotify);
-  if (change.moment !== undefined) next.moment = change.moment.trim().slice(0, 60);
+  if (change.moments !== undefined) next.moments = cleanMoments(change.moments);
+  if (change.audience !== undefined) next.audience = AUDIENCES.some((a) => a.value === change.audience) ? (change.audience as PlaylistAudience) : undefined;
   if (change.intro !== undefined) next.intro = change.intro.trim().slice(0, 1200);
   if (change.apple !== undefined) next.apple = cleanLink("apple", change.apple);
   if (change.released !== undefined) next.released = cleanDate(change.released);
@@ -147,6 +155,40 @@ export function updateRelease(ws: Workspace, name: string, change: ReleaseChange
   return next;
 }
 const stamp = () => new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+
+// ---- Suggested playlists (19 Dec 2026) ----------------------------------------------------------------------
+// The ten moment playlists (src/playlist-suggestions.ts) as drafts: each one whose name is not taken yet is made with its
+// moments, audience, introduction and songs in order (found by title in the Library). Nothing goes to the website.
+export function missingSuggestions(ws: Workspace): string[] {
+  const names = new Set(listReleases(ws).map((r) => r.name.toLowerCase()));
+  const removed = new Set(removedReleases(ws).map((r) => r.name.toLowerCase()));
+  return PLAYLIST_SUGGESTIONS.filter((s) => !names.has(s.name.toLowerCase()) && !removed.has(s.name.toLowerCase())).map((s) => s.name);
+}
+
+export function addSuggestedPlaylists(ws: Workspace, now = new Date()): { added: string[]; notFound: { playlist: string; titles: string[] }[] } {
+  const rows = ws.db.select().from(projectTable).all().filter((p) => !isRemovedSong(p.folder));
+  const find = (title: string) => {
+    const pick = (key: (t: string) => string) => {
+      const hits = rows.filter((p) => key(p.title) === key(title));
+      return hits.find((p) => /life lyrics/i.test(p.artist)) ?? hits[0];
+    };
+    return pick(titleKey) ?? pick(baseTitleKey);
+  };
+  const missing = new Set(missingSuggestions(ws));
+  const added: string[] = [];
+  const notFound: { playlist: string; titles: string[] }[] = [];
+  PLAYLIST_SUGGESTIONS.forEach((s, i) => {
+    if (!missing.has(s.name)) return;
+    const songs = s.songs.map((t) => ({ t, p: find(t) }));
+    const lost = songs.filter((x) => !x.p).map((x) => x.t);
+    if (lost.length) notFound.push({ playlist: s.name, titles: lost });
+    // Made a second apart, in the suggested order (the page lists the newest first, so the launch five come first).
+    const r = createRelease(ws, s.name, songs.flatMap((x) => (x.p ? [x.p.id] : [])), new Date(now.getTime() + (PLAYLIST_SUGGESTIONS.length - i) * 1000), "playlist");
+    write(ws, { ...r, moments: s.moments, audience: s.audience, intro: s.intro, launch: s.launch });
+    added.push(s.name);
+  });
+  return { added, notFound };
+}
 
 // "Delete": the file moves to releases\_removed\ (the songs and their videos are not touched).
 export function removeRelease(ws: Workspace, name: string): string {
@@ -304,7 +346,7 @@ export async function sendCompilation(ws: Workspace, name: string, o: { preview?
   const playlist = r.kind === "playlist";
   if (playlist && !r.spotify) throw new Error("Paste the playlist's Spotify link first (Share → Copy link to playlist): it is what visitors save.");
   if (existing && (existing.kind === "playlist") !== playlist) throw new Error(`The website already has a ${playlist ? "compilation" : "playlist"} called “${String(existing.title ?? slug)}”: rename this one, then send it.`);
-  const json = collectionJson(existing, { title: r.name, slug, cover: coverSrc ? `/media/covers/${slug}.jpg` : null, spotify: r.spotify ?? "", apple: playlist ? "" : (r.apple ?? ""), released: playlist ? "" : (r.released ?? ""), tracks, ...(playlist ? { kind: "playlist" as const, moment: r.moment ?? "", intro: r.intro ?? "" } : {}) });
+  const json = collectionJson(existing, { title: r.name, slug, cover: coverSrc ? `/media/covers/${slug}.jpg` : null, spotify: r.spotify ?? "", apple: playlist ? "" : (r.apple ?? ""), released: playlist ? "" : (r.released ?? ""), tracks, ...(playlist ? { kind: "playlist" as const, moments: r.moments ?? [], audience: r.audience, intro: r.intro ?? "" } : {}) });
   const text = collectionText(json);
   const pageUrl = `${cfg.url}/collections/${slug}/`;
   const noPage = tracks.filter((t) => !t.song).map((t) => t.title);

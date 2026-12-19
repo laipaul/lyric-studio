@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { PLAYLIST_MOMENTS } from "@lyric/video/compilation";
+import { AUDIENCES } from "@lyric/video/playlist-suggestions";
 import type { ChipState } from "@lyric/video/library-status";
 import type { CompilationSend, MakeAllPlan, ReleaseView } from "@lyric/video/releases";
 
@@ -16,9 +17,9 @@ import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
-type Summary = { name: string; songs: number; ready: number; total: number; cover: string | null; titles: string[] };
+type Summary = { name: string; songs: number; ready: number; total: number; cover: string | null; titles: string[]; moments?: string[]; audience?: string | null; launch?: boolean; sent?: boolean };
 type Candidate = { id: string; title: string; artist: string; ep: string | null; cover: string | null };
-type ListData = { releases: Summary[]; removed: { file: string; name: string }[]; candidates: Candidate[] };
+type ListData = { releases: Summary[]; removed: { file: string; name: string }[]; candidates: Candidate[]; suggestions?: string[] };
 
 async function call<T>(url: string, init?: RequestInit): Promise<T> {
   const r = await api(url, { cache: "no-store", ...init });
@@ -52,6 +53,23 @@ export function ReleasesList({ kind }: { kind?: "playlist" } = {}) {
   const [data, setData] = useState<ListData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  // The suggested moment playlists (19 Dec 2026): made as drafts in one click, nothing sent.
+  async function addSuggested() {
+    setAdding(true);
+    setError(null);
+    try {
+      const r = await call<{ added: string[]; notFound: { playlist: string; titles: string[] }[] }>("/api/releases", { method: "POST", ...json({ suggested: true }) });
+      const lost = r.notFound.map((n) => `${n.playlist}: ${n.titles.join(", ")}`).join("; ");
+      setNotice(`Added ${r.added.length} draft playlist${r.added.length === 1 ? "" : "s"}. Nothing is on the website until you press Send to website on each.${lost ? ` Not found in the Library, so left out: ${lost}.` : ""}`);
+      await load();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setAdding(false);
+    }
+  }
   const load = () => call<ListData>(pl ? "/api/releases?kind=playlist" : "/api/releases").then(setData).catch((e: Error) => setError(e.message));
   useEffect(() => {
     void load();
@@ -70,6 +88,21 @@ export function ReleasesList({ kind }: { kind?: "playlist" } = {}) {
         </div>
       </div>
       {error ? <p className="rounded-md border border-red-400/30 bg-red-400/10 px-4 py-2 text-sm text-red-200">{error}</p> : null}
+      {notice ? (
+        <p role="status" className="rounded-md border border-emerald-400/30 bg-emerald-400/10 px-4 py-2 text-sm" data-playlists-notice>
+          {notice}
+        </p>
+      ) : null}
+      {pl && data?.suggestions?.length ? (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-dashed px-4 py-3 text-sm" data-playlist-suggestions>
+          <span className="text-muted-foreground">
+            Suggested from your Moments of life: {data.suggestions.join(", ")}. They come in as drafts, with their songs, moments and a few words; launch the first five.
+          </span>
+          <Button size="sm" onClick={() => void addSuggested()} disabled={adding} data-add-suggested>
+            <Plus /> {adding ? "Adding…" : `Add ${data.suggestions.length} suggested draft${data.suggestions.length === 1 ? "" : "s"}`}
+          </Button>
+        </div>
+      ) : null}
       {!data ? (
         <p className="text-muted-foreground text-sm">Loading…</p>
       ) : (
@@ -101,10 +134,21 @@ export function ReleasesList({ kind }: { kind?: "playlist" } = {}) {
                     {r.songs} song{r.songs === 1 ? "" : "s"}
                     {r.titles.length ? `: ${r.titles.join(", ")}` : ""}
                   </p>
-                  <p className={cn("text-xs", r.total && r.ready === r.total ? "text-emerald-300" : "text-muted-foreground")} data-release-ready>
-                    {r.ready} of {r.total} ready to post
-                  </p>
-                  <Progress ready={r.ready} total={r.total} />
+                  {pl ? (
+                    <div className="flex flex-wrap items-center gap-1.5 text-xs" data-playlist-tile-state>
+                      <span className={cn("rounded-full border px-2 py-0.5", r.sent ? "border-emerald-400/40 text-emerald-300" : "text-muted-foreground")}>{r.sent ? "On the website" : "Draft"}</span>
+                      {r.launch && !r.sent ? <span className="border-brand/50 text-brand rounded-full border px-2 py-0.5">Launch first</span> : null}
+                      {r.audience ? <span className="text-muted-foreground">{AUDIENCES.find((a) => a.value === r.audience)?.label}</span> : null}
+                      {r.moments?.length ? <span className="text-muted-foreground">· {r.moments.join(", ")}</span> : null}
+                    </div>
+                  ) : (
+                    <>
+                      <p className={cn("text-xs", r.total && r.ready === r.total ? "text-emerald-300" : "text-muted-foreground")} data-release-ready>
+                        {r.ready} of {r.total} ready to post
+                      </p>
+                      <Progress ready={r.ready} total={r.total} />
+                    </>
+                  )}
                 </div>
               </Link>
             </li>
@@ -517,7 +561,7 @@ export function ReleaseDetail({ name, kind }: { name: string; kind?: "playlist" 
             <DialogTitle>Send “{name}” to the website?</DialogTitle>
             <DialogDescription>
               {pl
-                ? "Its page on the website gets these songs in this order, each linked to its own page, with the cover, the moment and a Save on Spotify button for the playlist. What the website already has on that page stays."
+                ? "Its page on the website gets these songs in this order, each linked to its own page, with the cover, its moments, your introduction and a Save on Spotify button for the playlist. What the website already has on that page stays."
                 : "Its page on the website gets these songs in this order, each linked to its own page, with the cover and album links. The songs stay on their own EPs; what the website already has on that page (its intro, its moving cover) stays."}
             </DialogDescription>
           </DialogHeader>
@@ -628,8 +672,9 @@ export function ReleaseDetail({ name, kind }: { name: string; kind?: "playlist" 
 // The compilation's cover, album links and release date (saved when a box is left), and Send to website.
 function Details({ view, url, playlist, onSaved, onError, onSend }: { view: ReleaseView; url: string; playlist: boolean; onSaved: () => Promise<unknown>; onError: (m: string) => void; onSend: () => void }) {
   const fileRef = useRef<HTMLInputElement>(null);
-  const save = async (field: "spotify" | "apple" | "released" | "moment" | "intro", value: string) => {
-    if ((view[field] ?? "") === value.trim()) return;
+  const save = async (field: "spotify" | "apple" | "released" | "moments" | "audience" | "intro", value: string) => {
+    const now = field === "moments" ? (view.moments ?? []).join(", ") : (view[field] ?? "");
+    if (now === value.trim()) return;
     try {
       await call(url, { method: "PATCH", ...json({ [field]: value }) });
       await onSaved();
@@ -663,16 +708,27 @@ function Details({ view, url, playlist, onSaved, onError, onSend }: { view: Rele
       {playlist ? (
         <>
           <label className="flex flex-col gap-1">
-            <span className="text-muted-foreground text-xs">Theme or moment</span>
-            <Input key={`m${view.moment ?? ""}`} list="playlist-moments" defaultValue={view.moment ?? ""} placeholder="e.g. Wedding" onBlur={(e) => void save("moment", e.target.value)} className="w-48" data-playlist-moment />
+            <span className="text-muted-foreground text-xs">Moments (a comma between)</span>
+            <Input key={`m${(view.moments ?? []).join(",")}`} list="playlist-moments" defaultValue={(view.moments ?? []).join(", ")} placeholder="e.g. Anniversary, Love" onBlur={(e) => void save("moments", e.target.value)} className="w-56" data-playlist-moments />
             <datalist id="playlist-moments">
               {PLAYLIST_MOMENTS.map((m) => (
                 <option key={m} value={m} />
               ))}
             </datalist>
           </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-muted-foreground text-xs">Who it is for</span>
+            <select value={view.audience ?? ""} onChange={(e) => void save("audience", e.target.value)} className="bg-background h-9 rounded-md border px-2 text-sm" data-playlist-audience>
+              <option value="">Not set</option>
+              {AUDIENCES.map((a) => (
+                <option key={a.value} value={a.value}>
+                  {a.label}
+                </option>
+              ))}
+            </select>
+          </label>
           <label className="flex w-full flex-col gap-1">
-            <span className="text-muted-foreground text-xs">A few words for its page (optional)</span>
+            <span className="text-muted-foreground text-xs">Personal introduction (on its page)</span>
             <textarea
               key={`i${view.intro ?? ""}`}
               defaultValue={view.intro ?? ""}

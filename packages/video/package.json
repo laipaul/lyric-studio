@@ -79,6 +79,7 @@
     "./song-stages": "./src/node/song-stages.ts",
     "./releases": "./src/node/releases.ts",
     "./compilation": "./src/compilation.ts",
+    "./playlist-suggestions": "./src/playlist-suggestions.ts",
     "./app-icons": "./src/node/app-icons.ts",
     "./jobs": "./src/node/jobs.ts",
     "./exports": "./src/node/exports.ts",

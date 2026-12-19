@@ -17,7 +17,8 @@ export type CompilationInput = {
   // A playlist (19 Dec 2026, Paul: "make playlists by theme or moments so visitors on my website can click save"):
   // his own Spotify playlist with the songs he picked here; the site's page offers "Save on Spotify".
   kind?: "playlist";
-  moment?: string; // its theme or life moment (Wedding, Missing you...)
+  moments?: string[]; // its themes or life moments (Wedding, Missing you...), several allowed
+  audience?: "someone" | "me" | "both"; // For someone (to send) / For myself (to listen) / both
   intro?: string; // a few words on its page
 };
 
@@ -41,7 +42,14 @@ export function cleanPlaylistLink(raw: unknown): string {
   if (!m) throw new Error("Paste the playlist's link from Spotify: Share → Copy link to playlist (it starts with https://open.spotify.com/playlist/).");
   return `https://open.spotify.com/playlist/${m[1]}`;
 }
-export const PLAYLIST_MOMENTS = ["Love", "Wedding", "First dance", "Anniversary", "Missing you", "Heartbreak", "Healing", "In loving memory", "Lonely nights", "Hope", "Memories", "Secret love", "Thank you", "Family", "Christmas"];
+// "Wedding, Anniversary" (or a list) → ["Wedding", "Anniversary"]: trimmed, no doubles, at most 4 of 40 characters.
+export function cleanMoments(raw: unknown): string[] {
+  const list = Array.isArray(raw) ? raw.map(String) : String(raw ?? "").split(/[,;\n]/);
+  const out: string[] = [];
+  for (const m of list.map((x) => x.trim().replace(/\s+/g, " ").slice(0, 40)).filter(Boolean)) if (!out.some((o) => o.toLowerCase() === m.toLowerCase())) out.push(m);
+  return out.slice(0, 4);
+}
+export const PLAYLIST_MOMENTS = ["Love", "Wedding", "Proposal", "First dance", "Anniversary", "Missing you", "Long distance", "Hard days", "Comfort", "Heartbreak", "Healing", "In loving memory", "Lonely nights", "Hope", "Memories", "Secret love", "Thank you", "Family", "Christmas"];
 
 export function cleanDate(raw: unknown): string {
   const v = String(raw ?? "").trim();
@@ -61,7 +69,9 @@ export function collectionJson(existing: Record<string, unknown> | null, c: Comp
   if (c.released) next.releaseDate = c.released;
   if (c.kind === "playlist") {
     next.kind = "playlist";
-    if (c.moment) next.moment = c.moment;
+    if (c.moments?.length) next.moments = c.moments;
+    delete next.moment; // the first version (19 Dec 2026) sent one moment
+    if (c.audience) next.audience = c.audience;
     if (c.intro) next.intro = c.intro;
   }
   next.tracks = c.tracks.map((t) => ({ title: t.title, song: t.song }));

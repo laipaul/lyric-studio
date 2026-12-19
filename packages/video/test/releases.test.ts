@@ -11,7 +11,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createSong, readRecipe, songPathsById, writeRecipe } from "../src/node";
 import {
+  addSuggestedPlaylists,
   createRelease,
+  missingSuggestions,
   DEFAULT_UNIT_S,
   getRelease,
   listReleases,
@@ -198,7 +200,9 @@ describe("releases", () => {
     expect(p.kind).toBe("playlist");
     expect(() => createRelease(ws, "wedding songs", [])).toThrow(/playlist “Wedding songs” already exists/);
     expect(() => updateRelease(ws, "Wedding songs", { spotify: "https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy" })).toThrow(/Copy link to playlist/);
-    expect(updateRelease(ws, "Wedding songs", { spotify: "https://open.spotify.com/intl-fr/playlist/37i9dQZF1DXcBWIGoYBM5M?si=abc", moment: " Wedding ", intro: "For the big day" })).toMatchObject({ spotify: "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M", moment: "Wedding", intro: "For the big day" });
+    expect(updateRelease(ws, "Wedding songs", { spotify: "https://open.spotify.com/intl-fr/playlist/37i9dQZF1DXcBWIGoYBM5M?si=abc", moments: " Wedding , anniversary, wedding", audience: "someone", intro: "For the big day" })).toMatchObject({ spotify: "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M", moments: ["Wedding", "anniversary"], audience: "someone", intro: "For the big day" });
+    expect(updateRelease(ws, "Wedding songs", { audience: "nobody" }).audience).toBeUndefined();
+    updateRelease(ws, "Wedding songs", { audience: "both" });
     const files: Record<string, string> = {
       "content/songs/love.json": JSON.stringify({ title: "Love", slug: "love" }),
       "content/collections/best-of.json": JSON.stringify({ title: "Best Of", slug: "best-of", tracks: [] }),
@@ -229,11 +233,23 @@ describe("releases", () => {
     const r = await sendCompilation(ws, "Wedding songs", {}, { env, fetch, media: async () => Buffer.from("jpeg") });
     expect(r.status).toBe("sent");
     const j = JSON.parse(sent.find((x) => x.path === "content/collections/wedding-songs.json")!.text) as Record<string, unknown>;
-    expect(j).toMatchObject({ kind: "playlist", title: "Wedding songs", moment: "Wedding", intro: "For the big day", spotifyPlaylist: "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M", tracks: [{ title: "Love", song: "love" }, { title: "Heart", song: "" }] });
+    expect(j).toMatchObject({ kind: "playlist", title: "Wedding songs", moments: ["Wedding", "anniversary"], audience: "both", intro: "For the big day", spotifyPlaylist: "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M", tracks: [{ title: "Love", song: "love" }, { title: "Heart", song: "" }] });
     expect(j.apple).toBeUndefined();
     // A playlist never overwrites a compilation of the same name on the site.
     createRelease(ws, "Best Of", [ids.Love], new Date(), "playlist");
     updateRelease(ws, "Best Of", { spotify: "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M" });
     await expect(sendCompilation(ws, "Best Of", { preview: true }, { env, fetch })).rejects.toThrow(/already has a compilation/);
+  });
+  it("the suggested moment playlists come in once, as drafts, with the songs found by title", () => {
+    const { added, notFound } = addSuggestedPlaylists(ws, new Date("2030-01-01T00:00:00Z"));
+    expect(added).toHaveLength(10);
+    expect(notFound.find((n) => n.playlist === "Our Wedding Day")?.titles).toContain("Wedding Day");
+    const r = getRelease(ws, "Still Choosing You");
+    expect(r).toMatchObject({ kind: "playlist", moments: ["Anniversary", "Love"], audience: "someone", intro: "After all these years, it’s still you.", launch: true });
+    expect(listReleases(ws).filter((x) => x.kind === "playlist").slice(0, 2).map((x) => x.name)).toEqual(["I Love You", "Our Wedding Day"]);
+    expect(missingSuggestions(ws)).toEqual([]);
+    expect(addSuggestedPlaylists(ws).added).toEqual([]);
+    removeRelease(ws, "Lonely Nights"); // a deleted suggestion is not offered again
+    expect(missingSuggestions(ws)).toEqual([]);
   });
 });
