@@ -139,8 +139,14 @@ export function ReleasesList({ kind }: { kind?: "playlist" } = {}) {
                       <span className={cn("rounded-full border px-2 py-0.5", r.sent ? "border-emerald-400/40 text-emerald-300" : "text-muted-foreground")}>{r.sent ? "On the website" : "Draft"}</span>
                       {r.launch && !r.sent ? <span className="border-brand/50 text-brand rounded-full border px-2 py-0.5">Launch first</span> : null}
                       {r.audience ? <span className="text-muted-foreground">{AUDIENCES.find((a) => a.value === r.audience)?.label}</span> : null}
-                      {r.moments?.length ? <span className="text-muted-foreground">· {r.moments.join(", ")}</span> : null}
                     </div>
+                  ) : null}
+                  {pl ? (
+                    r.moments?.length ? (
+                      <p className="text-muted-foreground text-xs" data-playlist-tile-moments>
+                        {r.moments.join(" · ")}
+                      </p>
+                    ) : null
                   ) : (
                     <>
                       <p className={cn("text-xs", r.total && r.ready === r.total ? "text-emerald-300" : "text-muted-foreground")} data-release-ready>
