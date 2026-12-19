@@ -124,7 +124,7 @@ export function ReleasesList({ kind }: { kind?: "playlist" } = {}) {
           {data.releases.map((r) => (
             <li key={r.name} data-release={r.name}>
               <Link href={`${baseOf(kind)}/${encodeURIComponent(r.name)}`} className="bg-card hover:border-brand/40 flex flex-col overflow-hidden rounded-xl border transition-colors">
-                <div className="aspect-[16/9] overflow-hidden bg-gradient-to-br from-[#2a1820] via-[#141417] to-[#0b0b0d]">
+                <div className={cn("overflow-hidden bg-gradient-to-br from-[#2a1820] via-[#141417] to-[#0b0b0d]", pl ? "aspect-square" : "aspect-[16/9]")}>
                   {/* eslint-disable-next-line @next/next/no-img-element -- a local file served by /api/files */}
                   {r.cover ? <img src={`/api/files/${r.cover}`} alt="" className="size-full object-cover" /> : null}
                 </div>
