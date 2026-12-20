@@ -21,6 +21,7 @@ const NAV: { href: string; label: string; feature: Feature }[] = [
   { href: "/releases", label: "Compilations", feature: "post" }, // the Releases page, renamed 15 Dec 2026 (Paul)
   { href: "/playlists", label: "Playlists", feature: "playlist" }, // Spotify playlists by theme or moment, 19 Dec 2026 (Paul)
   { href: "/pinned", label: "Pinned", feature: "pin" }, // what the website puts first, by season (17 Dec 2026, Paul)
+  { href: "/suno", label: "Suno adviser", feature: "suno" }, // the Suno prompt adviser, 20 Dec 2026 (Paul)
   { href: "/soundcheck", label: "Sound Check", feature: "soundCheck" },
 ];
 

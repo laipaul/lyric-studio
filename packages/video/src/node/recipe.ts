@@ -23,6 +23,7 @@ import { cleanSections, type SongSection } from "../sections";
 import { TEXT_LAYOUTS, type TextLayout } from "../text-layout";
 import { FINAL_HOOKS, LINE_BUILDS, LINE_SHAPES, type FinalHook, type LineBuild, type LineShape } from "../line-shape";
 import { choiceText, DEFAULT_HOOK_EFFECT, DEFAULT_VERSE_EFFECT, parseEffectChoice } from "../effects/names";
+import { cleanSongPrompt, type SunoSongPrompt } from "../suno-prompts";
 import { DEFAULT_BRAND, type Brand } from "./brand";
 import { checkPerPlatform, isPlatformField, isWeight, SHOT_LENGTH_VALUES, PLATFORM_FIELDS, type PerPlatform, type PlatformField } from "./per-platform";
 
@@ -91,7 +92,7 @@ export { isPlatformField, isWeight, ITALIC_FIELDS, PLATFORM_FIELDS, WEIGHT_FIELD
 // outside Reset / Lock.
 // canvas: the clip (and moment, seconds) chosen for the Spotify Canvas (the clip editor's "Use for Canvas").
 // theme: the song's theme (themes\<name>\theme.json): its fonts, effects, accent colour and add-ons.
-export type SongRecipe = Partial<RecipeValues> & { theme?: string; filmLook?: string; styleCode?: string; songStyle?: SongStyle; sections?: SongSection[]; perPlatform?: PerPlatform; locked?: RecipeField[]; anchors?: AnchorSpec[]; gapOrder?: GapOrder; canvas?: { clip: string; at?: number }; instrumental?: boolean; links?: SongLink[]; postLinks?: Record<string, string[]>; tags?: string[]; bouquets?: string[] }; // bouquets: the song's bouquets on the website's love card, the first = its signature bouquet (Assets tab; bouquets.ts) // tags: the song's YouTube tags (Song Details; song-tags.ts)
+export type SongRecipe = Partial<RecipeValues> & { theme?: string; filmLook?: string; styleCode?: string; songStyle?: SongStyle; sections?: SongSection[]; perPlatform?: PerPlatform; locked?: RecipeField[]; anchors?: AnchorSpec[]; gapOrder?: GapOrder; canvas?: { clip: string; at?: number }; instrumental?: boolean; links?: SongLink[]; postLinks?: Record<string, string[]>; tags?: string[]; bouquets?: string[]; suno?: SunoSongPrompt }; // bouquets: the song's bouquets on the website's love card, the first = its signature bouquet (Assets tab; bouquets.ts) // tags: the song's YouTube tags (Song Details; song-tags.ts)
 // library | artist | artist:<platform> | song | song:<platform> | run
 export type RecipeSource = string;
 
@@ -113,7 +114,8 @@ export const RECIPE_HELP =
   '{ "youtube": { "verseEffect": "cinematic-fade" } } (verseEffect, hookEffect, verseFont, hookFont, accentColour, section, length), e.g. { "reels": { "length": 90 }, "tiktok": { "length": 30 } }. ' +
   'Story anchors (the Lyrics tab sets them): anchors [{ "line": 9, "clip": "hands.mp4", "clipIn": 1.5, "transition": "dissolve" }] = that clip lands on lyrics.txt line 9 ' +
   '(cut in on the downbeat before the line, held until it ends); gapOrder "story" (default with anchors: the other clips in file-name order in every video) or "shuffle". ' +
-  'links (the Assets tab sets them): [{ "service": "spotify", "url": "https://open.spotify.com/track/..." }] where to hear the song and find the artist, used in the posting texts; postLinks: per platform, the links picked for its posts.';
+  'links (the Assets tab sets them): [{ "service": "spotify", "url": "https://open.spotify.com/track/..." }] where to hear the song and find the artist, used in the posting texts; postLinks: per platform, the links picked for its posts. ' +
+  'suno (Song Details → Suno prompt): the prompt the song was made with in Suno: style, exclude, lyrics with section tags, sliders (percent), model.';
 
 // Checks a song.json; every problem is named.
 export function checkRecipe(raw: unknown): { recipe: SongRecipe; problems: string[] } {
@@ -294,6 +296,11 @@ export function checkRecipe(raw: unknown): { recipe: SongRecipe; problems: strin
     const tags = cleanTags(r.tags);
     if (tags.length) recipe.tags = tags;
   }
+  // The Suno prompt the song was made with (Song Details → Suno prompt, suno-prompts.ts); a wrong value is left out.
+  if (r.suno !== undefined && r.suno !== null) {
+    const suno = cleanSongPrompt(r.suno);
+    if (suno) recipe.suno = suno;
+  }
   // The song's bouquets (Assets tab, bouquets.ts): bouquet slugs, the first is the signature one; a wrong value is left out.
   if (Array.isArray(r.bouquets)) {
     const list = [...new Set(r.bouquets.filter((x): x is string => typeof x === "string" && /^[a-z0-9-]{1,80}$/.test(x)))].slice(0, 10);
@@ -348,6 +355,7 @@ export function recipeJson(recipe: SongRecipe): string {
   if (recipe.tags?.length) ordered.tags = recipe.tags;
   if (recipe.postLinks && Object.keys(recipe.postLinks).length) ordered.postLinks = recipe.postLinks;
   if (recipe.bouquets?.length) ordered.bouquets = recipe.bouquets;
+  if (recipe.suno) ordered.suno = recipe.suno;
   return `${JSON.stringify(ordered, null, 2)}\n`;
 }
 

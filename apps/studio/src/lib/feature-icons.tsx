@@ -1,4 +1,4 @@
-import { Aperture, AudioWaveform, BookOpen, Flower2, CircleCheckBig, Clapperboard, Diamond, Eye, Film, Layers, ListMusic, Music, Palette, Pin, Send, Type, UserRound, Wand2, type LucideIcon } from "lucide-react";
+import { Aperture, AudioWaveform, BookOpen, Flower2, CircleCheckBig, Clapperboard, Diamond, Eye, Film, Layers, ListMusic, Music, Music2, Palette, Pin, Send, Type, UserRound, Wand2, type LucideIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
@@ -16,6 +16,7 @@ export const FEATURE = {
   bouquet: { icon: Flower2, colour: "text-pink-300" }, // bouquets for the love card and Reels, 11 Dec 2026
   story: { icon: BookOpen, colour: "text-rose-200" }, // the stories behind the songs and EPs, 12 Dec 2026
   lyrics: { icon: Type, colour: "text-amber-300" },
+  suno: { icon: Music2, colour: "text-fuchsia-300" }, // the Suno prompt adviser, 20 Dec 2026
   soundCheck: { icon: AudioWaveform, colour: "text-sky-300" }, // Sound Check: the audit of the masters, 12 Dec 2026
   playlist: { icon: ListMusic, colour: "text-emerald-300" }, // Spotify playlists by theme or moment, 19 Dec 2026
   pin: { icon: Pin, colour: "text-yellow-200" }, // Pinned on the website, by season, 17 Dec 2026

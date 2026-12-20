@@ -4,6 +4,13 @@
 
 _The most recent steps (keep about 5). Everything earlier, in full: docs/history.md._
 
+### Suno prompt adviser: prompt library, builder and advice from Suno's help center ✅ (to verify on the PC)
+- Paul, 20 Dec 2026: "integrate into Lyric Studio all the prompts I need", then "make it part of the Suno prompt adviser I need"; the whole help.suno.com read (models, sliders, Exclude, Covers, Add Vocals, Voices, Personas, Extend, Replace Section, Remaster, MIDI, glossary).
+- New top menu page **Suno adviser** (/suno) and **Song Details → Suno prompt** (song.json "suno"); library in workspace\suno-prompts.json (seeded, removed entries restorable). Details: docs/screens.md "Suno prompt adviser".
+- Paul's production principle (20 Dec 2026): no synth pads (they mask the voice): excluded by default, a warning when Styles asks for pads.
+- Test: packages/video/test/suno-prompts.test.ts. To check on the PC: Suno adviser in the top menu; click Soulful female vocal + Concert grand piano, paste lyrics, Tag the sections, Copy each box into Suno.
+- Next (not built): Sound Check's "Style prompt" reading the song's Suno prompt (Sound Check is keyed by master folder, not by song).
+
 ### Playlists: Spotify playlists by theme or moment, sent to the website ✅ (to verify on the PC)
 - 19 Dec 2026, Paul: "make playlists by theme or moments so visitors on my website can click save". New header item **Playlists**: works like Compilations (pick the songs, put them in order, cover), plus the playlist's Spotify link, a theme or moment and a few words; **Send to website** makes its page (content/collections/<slug>.json, kind "playlist").
 - Check on the PC: click Update; Playlists → New playlist → tick songs → paste the Spotify link (Share → Copy link to playlist) → pick a moment → Send to website shows what would be sent.
@@ -1088,18 +1095,6 @@ locked cards can't be edited").
   Make. Review opens on a platform that has videos (remembered per song); a platform you click still shows, even empty.
 - Code: apps/studio/src/lib/opening-tab.ts (chooseOpeningTab, chooseReviewPlatform); test packages/video/test/opening-tab.test.ts;
   e2e song-stages (opens again on Make) and videos-post updated.
-
-### Breathing room in singing clips; Copy the Gemini prompt; tags on every Compare tile ✅ (to verify on the PC)
-- Breathing room (realism plan): the voice SENT to the lip-sync model is quiet outside the take's own sung lines (lead-in,
-  gaps of 0.5 s or more between its lines, the tail), with 120 ms fades; the song and the video's sound are never touched.
-  The singing prompt adds "Between sung lines the mouth closes and the singer takes a natural breath". Each new take
-  records its rests (Take.rests); older takes are sent as before. singer.ts singingRests / restGain / cutVoice.
-- Copy the Gemini prompt (Characters: next to Add my pack, and on each Wardrobe look): the app's own words per view
-  (outdoors in soft daylight, natural skin, neck-cropped body views), numbered, for the packs Paul makes in Gemini.
-- Compare: a video dropped on the shot that is a copy of a take (the draft test's "BridetestUpscale draft upscaled
-  pro.mp4" …) shows that take's tag; any other video or picture says "Your video · <source>" / "Picture · <source>".
-- Tests: test/breathing.test.ts; creation-production, singer, characters e2e.
-
 
 ## Nextgen sprint, step 2: Lip-sync readiness ✅ (to verify on the PC; thresholds to calibrate on your clips)
 - Sprint order: 1 Cast Library ✅ → **2 Lip-sync readiness ✅** → next: **LatentSync spike**, then **Take history**, then
