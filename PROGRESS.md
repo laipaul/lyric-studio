@@ -4,6 +4,12 @@
 
 _The most recent steps (keep about 5). Everything earlier, in full: docs/history.md._
 
+### Stories & reflections: the website's Stories page, managed here ✅ (to verify on the PC)
+- Paul, 21 Dec 2026: "put them under Stories", "sort them by latest one first", "i will load the cover in lyric studio where missing".
+- Stories page gains **Stories & reflections** on top: shelves Love stories (series in episodes), Reflections, Letters, Short stories, newest first. Each piece: cover (Load the cover), title, Japanese title, kind, family, date, Instagram Reel link, caption EN/JA/ID, words EN/JA (kept exactly as written), feeling, song + status, "On the website".
+- Saved in workspace\stories\pieces\<slug>.json (cover in pieces\<slug>\cover.*); Import from website and **Send to website** (one commit: content/stories/<slug>.json + the cover as public/media/stories/reflections/<slug>-<hash>.<ext>, a new name each time). Send is blocked while a piece has a problem (e.g. "Cover missing" on a piece that is on the website).
+- Tests: packages/video/test/story-pieces.test.ts, story-pieces-node.test.ts.
+
 ### Suno prompt adviser: prompt library, builder and advice from Suno's help center ✅ (to verify on the PC)
 - Paul, 20 Dec 2026: "integrate into Lyric Studio all the prompts I need", then "make it part of the Suno prompt adviser I need"; the whole help.suno.com read (models, sliders, Exclude, Covers, Add Vocals, Voices, Personas, Extend, Replace Section, Remaster, MIDI, glossary).
 - New top menu page **Suno adviser** (/suno) and **Song Details → Suno prompt** (song.json "suno"); library in workspace\suno-prompts.json (seeded, removed entries restorable). Details: docs/screens.md "Suno prompt adviser".

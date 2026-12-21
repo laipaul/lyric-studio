@@ -95,6 +95,8 @@
     "./suno-prompts-node": "./src/node/suno-prompts.ts",
     "./stories": "./src/stories.ts",
     "./stories-node": "./src/node/stories.ts",
+    "./story-pieces": "./src/story-pieces.ts",
+    "./story-pieces-node": "./src/node/story-pieces.ts",
     "./captions": "./src/node/captions.ts",
     "./youtube-publish": "./src/youtube-publish.ts",
     "./youtube-channel": "./src/node/youtube-channel.ts",
