@@ -128,7 +128,7 @@ export function StoriesList() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="font-display text-brand flex items-center gap-2 text-xl tracking-[0.14em] uppercase">
-            <FeatureIcon feature="story" className="size-5" /> Stories
+            <FeatureIcon feature="story" className="size-5" /> Inspirations
           </h1>
           <p className="text-muted-foreground max-w-3xl text-sm">
             The story behind every song and every EP, for its page on the website. Write the inspiration in one sentence; the story is written from it and the lyrics. A Suggestion from Claude stays off the website until you choose Draft or Final.
