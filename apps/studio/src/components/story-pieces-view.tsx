@@ -162,7 +162,7 @@ export function StoryPieces() {
 }
 
 function PieceItem({ piece: p, open, onToggle, onSave, onCover, coverTick }: { piece: PieceRow; open: boolean; onToggle: () => void; onSave: (b: Record<string, unknown>) => Promise<boolean>; onCover: (f: File) => void; coverTick: number }) {
-  const coverSrc = p.coverFile ? `/api/stories/pieces/cover?slug=${encodeURIComponent(p.slug)}&t=${coverTick}` : p.reel?.cover ? `${SITE}${p.reel.cover}` : typeof p.cover === "string" ? `${SITE}${p.cover}` : null;
+  const coverSrc = p.coverFile || p.localCover ? `/api/stories/pieces/cover?slug=${encodeURIComponent(p.slug)}&t=${coverTick}` : p.reel?.cover ? `${SITE}${p.reel.cover}` : typeof p.cover === "string" ? `${SITE}${p.cover}` : null;
   const st = STATE[p.state];
   return (
     <div className="rounded-xl border" data-piece={p.slug}>

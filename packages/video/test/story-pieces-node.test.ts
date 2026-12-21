@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { openWorkspace, type Workspace } from "@lyric/db";
 
-import { importPieces, piecesPage, readPieces, saveCover, savePiece, sendPieces } from "../src/node/story-pieces";
+import { importPieces, piecesPage, coverBytes, readPieces, saveCover, savePiece, sendPieces } from "../src/node/story-pieces";
 
 const root = mkdtempSync(path.join(os.tmpdir(), "lyric-pieces-"));
 let ws: Workspace;
@@ -83,6 +83,9 @@ describe("stories & reflections in Lyric Studio", () => {
     expect(ikigai.caption.ja).toBe("生きがいは、見つけるものではありません。");
     expect(piecesPage(ws, env).pieces.every((p) => p.state !== "not-sent")).toBe(true);
     expect(readFileSync(path.join(ws.dir, "stories", "pieces", "the-meaning-of-ikigai", "cover.jpg"), "utf8")).toBe("jpeg-bytes");
+    // after Send the page still shows the cover from Lyric Studio, without waiting for the website
+    expect(piecesPage(ws, env).pieces.find((p) => p.slug === "the-meaning-of-ikigai")!.localCover).toBe(true);
+    expect(coverBytes(ws, "the-meaning-of-ikigai")!.bytes.toString("utf8")).toBe("jpeg-bytes");
   });
 
   it("will not send a piece shown on the website without a cover", async () => {

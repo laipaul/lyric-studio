@@ -5,7 +5,7 @@
 // Import from website brings in the website's pieces that are not here yet (what is here stays: Lyric Studio is the
 // master). Send to website writes every changed piece (and its new cover) to content/stories/ in ONE commit.
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { absPath, type Workspace } from "@lyric/db";
@@ -50,7 +50,7 @@ const writePiece = (ws: Workspace, p: LocalPiece) => writeJson(fileOf(ws, p.slug
 
 // ---- the page --------------------------------------------------------------------------------------------------
 
-export type PieceRow = LocalPiece & { state: PieceState; problems: string[]; episodes?: unknown[]; episodeCount: number; hasCover: boolean };
+export type PieceRow = LocalPiece & { state: PieceState; problems: string[]; episodes?: unknown[]; episodeCount: number; hasCover: boolean; localCover: boolean };
 export type PiecesPage = { ready: boolean; pieces: PieceRow[]; lastImport: Library["lastImport"] | null; lastSend: Library["lastSend"] | null };
 
 export function piecesPage(ws: Workspace, env: NodeJS.ProcessEnv = process.env): PiecesPage {
@@ -58,7 +58,7 @@ export function piecesPage(ws: Workspace, env: NodeJS.ProcessEnv = process.env):
   const lib = readLibrary(ws);
   const pieces = readPieces(ws).map((p) => {
     const { episodes, ...rest } = p as LocalPiece & { episodes?: unknown[] };
-    return { ...rest, state: pieceState(p), problems: pieceProblems(p), episodeCount: Array.isArray(episodes) ? episodes.length : 0, hasCover: !!(p.coverFile || p.reel?.cover || p.cover) } as PieceRow;
+    return { ...rest, state: pieceState(p), problems: pieceProblems(p), episodeCount: Array.isArray(episodes) ? episodes.length : 0, hasCover: !!(p.coverFile || p.reel?.cover || p.cover), localCover: hasLocalCover(ws, p) } as PieceRow;
   });
   return { ready: !!cfg.token, pieces, lastImport: lib.lastImport ?? null, lastSend: lib.lastSend ?? null };
 }
@@ -97,11 +97,22 @@ export function saveCover(ws: Workspace, slug: string, fileName: string, bytes: 
   writePiece(ws, next);
   return next;
 }
+// The cover kept in the piece's folder (also after Send, so the page shows it without waiting for the website).
+function keptCover(ws: Workspace, slug: string): string | null {
+  for (const ext of ["jpg", "png", "webp"]) {
+    const f = path.join(root(ws), slug, `cover.${ext}`);
+    if (existsSync(f)) return f;
+  }
+  return null;
+}
+export const hasLocalCover = (ws: Workspace, p: LocalPiece) => !!((p.coverFile && existsSync(p.coverFile)) || keptCover(ws, p.slug));
 export function coverBytes(ws: Workspace, slug: string): { bytes: Buffer; type: string } | null {
   const p = readPiece(ws, slug);
-  if (!p?.coverFile || !existsSync(p.coverFile)) return null;
-  const ext = path.extname(p.coverFile).slice(1).toLowerCase();
-  return { bytes: readFileSync(p.coverFile), type: ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg" };
+  if (!p) return null;
+  const file = p.coverFile && existsSync(p.coverFile) ? p.coverFile : keptCover(ws, slug);
+  if (!file) return null;
+  const ext = path.extname(file).slice(1).toLowerCase();
+  return { bytes: readFileSync(file), type: ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg" };
 }
 
 // ---- the website -----------------------------------------------------------------------------------------------
@@ -161,6 +172,15 @@ export async function sendPieces(ws: Workspace, o: { preview?: boolean } = {}, d
       const sitePath = coverSitePath(p.slug, p.coverFile, createHash("sha1").update(bytes).digest("hex"));
       await blob(`${SITE_MEDIA}${sitePath}`, bytes);
       next = { ...next, reel: { ...(next.reel ?? {}), cover: sitePath } };
+      // keep a copy in the piece's folder, so Lyric Studio shows the cover without the website
+      let ext = path.extname(p.coverFile).slice(1).toLowerCase();
+      if (ext === "jpeg") ext = "jpg";
+      const kept = path.join(root(ws), p.slug, `cover.${ext}`);
+      if (path.resolve(kept) !== path.resolve(p.coverFile)) {
+        for (const e of ["jpg", "png", "webp"]) rmSync(path.join(root(ws), p.slug, `cover.${e}`), { force: true });
+        mkdirSync(path.dirname(kept), { recursive: true });
+        writeFileSync(kept, bytes);
+      }
       delete next.coverFile;
     }
     await blob(`${SITE_DIR}/${p.slug}.json`, Buffer.from(`${JSON.stringify(toSite(next), null, 2)}\n`, "utf8"));
