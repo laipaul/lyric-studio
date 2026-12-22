@@ -134,6 +134,33 @@ export function reelId(url: string | undefined): string | null {
   const m = String(url ?? "").match(/instagr(?:am\.com|\.am)\/(?:[^/?#]+\/)?(?:reels?|p)\/([A-Za-z0-9_-]+)/i);
   return m ? m[1] : null;
 }
+export type SiteReel = { url?: string; cover?: string; caption?: string };
+export type ReelSync = { reels: SiteReel[]; added: string[]; removed: SiteReel[]; pictures: string[] };
+// The website's Reels made to match Lyric Studio's Reel links (22 Dec 2026): one Reel per link, in the links' order; a
+// Reel already on the page keeps its caption and its own picture; a Reel shown with the song's cover (or a new one)
+// takes picture(id) when there is one (a frame of the Reel video), else the song's cover. Every other Reel is removed.
+export function syncReels(site: SiteReel[], links: string[], o: { songCover: string; title: string; picture?: (id: string, index: number) => string | null }): ReelSync {
+  const out: ReelSync = { reels: [], added: [], removed: [], pictures: [] };
+  const ids = links.map((u) => reelId(u)).filter((x): x is string => !!x);
+  const generic = (c?: string) => !c || c === o.songCover || /^\/media\/covers\//.test(c);
+  ids.forEach((id, i) => {
+    const had = site.find((r) => reelId(r.url) === id);
+    const url = `https://www.instagram.com/reel/${id}/`;
+    let cover = had?.cover ?? "";
+    if (generic(cover)) {
+      const pic = o.picture?.(id, i) ?? null;
+      if (pic && pic !== cover) {
+        cover = pic;
+        out.pictures.push(id);
+      } else if (!cover) cover = o.songCover;
+    }
+    if (!had) out.added.push(id);
+    // a Reel already on the page keeps its own fields (caption or none, its link as typed)
+    out.reels.push(had ? { ...had, cover } : { url, cover, caption: `${o.title} · Reel` });
+  });
+  out.removed = site.filter((r) => { const id = reelId(r.url); return !id || !ids.includes(id); });
+  return out;
+}
 export function reelLinks(links: SongForSite["links"]): string[] {
   const out: string[] = [];
   for (const l of links ?? []) {
@@ -417,6 +444,15 @@ export function planSiteSong(input: SongForSite, existing: SiteSong | null, onSi
     if (empty) empty.url = url;
     else reels.push({ url, cover: song.cover ?? "", caption: `${song.title || input.title} · Reel` });
     if (!changes.includes("Instagram Reel link")) changes.push("Instagram Reel link");
+  }
+  // Lyric Studio is the only source of Reels (22 Dec 2026, Paul: "songs without any reels still appear as reels"):
+  // a Reel the song's links don't have (or one with no link) leaves the page; the rest follow the links' order.
+  if (song.reels?.length) {
+    const kept = syncReels(song.reels, reelLinks(input.links), { songCover: song.cover ?? "", title: song.title || input.title });
+    if (kept.removed.length) {
+      song.reels = kept.reels;
+      changes.push(`Reels without a Lyric Studio link removed (${kept.removed.length})`);
+    } else if (kept.reels.map((r) => r.url).join() !== song.reels.map((r) => r.url).join()) song.reels = kept.reels;
   }
   // The preview and the lyrics that light up (12 Dec 2026): made once, when the page has none (a hand-made one stays).
   if (input.preview && !input.instrumental) {

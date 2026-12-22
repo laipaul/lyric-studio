@@ -97,6 +97,7 @@
     "./stories-node": "./src/node/stories.ts",
     "./story-pieces": "./src/story-pieces.ts",
     "./story-pieces-node": "./src/node/story-pieces.ts",
+    "./reel-sync-node": "./src/node/reel-sync.ts",
     "./captions": "./src/node/captions.ts",
     "./youtube-publish": "./src/youtube-publish.ts",
     "./youtube-channel": "./src/node/youtube-channel.ts",

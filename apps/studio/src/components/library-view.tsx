@@ -1,5 +1,6 @@
 "use client";
 
+import { ReelSyncButton } from "@/components/reel-sync";
 import { Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -72,6 +73,7 @@ export function LibraryView({ songs, artists, banner, removed = [], website = {}
         <div className="flex items-center gap-3">
           {eps.length ? <EpSelect eps={eps} value={ep} onChange={setEp} /> : null}
           {ep && ep !== NO_EP ? <EpChecklistButton ep={ep} /> : null}
+          <ReelSyncButton />
           <div className="relative w-64">
             <Search className="text-muted-foreground absolute top-2.5 left-2.5 size-4" />
             <Input placeholder="Search songs, artists, EPs" className="pl-8" value={query} onChange={(e) => setQuery(e.target.value)} />

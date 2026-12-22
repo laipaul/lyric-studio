@@ -4,6 +4,11 @@
 
 _The most recent steps (keep about 5). Everything earlier, in full: docs/history.md._
 
+### Sync Reels: the website shows only the Reels Lyric Studio has ✅ (to verify on the PC)
+- Paul, 22 Dec 2026: "There are many songs without any reels but they still appear on my website as reels. Advise a cleanup and sync", then "go".
+- Library → **Sync Reels**: shows what would change, then one commit. Each page keeps only the Reels whose Instagram link the song has (Song Details → Links); a Reel with the song's cover as picture gets a frame of its Reel video (song folder reels\ or Master). Publish follows the same rule.
+- Tests: packages/video/test/reel-sync.test.ts (+ website.test.ts).
+
 ### Stories & reflections: the website's Stories page, managed here ✅ (to verify on the PC)
 - Paul, 21 Dec 2026: "put them under Stories", "sort them by latest one first", "i will load the cover in lyric studio where missing".
 - Stories page gains **Stories & reflections** on top: shelves Love stories (series in episodes), Reflections, Letters, Short stories, newest first. Each piece: cover (Load the cover), title, Japanese title, kind, family, date, Instagram Reel link, caption EN/JA/ID, words EN/JA (kept exactly as written), feeling, song + status, "On the website".
