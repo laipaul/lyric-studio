@@ -60,11 +60,12 @@ export const TIMEOUT_MS = 20 * 60 * 1000;
 const UPLOAD_KEEP_MS = 5 * 24 * 3600 * 1000; // WaveSpeed keeps uploads 7 days: reused for 5
 
 export type ServiceId = "wavespeed" | "higgsfield";
-export type Quality = "draft" | "standard" | "best" | "magi2";
+export type Quality = "draft" | "standard" | "best" | "magi2" | "muse2";
 type Model = { label: string; path: string; usdPerSecond: number; priceNote: string; resolution?: string }; // resolution: asked of the service (else RESOLUTION)
 export type Service = { id: ServiceId; label: string; keyName: string; models: Partial<Record<Quality, Model>> };
 
 export const MAGI2_PATH = "sand-ai/magi-2/image-to-video";
+export const MUSE2_PATH = "meta/muse-video-2/image-to-video";
 
 // Prices per second at 720p, without sound (WaveSpeed's model pages, 21 Nov 2026). Higgsfield's docs do not list
 // Seedance 2.5's price: WaveSpeed's is used and marked as an estimate (see console.higgsfield.ai for the real one).
@@ -82,6 +83,11 @@ export const SERVICES: Record<ServiceId, Service> = {
       // model page). The picture is the first frame; its shape picks the aspect ratio. Story shots only: it cannot
       // lip-sync to a supplied voice, so singing stays on InfiniteTalk.
       magi2: { label: "MAGI-2 1080p", path: MAGI2_PATH, usdPerSecond: 0.08, priceNote: "WaveSpeed price list, 27 Nov 2026 (1080p)", resolution: "1080p" },
+      // Muse Video 2 (23 Dec 2026, Paul chose it over Seedance draft + Make final after a side-by-side test of the same
+      // picture: it kept the face closest to the picture). Meta's image-to-video, 720p, 4-30 s, $0.08/s (WaveSpeed's
+      // docs). Its request takes only image, prompt, duration (and aspect_ratio: left out, the picture's shape decides).
+      // It always makes sound: the take's sound is removed on arrival like every take. Story shots only (no lip-sync).
+      muse2: { label: "Muse Video 2 720p", path: MUSE2_PATH, usdPerSecond: 0.08, priceNote: "WaveSpeed docs, 23 Dec 2026 (720p)" },
     },
   },
   higgsfield: {
@@ -663,7 +669,7 @@ export function waveSpeedTransport(key: string, model: string, f: typeof fetch =
   return {
     upload: (file) => waveSpeedUpload(key, file, f),
     submit: async (image, prompt, seconds = TAKE_SECONDS) => {
-      const b = data(await json(await f(`${WAVESPEED}/${model}`, { method: "POST", headers: { ...auth, "Content-Type": "application/json" }, body: JSON.stringify(model.startsWith("sand-ai/magi-2/") ? { image, prompt, duration: seconds, generate_audio: false } : { image, prompt, duration: seconds, resolution, generate_audio: false, output_format: "mp4" }) }), "WaveSpeed"));
+      const b = data(await json(await f(`${WAVESPEED}/${model}`, { method: "POST", headers: { ...auth, "Content-Type": "application/json" }, body: JSON.stringify(model.startsWith("sand-ai/magi-2/") ? { image, prompt, duration: seconds, generate_audio: false } : model === MUSE2_PATH ? { image, prompt, duration: seconds } : { image, prompt, duration: seconds, resolution, generate_audio: false, output_format: "mp4" }) }), "WaveSpeed"));
       if (typeof b.id !== "string") throw new Error("WaveSpeed: no request id in the answer");
       return { id: b.id };
     },

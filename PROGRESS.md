@@ -4,6 +4,15 @@
 
 _The most recent steps (keep about 5). Everything earlier, in full: docs/history.md._
 
+### Muse Video 2 as an Animate model ✅ (to verify on the PC)
+- Paul, 23 Dec 2026: one picture (BridetestUpscale, Something About You And Me) was made with Muse Video 2 and with
+  Seedance draft + Make final, same prompt, side by side (about $1.14). Paul chose "Muse".
+- WaveSpeed's **Muse Video 2 720p** (meta/muse-video-2/image-to-video) is a new WaveSpeed choice in Creation → Model
+  (your defaults and each picture's own Model). 4–30 s, $0.08/s ($0.40 for 5 s, WaveSpeed's docs). Its request is only
+  image, prompt and duration; the picture's shape picks the aspect ratio. It always makes sound, which is removed on
+  arrival like every take, so the video's audio stays the song. Takes show "Muse Video 2 720p". Story shots only (no
+  lip-sync). Seedance stays the default until Paul says otherwise.
+
 ### Sync Reels: the website shows only the Reels Lyric Studio has ✅ (to verify on the PC)
 - Paul, 22 Dec 2026: "There are many songs without any reels but they still appear on my website as reels. Advise a cleanup and sync", then "go".
 - Library → **Sync Reels**: shows what would change, then one commit. Each page keeps only the Reels whose Instagram link the song has (Song Details → Links); a Reel with the song's cover as picture gets a frame of its Reel video (song folder reels\ or Master). Publish follows the same rule.
@@ -1097,15 +1106,6 @@ locked cards can't be edited").
   shots (only pictures with a favourite, and only their favourite takes). Clean up never puts a favourite take aside.
 - Code: animate.ts setFavourite, Take.fav / PictureRecord.fav / PictureView.fav; pictures route action "fav";
   pictures-board.tsx FavButton. Tests: animate.test.ts (favourites), creation-production e2e (Compare + Creation).
-
-### Fix: a song opens where you left it, not on an empty Review ✅ (to verify on the PC)
-- Before: any finished run opened the song on 4 Review, even when all its videos were discarded ("Something About You":
-  Reels 0, "No video to show with these filters"), and Review remembered one platform for every song.
-- Now: without ?tab= in the link, the song opens on the tab last used for THAT song (cookie ls-tab-<song id>, read on the
-  server, so no flash). A first visit opens Review only when the song has a kept video; otherwise the Prepare to-do, else
-  Make. Review opens on a platform that has videos (remembered per song); a platform you click still shows, even empty.
-- Code: apps/studio/src/lib/opening-tab.ts (chooseOpeningTab, chooseReviewPlatform); test packages/video/test/opening-tab.test.ts;
-  e2e song-stages (opens again on Make) and videos-post updated.
 
 ## Nextgen sprint, step 2: Lip-sync readiness ✅ (to verify on the PC; thresholds to calibrate on your clips)
 - Sprint order: 1 Cast Library ✅ → **2 Lip-sync readiness ✅** → next: **LatentSync spike**, then **Take history**, then

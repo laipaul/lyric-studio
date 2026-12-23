@@ -4,6 +4,15 @@ _Moved from PROGRESS.md on 30 Oct 2026 (tidy-up), word for word. PROGRESS.md kee
 
 ## Steps done
 
+### Fix: a song opens where you left it, not on an empty Review ✅ (to verify on the PC)
+- Before: any finished run opened the song on 4 Review, even when all its videos were discarded ("Something About You":
+  Reels 0, "No video to show with these filters"), and Review remembered one platform for every song.
+- Now: without ?tab= in the link, the song opens on the tab last used for THAT song (cookie ls-tab-<song id>, read on the
+  server, so no flash). A first visit opens Review only when the song has a kept video; otherwise the Prepare to-do, else
+  Make. Review opens on a platform that has videos (remembered per song); a platform you click still shows, even empty.
+- Code: apps/studio/src/lib/opening-tab.ts (chooseOpeningTab, chooseReviewPlatform); test packages/video/test/opening-tab.test.ts;
+  e2e song-stages (opens again on Make) and videos-post updated.
+
 ### Breathing room in singing clips; Copy the Gemini prompt; tags on every Compare tile ✅ (to verify on the PC)
 - Breathing room (realism plan): the voice SENT to the lip-sync model is quiet outside the take's own sung lines (lead-in,
   gaps of 0.5 s or more between its lines, the tail), with 120 ms fades; the song and the video's sound are never touched.
