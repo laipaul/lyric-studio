@@ -111,11 +111,12 @@ def close_windows() -> None:
 
 
 def run(name: str, *args: str) -> int:
-    """One of the .cmd files, minimised like the Lyric Studio icon; no input, so a "pause" never keeps it waiting unseen."""
+    """One of the .cmd files, minimised like the Lyric Studio icon; no input (<nul), so a "pause" never keeps it waiting unseen.
+    Not stdin=DEVNULL: from pythonw that gives the .cmd a broken output and its first "echo" ends it."""
     look = subprocess.STARTUPINFO()
     look.dwFlags, look.wShowWindow = subprocess.STARTF_USESHOWWINDOW, 7
-    line = " ".join([f'"{ROOT / name}"', *args])
-    return subprocess.run(f'cmd /d /s /c "{line}"', cwd=ROOT, stdin=subprocess.DEVNULL, startupinfo=look, creationflags=0x10).returncode
+    line = " ".join([f'"{ROOT / name}"', *args, "<nul"])
+    return subprocess.run(f'cmd /d /s /c "{line}"', cwd=ROOT, startupinfo=look, creationflags=0x10).returncode
 
 
 def main() -> int:
@@ -139,4 +140,8 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except Exception as e:   # no black window here: without this a fault would show nothing at all
+        say(f"{NAME} was not restarted: {e!r}. Please tell Claude.", 0x10)
+        sys.exit(1)
