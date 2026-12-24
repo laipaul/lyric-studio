@@ -4,6 +4,10 @@
 
 _The most recent steps (keep about 5). Everything earlier, in full: docs/history.md._
 
+### Restart Lyric Studio: a desktop icon ✅
+- Paul, 24 Dec 2026: "make me a new restart button for Lyric Studio in similar pattern as the others", then "remake a clearer icon to distinguish between the 3".
+- Desktop icon **Restart Lyric Studio** (restart.pyw): stops and starts only Lyric Studio, never while it makes or sends something. The three restart icons now show their studio's own emblem with a round arrow in the corner. Details: docs/launcher.md. Test: services/audio/tests/test_restart.py.
+
 ### Muse Video 2 as an Animate model ✅ (to verify on the PC)
 - Paul, 23 Dec 2026: one picture (BridetestUpscale, Something About You And Me) was made with Muse Video 2 and with
   Seedance draft + Make final, same prompt, side by side (about $1.14). Paul chose "Muse".
