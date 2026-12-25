@@ -4,6 +4,11 @@
 
 _The most recent steps (keep about 5). Everything earlier, in full: docs/history.md._
 
+### Library: a new song without a release date shows first ✅ (to verify on the PC)
+- Paul, 25 Dec 2026: his new song "Letter To Myself" seemed missing; with no release date it was card 161 of 162.
+- Sort "Release date" now puts songs without a date first, most recently added first (not released yet = being worked
+  on). An EP with a dated song stays at its date; dated songs and the other sorts are unchanged.
+
 ### Restart Lyric Studio: a desktop icon ✅
 - Paul, 24 Dec 2026: "make me a new restart button for Lyric Studio in similar pattern as the others", then "remake a clearer icon to distinguish between the 3".
 - Desktop icon **Restart Lyric Studio** (restart.pyw): stops and starts only Lyric Studio, never while it makes or sends something. The three restart icons now show their studio's own emblem with a round arrow in the corner. Details: docs/launcher.md. Test: services/audio/tests/test_restart.py.
@@ -1101,15 +1106,6 @@ locked cards can't be edited").
   shot-production.ts placeDropped). A picture with no shot of its own sits on the shot its clip (or one of its takes)
   fills (animate.ts effectiveSlot; nothing written). ✕ on a shot stores slot "" so it stays loose.
 - Tests: shot-production.test.ts "pictures and shots (25 Nov 2026)"; creation-production and pictures e2e.
-
-### ♥ Favourites in Creation and Compare ✅ (to verify on the PC)
-- Paul: "a little Favourite icon on top of any clip in the Creation so that when I'm comparing or reviewing I can easily
-  spot my favs on/off". A ♡ on every picture (top right, beside ✕) and every finished take in Creation, and on every
-  Compare tile; click = pink ♥, click again = off. Saved in pictures.json ("fav" on the picture or the take).
-- "Favourites only (N)" switches: in Compare (just the favourites play side by side; Show all) and above the Creation
-  shots (only pictures with a favourite, and only their favourite takes). Clean up never puts a favourite take aside.
-- Code: animate.ts setFavourite, Take.fav / PictureRecord.fav / PictureView.fav; pictures route action "fav";
-  pictures-board.tsx FavButton. Tests: animate.test.ts (favourites), creation-production e2e (Compare + Creation).
 
 ## Nextgen sprint, step 2: Lip-sync readiness ✅ (to verify on the PC; thresholds to calibrate on your clips)
 - Sprint order: 1 Cast Library ✅ → **2 Lip-sync readiness ✅** → next: **LatentSync spike**, then **Take history**, then

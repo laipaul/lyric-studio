@@ -96,19 +96,30 @@ export const SONG_SORTS: { id: SongSort; label: string }[] = [
 
 export function sortSongs<T extends { title: string; createdAt: string; lastRun: string | null; released?: string | null; track?: number | null; ep?: string | null }>(songs: readonly T[], by: SongSort): T[] {
   const list = [...songs];
-  // Release date (9 Dec 2026): newest release first; songs without a date after them, by title. Songs of one
+  // Release date (9 Dec 2026): newest release first. Songs of one
   // release (same date) in track order (12 Dec 2026), songs without a track number after them.
   // 15 Dec 2026, Paul ("the order of the Almost Memories is wrong"): songs of one EP stay together in track order
   // (its singles came out week by week); the block sits where its newest song would. No EP: as before.
+  // 25 Dec 2026, Paul's new song was at the bottom: songs and EPs with no date at all (not released yet = being worked
+  // on) come first, most recently added first; an EP with a dated song stays at that date.
   if (by === "released") {
     const epKey = (s: T) => (s.ep ?? "").trim().toLowerCase();
-    const epNewest = new Map<string, string>();
+    const releasedOf = (s: T) => (s.released ?? "").trim();
+    const epNewest = new Map<string, { released: string; added: string }>();
     for (const s of list) {
       const k = epKey(s);
-      if (k && (s.released ?? "") > (epNewest.get(k) ?? "")) epNewest.set(k, s.released ?? "");
+      if (!k) continue;
+      const n = epNewest.get(k) ?? { released: "", added: "" };
+      epNewest.set(k, { released: releasedOf(s) > n.released ? releasedOf(s) : n.released, added: s.createdAt > n.added ? s.createdAt : n.added });
     }
-    const dateOf = (s: T) => (epKey(s) ? epNewest.get(epKey(s)) ?? "" : s.released ?? "");
-    return list.sort((a, b) => dateOf(b).localeCompare(dateOf(a)) || epKey(a).localeCompare(epKey(b)) || (a.track || 999) - (b.track || 999) || a.title.localeCompare(b.title, undefined, { sensitivity: "base", numeric: true }));
+    // Where a song's block sits: its release date, or (none at all) when it was added.
+    const placeOf = (s: T) => epNewest.get(epKey(s)) ?? { released: releasedOf(s), added: s.createdAt };
+    return list.sort((a, b) => {
+      const x = placeOf(a);
+      const y = placeOf(b);
+      const block = x.released || y.released ? (x.released && y.released ? y.released.localeCompare(x.released) : x.released ? 1 : -1) : y.added.localeCompare(x.added);
+      return block || epKey(a).localeCompare(epKey(b)) || (a.track || 999) - (b.track || 999) || a.title.localeCompare(b.title, undefined, { sensitivity: "base", numeric: true });
+    });
   }
   if (by === "title") return list.sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: "base", numeric: true }));
   if (by === "added") return list.sort((a, b) => b.createdAt.localeCompare(a.createdAt));

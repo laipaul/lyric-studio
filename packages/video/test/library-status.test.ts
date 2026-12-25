@@ -70,14 +70,14 @@ describe("sorting", () => {
     expect(sortSongs(songs, "title").map((s) => s.title)).toEqual(["A Heart For Two", "Love Is A Good Thing", "these empty roads"]);
     expect(sortSongs(songs, "added").map((s) => s.title)).toEqual(["A Heart For Two", "these empty roads", "Love Is A Good Thing"]);
   });
-  it("release date: newest first, songs without a date last (by title)", () => {
+  it("release date: newest first, songs without a date first (same day added: by title)", () => {
     const dated = [
       { title: "Zed", createdAt: "2026-10-01T00:00:00Z", lastRun: null, released: null },
       { title: "Old", createdAt: "2026-10-01T00:00:00Z", lastRun: null, released: "2024-12-30" },
       { title: "Alpha", createdAt: "2026-10-01T00:00:00Z", lastRun: null, released: null },
       { title: "New", createdAt: "2026-10-01T00:00:00Z", lastRun: null, released: "2026-06-19" },
     ];
-    expect(sortSongs(dated, "released").map((s) => s.title)).toEqual(["New", "Old", "Alpha", "Zed"]);
+    expect(sortSongs(dated, "released").map((s) => s.title)).toEqual(["Alpha", "Zed", "New", "Old"]);
     const ep = [
       { title: "Bee", createdAt: "x", lastRun: null, released: "2026-06-19", track: 2 },
       { title: "Ant", createdAt: "x", lastRun: null, released: "2026-06-19", track: null },
@@ -101,11 +101,31 @@ describe("sorting", () => {
     expect(sortSongs(songs, "released").map((s) => s.title)).toEqual([
       "Single New", "Almost Memories", "It was Never My Day", "I'm the Girl Next Door", "Back Then", "I'm not the One", "Only A Moment", "Single Mid", "Single Old",
     ]);
-    // no EP: unchanged (own date, newest first; no date last)
+    // no EP: own date, newest first; no date first
     const plain = [mk("B", "2026-01-02", 2, null), mk("A", "2026-01-09", 1, null), mk("Z", null, null, null)];
-    expect(sortSongs(plain, "released").map((s) => s.title)).toEqual(["A", "B", "Z"]);
-    // EP without any date: still grouped in track order, after dated songs
+    expect(sortSongs(plain, "released").map((s) => s.title)).toEqual(["Z", "A", "B"]);
+    // EP without any date: still grouped in track order, before dated songs
     const undated = [mk("T2", null, 2, "X"), mk("Solo", null, null, null), mk("T1", null, 1, "X"), mk("Dated", "2026-01-01", null, null)];
-    expect(sortSongs(undated, "released").map((s) => s.title)).toEqual(["Dated", "Solo", "T1", "T2"]);
+    expect(sortSongs(undated, "released").map((s) => s.title)).toEqual(["Solo", "T1", "T2", "Dated"]);
+  });
+  const added = (title: string, createdAt: string, released: string | null, track: number | null = null, ep: string | null = null) => ({ title, createdAt, lastRun: null, released, track, ep });
+  it("release date: a newly added song without a date comes before dated ones and older undated ones", () => {
+    const songs = [
+      added("Released", "2026-12-20T00:00:00Z", "2026-12-01"),
+      added("Older Draft", "2026-11-01T00:00:00Z", null),
+      added("Letter To Myself", "2026-12-25T00:00:00Z", "  "),
+      added("EP Two", "2026-10-01T00:00:00Z", null, 2, "X"),
+      added("EP One", "2026-12-10T00:00:00Z", null, 1, "X"),
+    ];
+    expect(sortSongs(songs, "released").map((s) => s.title)).toEqual(["Letter To Myself", "EP One", "EP Two", "Older Draft", "Released"]);
+  });
+  it("release date: a song without a date stays in its dated EP's block", () => {
+    const songs = [
+      added("Draft Track", "2026-12-25T00:00:00Z", null, 2, "X"),
+      added("Single New", "2026-01-01T00:00:00Z", "2026-03-01"),
+      added("Out Track", "2026-01-01T00:00:00Z", "2026-02-01", 1, "X"),
+      added("Single Old", "2026-01-01T00:00:00Z", "2026-01-01"),
+    ];
+    expect(sortSongs(songs, "released").map((s) => s.title)).toEqual(["Single New", "Out Track", "Draft Track", "Single Old"]);
   });
 });
