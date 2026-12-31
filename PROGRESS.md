@@ -13,6 +13,10 @@ _The most recent steps (keep about 5). Everything earlier, in full: docs/history
 - Next (agreed order, one at a time): prompts kept with each clip; the parts of a clip (Muse with several shots first);
   checks before paying and after watching; dances saved on their own.
 
+### One desktop icon for Lyric Studio ✅
+- Paul, 31 Dec 2026: he expected a restart to bring the new version, then "too many options need tidying up".
+- The desktop **Lyric Studio** icon (open.pyw) opens the app, gets the newest version first when there is one, and restarts it when stuck; never during work. "Restart Lyric Studio" and "update Videomaker" moved to D:\videomaker\Spare icons. Details: docs/launcher.md. Test: services/audio/tests/test_open.py.
+
 ### Library: a new song without a release date shows first ✅ (to verify on the PC)
 - Paul, 25 Dec 2026: his new song "Letter To Myself" seemed missing; with no release date it was card 161 of 162.
 - Sort "Release date" now puts songs without a date first, most recently added first (not released yet = being worked
@@ -20,7 +24,7 @@ _The most recent steps (keep about 5). Everything earlier, in full: docs/history
 
 ### Restart Lyric Studio: a desktop icon ✅
 - Paul, 24 Dec 2026: "make me a new restart button for Lyric Studio in similar pattern as the others", then "remake a clearer icon to distinguish between the 3".
-- Desktop icon **Restart Lyric Studio** (restart.pyw): stops and starts only Lyric Studio, never while it makes or sends something. The three restart icons now show their studio's own emblem with a round arrow in the corner. Details: docs/launcher.md. Test: services/audio/tests/test_restart.py.
+- Desktop icon **Restart Lyric Studio** (now open.pyw --restart): stops and starts only Lyric Studio, never while it makes or sends something. The three restart icons now show their studio's own emblem with a round arrow in the corner. Details: docs/launcher.md. Test: services/audio/tests/test_open.py.
 
 ### Muse Video 2 as an Animate model ✅ (to verify on the PC)
 - Paul, 23 Dec 2026: one picture (BridetestUpscale, Something About You And Me) was made with Muse Video 2 and with
