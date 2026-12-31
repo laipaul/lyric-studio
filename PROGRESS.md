@@ -4,7 +4,7 @@
 
 _The most recent steps (keep about 5). Everything earlier, in full: docs/history.md._
 
-### Lyric Studio around the clips, step 1: the menu and the stages ✅ (branch clips-first-menu, waiting for Paul's OK)
+### Lyric Studio around the clips, step 1: the menu and the stages ✅ (to verify on the PC)
 - Paul, 31 Dec 2026: "reorganize lyrics studio to fit that goal of creating the best video clips for my songs", then "ok go".
 - Header: Songs · Film kit · Website · Production Studio (was ten items). Song page: Song · Clips · Edit · Review · Publish
   (was Prepare · Shape · Make · Review · Publish). Same screens, same addresses, old links work. Details: docs/screens.md.
