@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 
-import { AppHeader } from "@/components/app-header";
+import { AppSidebar, AppTopBar } from "@/components/app-header";
 import { ServiceWorker } from "@/components/service-worker";
 import "./globals.css";
 
@@ -18,7 +18,7 @@ export const metadata: Metadata = {
   },
 };
 
-export const viewport: Viewport = { themeColor: "#0b0b0d", colorScheme: "dark" };
+export const viewport: Viewport = { themeColor: "#111014", colorScheme: "dark" };
 
 // The browser's own video controls (Review, Post, Compare; 8 Nov 2026, asked by the user: "what is this horizontal
 // line on the Reel" — the MP4 itself is clean): Chrome / Edge draw a dark band behind the ▶ / time / volume bar whose
@@ -29,12 +29,17 @@ const VIDEO_CONTROLS_CSS = `video::-webkit-media-controls-panel{background-image
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className="dark h-full antialiased">
-      <body className="flex h-full flex-col">
+      <body className="flex h-full">
         <style data-video-controls dangerouslySetInnerHTML={{ __html: VIDEO_CONTROLS_CSS }} />
-        <Suspense fallback={<div className="h-14 shrink-0 border-b" />}>
-          <AppHeader />
+        <Suspense fallback={<div className="bg-sidebar w-14 shrink-0 border-r lg:w-56" />}>
+          <AppSidebar />
         </Suspense>
-        <main className="flex min-h-0 flex-1 flex-col overflow-y-auto">{children}</main>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <Suspense fallback={<div className="h-14 shrink-0 border-b" />}>
+            <AppTopBar />
+          </Suspense>
+          <main className="flex min-h-0 flex-1 flex-col overflow-y-auto">{children}</main>
+        </div>
         <ServiceWorker />
       </body>
     </html>

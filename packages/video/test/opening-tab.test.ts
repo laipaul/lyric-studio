@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { chooseOpeningTab, chooseReviewPlatform } from "../../../apps/studio/src/lib/opening-tab";
+import { readSongsView, writeSongsView } from "../../../apps/studio/src/lib/songs-view";
+import { stageLeft } from "../../../apps/studio/src/lib/stages";
 
 const TABS = ["assets", "lyrics", "details", "clips", "production", "shape", "generate", "videos", "post"];
 
@@ -48,5 +50,16 @@ describe("chooseReviewPlatform", () => {
   });
   it("no platforms at all", () => {
     expect(chooseReviewPlatform("reels", [])).toBeNull();
+  });
+});
+
+describe("the Songs list", () => {
+  it("shows the stage a song was left in", () => {
+    expect(["production", "generate", "lyrics", "post", "publish"].map(stageLeft)).toEqual(["Clips", "Edit", "Song", "Review", "Publish"]);
+    expect([undefined, null, "", "nonsense"].map(stageLeft)).toEqual([null, null, null, null]);
+  });
+  it("comes back the way it was left; the list with its panel the first time", () => {
+    expect(readSongsView(undefined)).toEqual({ mode: "list", panel: true });
+    for (const mode of ["list", "cards"] as const) for (const panel of [true, false]) expect(readSongsView(writeSongsView({ mode, panel }))).toEqual({ mode, panel });
   });
 });

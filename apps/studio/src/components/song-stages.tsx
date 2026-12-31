@@ -11,27 +11,13 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { FEATURE, FeatureIcon, PlatformMark } from "@/lib/feature-icons";
 import { chooseReviewPlatform, OPEN_TAB_COOKIE, OPEN_TAB_MAX_AGE } from "@/lib/opening-tab";
 import { cn } from "@/lib/utils";
+import { stageOf, STAGES, type StageId } from "@/lib/stages";
 import { openTasks, useRunningTakes } from "@/lib/tasks-state";
 
-// The five stages of a song (31 Dec 2026, Paul: "reorganize lyrics studio to fit that goal of creating the best video
-// clips for my songs"; before: Prepare, Shape, Make, Review, Publish). They are places, never obligatory steps: any stage
-// opens at any time. Song = what the user provides (files, words, timing; its to-do list); Clips = where the clips are
-// made (Creation), the first thing a song opens on; Edit = the clips in order, the shot plan and the videos of each
-// platform; Review; Publish = the song's page on the website. Only the grouping changed: every tab keeps its id, so
-// every old ?tab= / ?panel= / ?part= link opens the same screen (?tab=storyboard still means Shape; ids "clips" =
-// Storyboard, "production" = Creation).
-export const STAGES = [
-  { id: "song", name: "Song", tabs: ["assets", "lyrics", "details"] },
-  { id: "clips", name: "Clips", tabs: ["production"] },
-  { id: "edit", name: "Edit", tabs: ["clips", "shape", "generate"] },
-  { id: "review", name: "Review", tabs: ["videos", "post"] },
-  { id: "publish", name: "Publish", tabs: ["publish"] },
-] as const;
-export type StageId = (typeof STAGES)[number]["id"];
+export { STAGES, type StageId };
 export type StageStatus = { text: string; tone: "done" | "todo" | "blocked" | "muted" | "busy" };
 
 const TAB_LABEL: Record<string, string> = { assets: "Assets", lyrics: "Lyrics Sync", details: "Song Details", clips: "Storyboard", production: "Creation", shape: "Shape", generate: "Make", videos: "Videos", post: "Post", publish: "Website" };
-const stageOf = (tab: string): StageId => STAGES.find((s) => (s.tabs as readonly string[]).includes(tab))?.id ?? "song";
 const TONE: Record<StageStatus["tone"], string> = {
   done: "text-emerald-300",
   todo: "text-amber-200",

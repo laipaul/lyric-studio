@@ -76,12 +76,12 @@ async function main() {
     await page.click("[data-song-delete-yes]");
     await page.waitForURL(`${base}/`);
     await page.waitForSelector("[data-deleted-songs]");
-    const titles = await page.$$eval("h2", (e: Element[]) => e.map((x) => x.textContent));
+    const titles = await page.$$eval("[data-song]", (e: Element[]) => e.map((x) => x.getAttribute("data-song")));
     check(!titles.includes("Hold On Tight") && titles.includes("Let Go"), `the Library without it (${titles.join(", ")})`);
     check(existsSync(path.join(wsDir, "songs", "_removed")) && !existsSync(path.join(wsDir, "songs", "Life Lyrics", "Hold On Tight")), "its folder is in songs\\_removed\\ (nothing deleted)");
     await page.click("[data-deleted-songs] button[aria-expanded]");
     await page.click("[data-song-restore='Hold On Tight']");
-    await page.waitForFunction(() => [...document.querySelectorAll("h2")].some((h) => h.textContent === "Hold On Tight"));
+    await page.waitForFunction(() => !!document.querySelector("[data-song='Hold On Tight']"));
     check(existsSync(path.join(wsDir, "songs", "Life Lyrics", "Hold On Tight", "Hold On.wav")), "Restore: back in the Library and in its folder");
     await browser.close();
   } finally {

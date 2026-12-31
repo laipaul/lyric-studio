@@ -1,6 +1,6 @@
 "use client";
 
-import { Eye, Globe, RotateCw, Sparkles, Wrench } from "lucide-react";
+import { Eye, Globe, RotateCw, Sparkles, Wrench, X } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -40,8 +40,9 @@ export function cardPlatforms(song: Song) {
     .filter((p) => (wanted ? wanted.includes(p.name) || p.state !== "none" : p.name !== "standard" || p.state !== "none"));
 }
 
+// panel: the "Selected song" panel beside the Songs list: the same facts and buttons, with Open song and its own ×.
 // website: the song's page URL on the website, null when it has none yet, undefined for another artist's song.
-export function SongCard({ song, website, sent }: { song: Song; website?: string | null; sent?: RecentSend }) {
+export function SongCard({ song, website, sent, panel }: { song: Song; website?: string | null; sent?: RecentSend; panel?: { stage: string | null; onClose: () => void } }) {
   // 15 Dec 2026, Paul ("it says green after seconds"): sent in the last half hour, the chip waits for the live site.
   const going = useGoingLive(sent?.commitUrl, sent?.at, sent?.pageUrl).state;
   const hidden = !!useSongChecks(song.id)?.hidden;
@@ -87,11 +88,19 @@ export function SongCard({ song, website, sent }: { song: Song; website?: string
     ) : null;
 
   return (
-    <div data-song={song.title} data-filters={summary.filters.join(" ")} className="group bg-card hover:border-brand/40 flex flex-col rounded-xl border transition-colors">
-      <Link href={href} className="relative block aspect-square overflow-hidden rounded-t-xl bg-gradient-to-br from-[#2a1820] via-[#141417] to-[#0b0b0d]" tabIndex={-1}>
+    <div {...(panel ? { "data-song-panel": song.title } : { "data-song": song.title, "data-filters": summary.filters.join(" ") })} className={cn("group bg-card flex flex-col rounded-xl border transition-colors", !panel && "hover:border-brand/40")}>
+      {panel ? (
+        <div className="flex items-center justify-between px-4 pt-3 pb-2">
+          <span className="text-brand text-xs font-semibold tracking-[0.14em] uppercase">Selected song</span>
+          <button type="button" data-panel-close onClick={panel.onClose} aria-label="Close the panel" title="Close: a click on a song then opens it" className="text-muted-foreground hover:text-foreground -mr-1 rounded-md p-1">
+            <X className="size-4" />
+          </button>
+        </div>
+      ) : null}
+      <Link href={href} className={cn("relative block overflow-hidden bg-gradient-to-br from-[#2a1820] via-[#141417] to-[#0b0b0d]", panel ? "mx-4 aspect-[5/4] shrink-0 rounded-lg" : "aspect-square rounded-t-xl")} tabIndex={-1}>
         {song.cover ? (
           // eslint-disable-next-line @next/next/no-img-element -- a local file served by /api/files
-          <img src={`/api/files/${song.cover}`} alt="" className="size-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
+          <img src={`/api/files/${song.cover}`} alt="" loading="lazy" className="size-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
         ) : (
           <div className="flex size-full items-center justify-center p-6 text-center">
             <span className="font-display text-brand text-2xl leading-snug tracking-[0.12em] uppercase">{song.title}</span>
@@ -100,7 +109,7 @@ export function SongCard({ song, website, sent }: { song: Song; website?: string
       </Link>
       <div className="flex flex-1 flex-col gap-3 p-4">
         <Link href={href} className="min-w-0">
-          <h2 className="line-clamp-2 text-base leading-snug" title={song.title}>
+          <h2 className={cn("line-clamp-2 leading-snug", panel ? "text-2xl" : "font-sans text-base font-semibold")} title={song.title}>
             {song.title}
           </h2>
           {/* 9 Dec 2026 (Paul): artist · EP (when the song has one) · length on one line (other artists will come); the
@@ -140,6 +149,16 @@ export function SongCard({ song, website, sent }: { song: Song; website?: string
             </p>
           ) : null}
         </Link>
+        {panel ? (
+          <>
+            <Link href={href} data-panel-open className="bg-primary text-primary-foreground hover:bg-primary/90 rounded-md py-2 text-center text-sm font-semibold">
+              Open song
+            </Link>
+            <p className="flex justify-between border-t pt-3 text-xs">
+              Stage <span className="text-muted-foreground">{panel.stage ?? "Not opened yet"}</span>
+            </p>
+          </>
+        ) : null}
         <p className={cn("text-xs", summary.errors ? "text-red-300" : summary.review ? "text-amber-200" : summary.ready ? "text-emerald-300" : "text-muted-foreground")} data-summary>
           {summary.text}
         </p>

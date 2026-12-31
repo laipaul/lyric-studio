@@ -98,7 +98,7 @@ async function main() {
     // 1. "+ New song" in the Library.
     const addSong = async (title: string) => {
       await page.goto(`${base}/`);
-      await page.click("[data-new-song-tile]");
+      await page.click("[data-new-song]");
       await page.setInputFiles("input[name=song]", path.join(inDir, "Every Platform (Master).wav"));
       await page.setInputFiles("input[name=lyrics]", path.join(inDir, "Every Platform lyrics.txt"));
       await page.setInputFiles("input[name=cover]", path.join(inDir, "cover.jpg"));

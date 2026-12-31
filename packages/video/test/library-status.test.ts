@@ -2,7 +2,7 @@
 // the filters and the sorting.
 import { describe, expect, it } from "vitest";
 
-import { chipCount, chipState, songSummary, sortSongs, type ChipInput } from "../src/library-status";
+import { chipCount, chipState, songStatus, songSummary, sortSongs, type ChipInput } from "../src/library-status";
 
 const chip = (status: ChipInput["status"], videos = 0, approved = 0, approvedLatest = approved): ChipInput => ({ status, videos, approved, approvedLatest });
 
@@ -127,5 +127,16 @@ describe("sorting", () => {
       added("Single Old", "2026-01-01T00:00:00Z", "2026-01-01"),
     ];
     expect(sortSongs(songs, "released").map((s) => s.title)).toEqual(["Single New", "Out Track", "Draft Track", "Single Old"]);
+  });
+});
+
+describe("songStatus", () => {
+  const of = (...s: Parameters<typeof songSummary>[0]) => songStatus(songSummary(s));
+  it("names what needs the user first", () => {
+    expect(of("none", "none")).toBe("none");
+    expect(of("ready", "none")).toBe("ready");
+    expect(of("ready", "review")).toBe("review");
+    expect(of("review", "stopped")).toBe("errors");
+    expect(of("error", "rendering")).toBe("rendering");
   });
 });

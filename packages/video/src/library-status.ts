@@ -86,6 +86,16 @@ export function songSummary(states: ChipState[]): SongSummary {
   return { total: states.length, ready, review, errors, rendering, made, action, text: made === 0 && !rendering ? "No videos yet" : parts.join(" · "), filters };
 }
 
+// The one status a song shows in the Songs list: what needs the user first.
+export type SongStatus = "rendering" | "errors" | "review" | "ready" | "none";
+export const SONG_STATUS: Record<SongStatus, string> = { rendering: "Being made", errors: "Errors", review: "Needs review", ready: "Ready", none: "No videos" };
+export function songStatus(s: SongSummary): SongStatus {
+  if (s.rendering) return "rendering";
+  if (s.errors) return "errors";
+  if (s.review) return "review";
+  return s.ready ? "ready" : "none";
+}
+
 export type SongSort = "last" | "title" | "added" | "released";
 export const SONG_SORTS: { id: SongSort; label: string }[] = [
   { id: "last", label: "Last made" },

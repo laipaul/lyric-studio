@@ -1,7 +1,7 @@
 // Browser test of the Library cards (Step H; needs a studio build, FFmpeg and Playwright with Chromium):
 //   npx tsx apps/studio/e2e/library.e2e.ts
 // One colour system per platform chip (grey / amber / green / red), no truncated chip, a summary line,
-// one action per card (Generate / Fix / Review), titles on two lines, filters, sorting, "Same cover as".
+// one action per card (Generate / Fix / Review), titles on two lines, filters, sorting (the "Same cover as" line went on 12 Dec 2026).
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
@@ -78,9 +78,36 @@ async function main() {
     const browser = await playwright.chromium.launch();
     const page = await browser.newPage({ viewport: { width: 1200, height: 1100 } });
     await page.goto(base);
-    await page.waitForSelector("[data-song='Love Is A Good Thing']");
+    await page.waitForSelector("[data-songs-list] [data-song='Love Is A Good Thing']");
+    // The list (31 Dec 2026, Jen's design): one status per song; a click shows the song beside it; × closes the panel,
+    // and a click then opens the song; both are remembered.
+    const status = (t: string) => page.getAttribute(`[data-song='${t}'] [data-song-status]`, "data-song-status");
+    check((await status("Love Is A Good Thing")) === "review" && (await status("A Heart For Two")) === "ready" && (await status("The House My Heart Built Above The Quiet River")) === "errors" && (await status("Tea With The Monk")) === "none", "list: one status per song");
+    await page.click("[data-song='A Heart For Two'] [data-song-status]");
+    await page.waitForSelector("[data-song-panel='A Heart For Two'] [data-panel-open]");
+    check((await page.$$("[data-song-panel] [data-platform]")).length === 5, "the panel shows the song's platforms");
+    await page.click("[data-panel-close]");
+    await page.reload();
+    await page.waitForSelector("[data-songs-list]");
+    check(!(await page.$("[data-song-panel]")), "the panel stays closed");
+    await page.click("[data-song='A Heart For Two'] [data-song-status]");
+    await page.waitForURL(/\/songs\//);
+    check(true, "panel closed: a click opens the song");
+    await page.waitForSelector("[data-stage=review]");
+    check((await page.getAttribute("[data-sidebar]", "data-sidebar")) === "icons", "inside a song the menu shows icons only");
+    await page.click("[data-stage=review]");
+    await page.click("[data-back-to-songs]");
+    await page.waitForSelector("[data-songs-list]");
+    check(((await page.textContent("[data-song='A Heart For Two'] [data-song-stage]")) ?? "") === "Review", "list: the stage where the song was left");
+    await page.click("[data-panel-show]");
+    await page.waitForSelector("[data-song-panel]");
+    await page.click("[data-help]");
+    check(((await page.textContent("[data-help-dialog]")) ?? "").includes("Compilations"), "Help says where everything is");
+    await page.keyboard.press("Escape");
+    await page.click("[data-view=cards]");
+    await page.waitForSelector("[data-songs-grid] [data-song='Love Is A Good Thing']");
     const card = (t: string) => `[data-song='${t}']`;
-    check(!!(await page.$("[data-songs-grid] > [data-new-song-tile]:first-child")) && !(await page.$("main > div > div:first-child button:has-text('New song')")), "New song is the first tile of the Library (no button at the top)");
+    check(!!(await page.$("main [data-new-song]")), "New song is at the top of the page");
     const state = (t: string, p: string) => page.getAttribute(`${card(t)} [data-platform=${p}]`, "data-state");
 
     check((await state("Love Is A Good Thing", "reels")) === "review" && (await state("Love Is A Good Thing", "youtube")) === "ready", "Love: Reels amber (to review), YouTube green (approved)");
@@ -101,10 +128,6 @@ async function main() {
     check(cut === 0, `no platform chip is truncated (${cut})`);
     const title = await page.$eval(`${card("The House My Heart Built Above The Quiet River")} h2`, (e: Element) => ({ lines: Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)) }));
     check(title.lines === 2, `a long title wraps onto 2 lines (${title.lines})`);
-
-    // Same cover.
-    check(((await page.textContent(`${card("A Heart For Two")} [data-same-cover]`)) ?? "").includes("Love Is A Good Thing"), "Same cover as Love Is A Good Thing");
-    check((await page.$(`${card("Tea With The Monk")} [data-same-cover]`)) === null, "no warning without a shared cover");
 
     // Filters.
     const shown = async () => page.$$eval("[data-song]", (e: Element[]) => e.map((x) => x.getAttribute("data-song")).sort());

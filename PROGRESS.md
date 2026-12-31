@@ -4,6 +4,13 @@
 
 _The most recent steps (keep about 5). Everything earlier, in full: docs/history.md._
 
+### Jen's design, first part: the menu on the left and the Songs page (branch jen-design, to be seen by Paul)
+- Paul, 31 Dec 2026, chose the design made with ChatGPT ("Jen", Lyric_Studio_Redesign.html).
+- Menu on the left (icons only inside a song), Help and Tasks once each; Songs page with counters, a list and a Selected
+  song panel that closes; the big cards one click away. Same screens and addresses. Details: docs/screens.md.
+- Tests: opening-tab.test.ts (stage, view), library-status.test.ts (songStatus), e2e/library.e2e.ts.
+- Next, after Paul's look: the song page, then Film kit and Website in the same layout.
+
 ### Lyric Studio around the clips, step 1: the menu and the stages ✅ (to verify on the PC)
 - Paul, 31 Dec 2026: "reorganize lyrics studio to fit that goal of creating the best video clips for my songs", then "ok go".
 - Header: Songs · Film kit · Website · Production Studio (was ten items). Song page: Song · Clips · Edit · Review · Publish

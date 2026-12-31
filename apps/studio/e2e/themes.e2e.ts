@@ -59,11 +59,12 @@ async function main() {
 
     // The Library cards name each song's theme; the top menu has Themes.
     await page.goto(base);
-    await page.waitForSelector("[data-card-theme]");
+    await page.click("[data-view=cards]");
+    await page.waitForSelector("[data-songs-grid] [data-card-theme]");
     const cardThemes = await page.$$eval("[data-card-theme]", (e: Element[]) => e.map((x) => x.getAttribute("data-card-theme")));
     check(cardThemes.length === 2 && cardThemes.every((t: string | null) => t === "Life Lyrics"), `each Library card names its theme (${cardThemes.join(", ")})`);
-    const nav = await page.$$eval("header nav a", (e: Element[]) => e.map((x) => x.textContent));
-    check(JSON.stringify(nav) === JSON.stringify(["Songs", "Film kit", "Website", "Production Studio"]), `the top menu: ${nav.join(" · ")}`);
+    const nav = await page.$$eval("[data-sidebar] nav a", (e: Element[]) => e.map((x) => x.textContent));
+    check(JSON.stringify(nav) === JSON.stringify(["Songs", "Film kit", "Website", "Production Studio"]), `the menu: ${nav.join(" · ")}`);
     await page.click("[data-menu='Film kit']");
     await page.click("[data-menu-tile=Themes]");
     await page.waitForSelector("[data-themes-tile]");
