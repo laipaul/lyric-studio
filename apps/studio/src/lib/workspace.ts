@@ -11,7 +11,7 @@ export function withWorkspace<T>(work: (ws: Workspace) => T): T {
 }
 
 // How many of these are at work now (every send to the website is one). /api/health says it, so the desktop icon
-// "Restart Lyric Studio" (restart.pyw) never cuts one off. On globalThis: Next.js loads this file once per route.
+// "Lyric Studio" (open.pyw) never cuts one off. On globalThis: Next.js loads this file once per route.
 const counter = globalThis as typeof globalThis & { lyricStudioWorking?: number };
 export const workingNow = (): number => counter.lyricStudioWorking ?? 0;
 
