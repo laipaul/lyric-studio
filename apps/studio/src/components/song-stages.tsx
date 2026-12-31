@@ -137,7 +137,7 @@ const TAB_ICON: Record<string, { icon: LucideIcon; colour: string }> = {
 };
 // The selected stage and tab, the same in every stage (10 Nov 2026): the app's pink accent (as on the play button),
 // never green or yellow (those mean ready / needs attention). Tabs: a pink underline and bold text; the others grey.
-// Contrast on the dark theme: pink on the page 9.7:1, on the rail's pink tint 7.3:1; dimmed stage labels 4.9:1.
+// Contrast on the dark theme: pink on the page 9.7:1, on the selected stage's pink tint 7.3:1; dimmed stage labels 4.9:1.
 const TAB_LIST = "border-border flex h-9 w-fit items-stretch gap-1 border-b";
 const TAB = "-mb-px inline-flex items-center gap-1.5 border-b-2 px-3 text-sm whitespace-nowrap transition-colors";
 const TAB_ON = "border-brand text-foreground font-semibold";
@@ -155,9 +155,8 @@ const TRIGGER = cn(
 const SAVED_AT_ONCE: readonly StageId[] = ["song", "clips", "edit"];
 const DOT: Record<StageStatus["tone"], string> = { done: "bg-emerald-400", todo: "bg-amber-300", blocked: "bg-red-400", muted: "bg-transparent", busy: "bg-brand animate-pulse" };
 
-// The song page as a Canva-style workspace: a narrow icon rail on the left with the five stages (a dot
-// for each stage's status; the status in words as its tooltip and at the top of the work area); the work area fills
-// the rest. A stage's tabs are at the top of its work area; Song lists what still needs the user's ears or eyes.
+// The song page: the five stages in a row under the title (a dot for each stage's status; the status in words as its
+// tooltip and, for the open stage, at the end of the row); the work area fills the rest. A stage's tabs are at the top of its work area; Song lists what still needs the user's ears or eyes.
 export function SongStages({
   initialTab,
   initialPanel,
@@ -270,41 +269,54 @@ export function SongStages({
         <ThemeNowCtx.Provider value={setThemeNow}>
         <ThemeLookCtx.Provider value={{ themeNow, openTheme }}>
         <ShapeStatusCtx.Provider value={setShapeStatus}>
-        <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-row gap-0">
-          <nav aria-label="Stages" data-stages data-rail className="bg-card/40 sticky top-0 flex max-h-[calc(100vh-3.5rem)] w-[76px] shrink-0 flex-col items-stretch gap-1 overflow-y-auto border-r px-1.5 py-2">
-            {STAGES.map((s, i) => {
-              const Icon = STAGE_ICON[s.id];
-              return (
-                <div key={s.id} className="flex flex-col gap-1">
+        <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col gap-0">
+          {/* The five stages in a row under the title (31 Dec 2026, Jen's design; before: a rail on the left), always in view:
+              the page scrolls under it (what sticks inside a stage sticks at top-14, below this bar). */}
+          <div className="bg-background sticky top-0 z-30 flex min-h-14 shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-b px-4 py-1.5" data-stage-bar>
+            <nav aria-label="Stages" data-stages className="flex gap-1.5">
+              {STAGES.map((s, i) => {
+                const Icon = STAGE_ICON[s.id];
+                const on = stage === s.id;
+                return (
                   <button
+                    key={s.id}
                     type="button"
                     data-stage={s.id}
-                    aria-current={stage === s.id ? "step" : undefined}
+                    aria-current={on ? "step" : undefined}
                     title={`${i + 1}. ${s.name}: ${statuses[s.id].text}`}
                     onClick={() => openStage(s)}
                     className={cn(
-                      "relative flex flex-col items-center gap-1 rounded-lg px-1 py-2 text-[11px] leading-tight",
-                      stage === s.id
-                        ? "bg-brand/15 text-brand font-semibold before:bg-brand before:absolute before:inset-y-1.5 before:-left-1.5 before:w-1 before:rounded-r"
-                        : "text-muted-foreground/80 hover:bg-accent hover:text-foreground",
+                      "flex h-10 items-center gap-2 rounded-lg border px-3 text-sm transition-colors",
+                      on ? "border-brand bg-brand/15 text-brand font-semibold" : "bg-card text-muted-foreground hover:border-brand/40 hover:text-foreground",
                     )}
                   >
-                    <span data-stage-number className="text-muted-foreground absolute top-1 left-1.5 text-[10px] font-semibold tabular-nums">{i + 1}</span>
-                    <Icon className={cn("size-5", stage === s.id && "text-brand")} />
+                    <Icon className={cn("size-4", on && "text-brand")} />
                     {s.name}
-                    <span className={cn("absolute top-1.5 right-2 size-2 rounded-full", DOT[statuses[s.id].tone])} aria-hidden />
+                    <span className={cn("size-1.5 rounded-full", DOT[statuses[s.id].tone])} aria-hidden />
                     <span data-stage-status className="sr-only">
                       {statuses[s.id].text}
                     </span>
                   </button>
-                </div>
-              );
-            })}
-          </nav>
+                );
+              })}
+            </nav>
+              <p className="text-muted-foreground ml-auto flex flex-col items-end text-right text-xs" data-work-status={stage}>
+                {/* The stage line is the page's title: a size up from the rest (10 Nov 2026). */}
+                <span className="text-sm leading-5">
+                  <span className="text-foreground text-base leading-5 font-semibold">{current.name}</span> ·{" "}
+                  {projectId ? (
+                    <>
+                      <SongStyleChip projectId={projectId} onOpen={() => setTab("details")} /> ·{" "}
+                    </>
+                  ) : null}
+                  <span className={TONE[status.tone]}>{status.text}</span>
+                </span>
+                {SAVED_AT_ONCE.includes(stage) ? <span data-saved-at-once>Every change is saved for this song at once.</span> : null}
+              </p>
+          </div>
 
-          <div className={cn("flex min-w-0 flex-1 flex-col gap-4 px-4 py-3", tab !== "shape" && "max-w-7xl", themeMode && "ring-brand rounded-lg ring-2 ring-inset")} data-work-area data-theme-mode={themeMode ? themeMode.name : undefined}>
-            {/* The same header on every stage (N1 polish): the stage's tabs (one always selected, each with its own icon) and,
-                on the same row, "<Stage> · <status>" and once per stage that every change is saved at once. */}
+          <div className={cn("flex min-w-0 flex-1 flex-col gap-4 px-4 pt-2 pb-3", tab !== "shape" && "max-w-7xl", themeMode && "ring-brand rounded-lg ring-2 ring-inset")} data-work-area data-theme-mode={themeMode ? themeMode.name : undefined}>
+            {/* The same header on every stage (N1 polish): the stage's tabs, one always selected, each with its own icon. */}
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2" data-stage-header>
             {stage === "edit" ? (
               // Edit: the clips in order, the shot plan, the videos of each platform, another look to compare.
@@ -383,23 +395,10 @@ export function SongStages({
                 })}
               </TabsList>
             )}
-              <p className="text-muted-foreground ml-auto flex flex-col items-end text-right text-xs" data-work-status={stage}>
-                {/* The stage line is the page's title: a size up from the rest (10 Nov 2026). */}
-                <span className="text-sm leading-5">
-                  <span className="text-foreground text-base leading-5 font-semibold">{current.name}</span> ·{" "}
-                  {projectId ? (
-                    <>
-                      <SongStyleChip projectId={projectId} onOpen={() => setTab("details")} /> ·{" "}
-                    </>
-                  ) : null}
-                  <span className={TONE[status.tone]}>{status.text}</span>
-                </span>
-                {SAVED_AT_ONCE.includes(stage) ? <span data-saved-at-once>Every change is saved for this song at once.</span> : null}
-              </p>
             </div>
             {/* A banner only when something needs the user's attention: the theme being edited, the song's to-do list (Song; Storyboard: its own item). */}
             {themeMode ? (
-              <div data-theme-banner className="border-brand/50 bg-brand/15 sticky top-0 z-30 -mx-1 flex flex-wrap items-center gap-3 rounded-md border px-3 py-2 text-sm backdrop-blur">
+              <div data-theme-banner className="border-brand/50 bg-brand/15 sticky top-14 z-20 -mx-1 flex flex-wrap items-center gap-3 rounded-md border px-3 py-2 text-sm backdrop-blur">
                 <FeatureIcon feature="theme" />
                 <span className="min-w-0 flex-1">
                   <b>Editing theme {themeMode.name}</b>

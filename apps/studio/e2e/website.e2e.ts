@@ -53,8 +53,7 @@ async function main() {
     const page = await (await browser.newContext({ viewport: { width: 1400, height: 1000 } })).newPage();
     await page.goto(`${base}/songs/${sp.project.id}?tab=publish`);
     await page.waitForSelector("[data-publish-checklist]");
-    const numbers = await page.$$eval("[data-rail] [data-stage-number]", (e: Element[]) => e.map((x) => x.textContent).join(","));
-    check(numbers === "1,2,3,4,5" && !!(await page.$("[data-stage=publish][aria-current=step]")), `Publish is the rail's 5th stage, open (${numbers})`);
+    check((await page.getAttribute("[data-stages] [data-stage]:last-child", "data-stage")) === "publish" && !!(await page.$("[data-stage=publish][aria-current=step]")), "Publish is the last of the stages, open");
     const status = await page.textContent("[data-work-status=publish]");
     check(/3 to do/.test(status ?? ""), `the stage line counts what is needed (${status?.trim()})`);
     const state = await page.$$eval("[data-check]", (e: Element[]) => e.map((x) => `${x.getAttribute("data-check")}=${x.getAttribute("data-done")}`).join(" "));

@@ -4,6 +4,11 @@
 
 _The most recent steps (keep about 5). Everything earlier, in full: docs/history.md._
 
+### Jen's design, second part: the song page (branch jen-song-page, to be seen by Paul)
+- The five stages in a row under the title (before: a rail on the left); the song's header is the page's top bar. Same
+  stages, tabs and links; every stage gets 76 px more width. Details: docs/screens.md.
+- Jen's Clips screen (moments, Feeling / World / Shots / Make / Watch) is not a new look but new work: the agreed next steps.
+
 ### Jen's design, first part: the menu on the left and the Songs page ✅ (to verify on the PC)
 - Paul, 31 Dec 2026, chose the design made with ChatGPT ("Jen", Lyric_Studio_Redesign.html).
 - Menu on the left (icons only inside a song), Help and Tasks once each; Songs page with counters, a list and a Selected

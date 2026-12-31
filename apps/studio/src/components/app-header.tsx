@@ -77,15 +77,11 @@ export function AppSidebar() {
 export function AppTopBar() {
   const pathname = usePathname();
   const { group, screen } = menuPlace(pathname);
-  const inSong = pathname.startsWith("/songs/");
+  if (pathname.startsWith("/songs/")) return null; // a song's own header is its top bar (title, Tasks): the work gets the room
   return (
     <header className="flex h-14 shrink-0 items-center gap-4 border-b px-4 lg:px-6">
       <p className="text-muted-foreground flex min-w-0 items-center gap-2 truncate text-sm" data-where>
-        {inSong ? (
-          <Link href="/" className="hover:text-foreground" data-back-to-songs>
-            Songs
-          </Link>
-        ) : group ? (
+        {group ? (
           <>
             <span className={screen ? "" : "text-foreground font-medium"}>{screen ? <Link href={group.href} className="hover:text-foreground">{group.label}</Link> : group.label}</span>
             {screen ? (
@@ -96,10 +92,17 @@ export function AppTopBar() {
           </>
         ) : null}
       </p>
-      <div className="ml-auto flex items-center gap-2">
-        <UpdateButton />
-        <TasksMenu />
-      </div>
+      <BarTools />
     </header>
+  );
+}
+
+// Update (when there is a new version) and Tasks, at the end of the top bar or of a song's header.
+export function BarTools() {
+  return (
+    <div className="ml-auto flex items-center gap-2">
+      <UpdateButton />
+      <TasksMenu />
+    </div>
   );
 }

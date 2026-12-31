@@ -28,7 +28,7 @@ export function SongTitle({ id, title }: { id: string; title: string }) {
   return (
     <div className="flex min-w-0 flex-col">
       <div className="flex min-w-0 items-center gap-1">
-        <h1 data-song-title className="cursor-pointer truncate text-xl leading-tight" title="Change the title: Song → Song Details" onClick={edit}>
+        <h1 data-song-title className="cursor-pointer truncate text-2xl leading-tight" title="Change the title: Song → Song Details" onClick={edit}>
           {shown}
         </h1>
         <button type="button" data-song-title-edit aria-label="Change the title (Song → Song Details)" title="Change the title (Song → Song Details)" onClick={edit} className="text-muted-foreground hover:text-foreground rounded p-1">

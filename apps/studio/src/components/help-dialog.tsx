@@ -7,11 +7,11 @@ import { FeatureIcon } from "@/lib/feature-icons";
 import { MENU } from "@/lib/menu";
 
 const STAGES: [string, string][] = [
-  ["1 Song", "Assets, Lyrics Sync, Song Details."],
-  ["2 Clips", "Creation, where you make your clips. A new song opens here."],
-  ["3 Edit", "Storyboard, Shape, Make, Compare looks."],
-  ["4 Review", "Watch your videos, keep the good ones, and get them ready to post."],
-  ["5 Publish", "The song's page on the website."],
+  ["Song", "Assets, Lyrics Sync, Song Details."],
+  ["Clips", "Creation, where you make your clips. A new song opens here."],
+  ["Edit", "Storyboard, Shape, Make, Compare looks."],
+  ["Review", "Watch your videos, keep the good ones, and get them ready to post."],
+  ["Publish", "The song's page on the website."],
 ];
 
 // Help, at the bottom of the menu: where everything is (before 31 Dec 2026 evening: a card on the Songs page).

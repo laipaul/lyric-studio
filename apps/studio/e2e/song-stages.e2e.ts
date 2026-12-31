@@ -318,11 +318,9 @@ async function main() {
     await openStage(page, "shape");
     await page.waitForSelector("[data-shape-tabs]");
     check(((await page.textContent("[data-song-header] h1")) ?? "").length > 0, "the slim header keeps the song title");
-    const railBox = await (await page.$("[data-rail]"))!.boundingBox();
-    const stageIds = await page.$$eval("[data-rail] [data-stage]", (e: Element[]) => e.map((x) => x.getAttribute("data-stage")));
-    check(JSON.stringify(stageIds) === JSON.stringify(["song", "clips", "edit", "review", "publish"]) && !!railBox && railBox.x < 5 && railBox.width < 100, `the stages sit in the rail on the left (${stageIds.join(", ")})`);
-    const numbers = await page.$$eval("[data-rail] [data-stage-number]", (e: Element[]) => e.map((x) => x.textContent));
-    check(JSON.stringify(numbers) === JSON.stringify(["1", "2", "3", "4", "5"]) && (await page.$$("[data-rail-item]")).length === 0 && !(await page.$("[data-rail-group]")), `N1: the rail holds the five stages only (Publish since 8 Dec 2026), numbered 1-5 (${numbers.join(", ")})`);
+    const railBox = await (await page.$("[data-stage-bar]"))!.boundingBox();
+    const stageIds = await page.$$eval("[data-stages] [data-stage]", (e: Element[]) => e.map((x) => x.getAttribute("data-stage")));
+    check(JSON.stringify(stageIds) === JSON.stringify(["song", "clips", "edit", "review", "publish"]) && !!railBox && railBox.y < 90 && railBox.height < 70, `the stages sit in one row under the title (${stageIds.join(", ")})`);
     check((await page.isVisible("[data-shape-tools]")) && (await page.getAttribute("[data-shape-tab=settings]", "aria-pressed")) === "true", "N1 polish: one tab always selected (Settings, the first) and its panel shows");
     check(!(await page.$("[data-shape-panel=settings] h2")), "no title repeating the tab's name in the panel");
     await page.waitForSelector("[data-settings-section=pace]");
@@ -410,13 +408,12 @@ async function main() {
       page.evaluate(`(() => {
         const css = (el) => (el ? getComputedStyle(el) : null);
         const rail = document.querySelector("[data-stage=${sid}]");
-        const other = document.querySelector("[data-rail] [data-stage]:not([data-stage=${sid}])");
-        const bar = rail ? getComputedStyle(rail, "::before") : null;
+        const other = document.querySelector("[data-stages] [data-stage]:not([data-stage=${sid}])");
         const tabs = [...document.querySelectorAll("[data-stage-header] [role=tab]")];
         const on = tabs.filter((t) => t.getAttribute("aria-selected") === "true");
         const off = tabs.filter((t) => t.getAttribute("aria-selected") !== "true");
         return {
-          railColour: css(rail)?.color, railWeight: css(rail)?.fontWeight, icon: css(rail?.querySelector("svg") ?? null)?.color, bar: bar?.backgroundColor, barWidth: bar?.width,
+          railColour: css(rail)?.color, railWeight: css(rail)?.fontWeight, icon: css(rail?.querySelector("svg") ?? null)?.color, bar: css(rail)?.borderTopColor,
           otherColour: css(other)?.color,
           on: on.length, onLine: css(on[0] ?? null)?.borderBottomColor, onWeight: css(on[0] ?? null)?.fontWeight,
           offLines: off.map((t) => getComputedStyle(t).borderBottomColor), offColours: off.map((t) => getComputedStyle(t).color),
@@ -428,8 +425,8 @@ async function main() {
       await sleep(300);
       const x = await selection(sid);
       check(
-        x.railColour === PINK && Number(x.railWeight) >= 600 && x.icon === PINK && x.bar === PINK && x.barWidth === "4px" && x.otherColour !== PINK,
-        `${sid}: the rail's selected stage is pink, bold, with a pink bar; the others not (${JSON.stringify({ ...x, offLines: undefined, offColours: undefined })})`,
+        x.railColour === PINK && Number(x.railWeight) >= 600 && x.icon === PINK && x.bar === PINK && x.otherColour !== PINK,
+        `${sid}: the selected stage is pink, bold, with a pink edge; the others not (${JSON.stringify({ ...x, offLines: undefined, offColours: undefined })})`,
       );
       check(
         x.on === 1 && x.onLine === PINK && Number(x.onWeight) >= 600 && x.offLines.every((c: string) => c !== PINK) && x.offColours.every((c: string) => c !== PINK),

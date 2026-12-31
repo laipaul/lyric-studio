@@ -14,6 +14,7 @@ import { publishStatus, websiteView } from "@lyric/video/website-node";
 import { compareRunToRecipe, generatePresetFromRun, type GeneratePreset, type RunComparison } from "@lyric/video/run-settings";
 import { and, eq, inArray } from "drizzle-orm";
 
+import { BarTools } from "@/components/app-header";
 import { AssetsTab } from "@/components/assets-tab";
 import { GeneratePanel } from "@/components/generate-panel";
 import { LyricsTab } from "@/components/lyrics-tab";
@@ -162,12 +163,13 @@ async function Song({ params, searchParams }: { params: Promise<{ id: string }>;
   };
   return (
     <div className="flex min-h-0 w-full flex-1 flex-col">
-      {/* A slim header: cover, title, artist and the platform counts on one line (the work area gets the rest). */}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b px-4 py-2" data-song-header>
-        <Link href="/" className="text-muted-foreground hover:text-foreground flex items-center gap-1 text-sm" title="Songs">
-          <ArrowLeft className="size-4" />
+      {/* The song's header is the page's top bar (31 Dec 2026, Jen's design): the way back, cover, title, the platform
+          counts, what the open stage puts here, Tasks. */}
+      <header className="bg-sidebar flex min-h-16 flex-wrap items-center gap-x-4 gap-y-2 border-b px-4 py-2" data-song-header>
+        <Link href="/" className="text-muted-foreground hover:text-foreground flex items-center gap-1.5 text-sm" title="Back to your songs" data-back-to-songs>
+          <ArrowLeft className="size-4" /> Songs
         </Link>
-        <div className="size-11 shrink-0 overflow-hidden rounded-md border bg-gradient-to-br from-[#2a1820] to-[#0b0b0d]">
+        <div className="size-12 shrink-0 overflow-hidden rounded-lg border bg-gradient-to-br from-[#2a1820] to-[#0b0b0d]">
           {/* eslint-disable-next-line @next/next/no-img-element -- a local file served by /api/files */}
           {song.cover ? <img src={`/api/files/${song.cover}`} alt="" className="size-full object-cover" /> : null}
         </div>
@@ -193,7 +195,10 @@ async function Song({ params, searchParams }: { params: Promise<{ id: string }>;
         </ul>
         {/* The Shape page puts its Analysis chip and Next: Make here (2 Nov 2026; shape-board.tsx, a portal). */}
         <div id="song-header-actions" data-song-header-actions className="ml-auto flex items-center gap-2" />
-      </div>
+        <div className="border-l pl-2">
+          <BarTools />
+        </div>
+      </header>
       <SongStages key={`${search.tab ?? ""}:${search.panel ?? ""}:${search.part ?? ""}:${search.from ?? ""}`} initialTab={tab} initialPanel={tab === "shape" ? askedPanel : null} initialPart={MAKE_PARTS.includes(search.part ?? "") ? (search.part as MakePart) : undefined} statuses={statuses} todo={todo} counts={{ post: approved.reduce((n, g) => n + g.videos.length, 0) + offered.length }} reviewPlatforms={reviewPlatforms} projectId={song.id}>
         {/* Song (11 Nov 2026): Assets = every file the user provides (song, vocal stem, lyrics, hints, backing vocals,
             cover) and the one Replaced files list; Lyrics Sync = tempo, Time the lyrics again, the summary and the lyric lines; Song Details = title and card texts, EP, links;

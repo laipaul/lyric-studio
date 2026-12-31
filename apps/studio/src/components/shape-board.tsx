@@ -1261,11 +1261,11 @@ export function ShapeBoard({ projectId, tools, look, replan, onPlanned }: { proj
       {/* The panel beside the viewer (N1 polish): always the selected tab's content; it can only be collapsed (the button
           on its edge), and the tab stays selected while it is. */}
       {collapsed ? (
-        <button type="button" data-panel-expand onClick={() => setCollapsed(false)} title="Show the panel" aria-label="show the panel" className="bg-card/40 text-muted-foreground hover:text-foreground sticky top-0 flex h-24 w-5 shrink-0 items-center justify-center rounded-md border">
+        <button type="button" data-panel-expand onClick={() => setCollapsed(false)} title="Show the panel" aria-label="show the panel" className="bg-card/40 text-muted-foreground hover:text-foreground sticky top-16 flex h-24 w-5 shrink-0 items-center justify-center rounded-md border">
           <ChevronRight className="size-4" />
         </button>
       ) : null}
-      <div className={cn("sticky top-0 flex shrink-0 items-start", collapsed && "hidden")}>
+      <div className={cn("sticky top-16 flex shrink-0 items-start", collapsed && "hidden")}>
       <aside
         data-shape-panel={collapsed ? "" : panel}
         data-shape-tools
