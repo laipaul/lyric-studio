@@ -1,4 +1,4 @@
-// Story notes on clip cards (Prepare → Clips): saved per clip, keyed by the clip's content so they survive reordering,
+// Story notes on clip cards (Edit → Storyboard): saved per clip, keyed by the clip's content so they survive reordering,
 // renaming, Omit / Use and every regeneration; clearing deletes; and the app never reads them for anything else.
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
@@ -79,7 +79,7 @@ describe("clip story notes", () => {
       }
     };
     walk(src);
-    // story-line.ts: the story line's collection clips show their notes too (Prepare → Storyboard, 11 Nov 2026).
+    // story-line.ts: the story line's collection clips show their notes too (Edit → Storyboard, 11 Nov 2026).
     expect(users.sort()).toEqual(["node/assets.ts", "node/clip-notes.ts", "node/index.ts", "node/story-line.ts"]);
     expect(existsSync(path.join(src, "node", "clip-notes.ts"))).toBe(true);
   });

@@ -39,7 +39,7 @@ type Change =
   | { op: "remove"; url: string }
   | { op: "restore"; link: SongLink; index: number; picks?: string[] };
 
-// Prepare → Song Details (N1; was the Assets tab): where people can hear the song and find the artist (song.json "links"). Paste a link and
+// Song → Song Details (N1; was the Assets tab): where people can hear the song and find the artist (song.json "links"). Paste a link and
 // the app names its service from the address (the picker is only for corrections). Each change goes to the server as ONE change
 // (add, edit, remove, restore) that it applies to the list in song.json, one after the other: a link added never replaces another,
 // even with a stale page or quick clicks. Rows show the link; ✎ opens that row only. A removed link can be brought back with Undo.
@@ -243,7 +243,7 @@ export function LinksField({ projectId }: { projectId: string }) {
 
 // Post panel: the song's links picked for this post (chips; + to add one, × to leave one out), each with a
 // copy button for pasting while posting (e.g. the bio, a story's link sticker). The caption / YouTube
-// description follow the pick, which is kept per platform. No links yet: a pointer to Prepare → Song Details.
+// description follow the pick, which is kept per platform. No links yet: a pointer to Song → Song Details.
 export function PostLinks({
   projectId,
   platform,
@@ -271,7 +271,7 @@ export function PostLinks({
       <p className="text-muted-foreground rounded-md border border-dashed p-3 text-xs" data-post-links-none>
         No links for this song yet (Spotify, Apple Music, a smart link, your website…).{" "}
         <a href={`/songs/${projectId}?tab=details`} className="text-foreground underline">
-          Add them in Prepare → Song Details
+          Add them in Song → Song Details
         </a>
       </p>
     );

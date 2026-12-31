@@ -1,5 +1,5 @@
 // pnpm shotlist "<song title or id>" <shot list file.json> [--check]: imports a shot list into the song's story line as
-// planned slots (C2), the same as Prepare → Storyboard → Import shot list. --check only says what the import would do.
+// planned slots (C2), the same as Edit → Storyboard → Import shot list. --check only says what the import would do.
 // The pictures of the slots are made later (C3); until then Make skips them, so the videos do not change.
 import { readFileSync, existsSync } from "node:fs";
 
@@ -25,7 +25,7 @@ try {
   if (onlyCheck) console.log(`Ready to import: ${changesText(check.changes)}. (Only checked: run again without --check to import.)`);
   else {
     await importShotList(ws, song.id, text, file);
-    console.log(`Imported: ${changesText(check.changes)}. See Prepare → Storyboard.`);
+    console.log(`Imported: ${changesText(check.changes)}. See Edit → Storyboard.`);
   }
 } catch (error) {
   console.error(`\nError: ${(error as Error).message}`);

@@ -1,11 +1,11 @@
-import { Aperture, AudioWaveform, BookOpen, Flower2, CircleCheckBig, Clapperboard, Diamond, Eye, Film, Layers, ListMusic, Music, Music2, Palette, Pin, Send, Type, UserRound, Wand2, type LucideIcon } from "lucide-react";
+import { Aperture, AudioWaveform, BookOpen, Flower2, Globe, Clapperboard, Diamond, Eye, Film, Layers, ListMusic, Music, Music2, Palette, Pin, Send, Type, UserRound, Wand2, type LucideIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
 // One icon and one colour per core feature, used the same way everywhere (header, rail, stages, cards),
 // so a user knows at a glance what a thing is (asked by the user on 1 Nov 2026):
 // Song: music note, white · Theme: palette, pink (the brand) · Clips: film, teal (a collection: a stack) · Characters: person, violet ·
-// Lyrics and card text: "T", amber · Steps: Prepare ✓, Shape ◇, Make 🎬, Review 👁, Post 📤 · Automatic: wand.
+// Lyrics and card text: "T", amber · Stages: Song ♪, Clips 🎬, Edit ✂ (Shape ◇), Review 👁, Publish 🌐 · Automatic: wand.
 export const FEATURE = {
   song: { icon: Music, colour: "text-white" },
   theme: { icon: Palette, colour: "text-brand" },
@@ -19,8 +19,8 @@ export const FEATURE = {
   suno: { icon: Music2, colour: "text-fuchsia-300" }, // the Suno prompt adviser, 20 Dec 2026
   soundCheck: { icon: AudioWaveform, colour: "text-sky-300" }, // Sound Check: the audit of the masters, 12 Dec 2026
   playlist: { icon: ListMusic, colour: "text-emerald-300" }, // Spotify playlists by theme or moment, 19 Dec 2026
+  website: { icon: Globe, colour: "text-sky-300" }, // the menu's Website: every screen that feeds it, 31 Dec 2026
   pin: { icon: Pin, colour: "text-yellow-200" }, // Pinned on the website, by season, 17 Dec 2026
-  prepare: { icon: CircleCheckBig, colour: "" },
   shape: { icon: Diamond, colour: "" },
   make: { icon: Clapperboard, colour: "" },
   review: { icon: Eye, colour: "" },

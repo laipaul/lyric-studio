@@ -1,4 +1,4 @@
-// Story notes on a song's clips (Prepare → Clips, asked by the user on 9 Nov 2026): a few words per clip on its role
+// Story notes on a song's clips (Edit → Storyboard, asked by the user on 9 Nov 2026): a few words per clip on its role
 // in the story line, written by the user FOR THE USER ONLY. The app never reads them for anything else: no planning,
 // no Make, no storyboard, no assessment, no AI (test/clip-notes.test.ts checks that only assets.ts reads this file).
 //
@@ -14,10 +14,10 @@ import { STUDIO_DIR } from "./song-folder";
 export const CLIP_NOTES_FILE = "clip-notes.json";
 export const CLIP_NOTE_MAX = 2000; // characters
 export type ClipNote = { text: string; clip: string; updatedAt: string }; // clip: the file name when last written
-// storyIdea (11 Nov 2026): one sentence for the whole video (Prepare → Storyboard), for the user only as well.
+// storyIdea (11 Nov 2026): one sentence for the whole video (Edit → Storyboard), for the user only as well.
 type NotesFile = { about: string; notes: Record<string, ClipNote>; storyIdea?: string };
 export const STORY_IDEA_MAX = 300; // characters
-const ABOUT = "Story notes on this song's clips (Prepare → Storyboard), for you only: the app never reads them for anything. Keyed by each clip's content, so they follow a renamed or moved clip.";
+const ABOUT = "Story notes on this song's clips (Edit → Storyboard), for you only: the app never reads them for anything. Keyed by each clip's content, so they follow a renamed or moved clip.";
 
 const fileOf = (songRoot: string) => path.join(songRoot, STUDIO_DIR, CLIP_NOTES_FILE);
 

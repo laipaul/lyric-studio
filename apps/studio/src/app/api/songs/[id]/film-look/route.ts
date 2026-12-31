@@ -1,4 +1,4 @@
-// A song's Film look (Prepare → Creation, the "Film look" dropdown). GET: the song's look and every look to pick from.
+// A song's Film look (Clips → Creation, the "Film look" dropdown). GET: the song's look and every look to pick from.
 // PUT { name }: the song uses that look (null or "": none). Takes already made keep the line they were sent with.
 import { chooseFilmLook, listFilmLooks } from "@lyric/video/film-looks";
 import { readRecipe } from "@lyric/video/recipe";

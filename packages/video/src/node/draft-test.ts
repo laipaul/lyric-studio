@@ -37,7 +37,7 @@ export function checkDraftTestPicture(ws: Workspace, projectId: string, picture:
   // The start of a name is enough when only one picture starts that way (long Midjourney names).
   const starts = have.filter((f) => f.toLowerCase().startsWith(want.toLowerCase()));
   if (want && starts.length === 1) return { dir, name: starts[0] };
-  throw new Error(`No picture "${want}" in this song's Creation${starts.length > 1 ? " (several start that way)" : ""}.${have.length ? ` Pictures there: ${have.join(", ")}` : " Add one in Prepare → Creation first."}`);
+  throw new Error(`No picture "${want}" in this song's Creation${starts.length > 1 ? " (several start that way)" : ""}.${have.length ? ` Pictures there: ${have.join(", ")}` : " Add one in Clips → Creation first."}`);
 }
 
 export async function runDraftTest(ws: Workspace, projectId: string, picture: string, deps: DraftTestDeps): Promise<DraftTestResult> {

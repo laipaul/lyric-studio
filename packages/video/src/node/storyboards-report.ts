@@ -28,7 +28,7 @@ export async function writeAllStoryboards(ws: Workspace, log: (m: string) => voi
     out.push(r);
     const paths = songPathsById(ws, p.id);
     if (paths.legacy) {
-      r.skipped = "still in the old folders (Library -> Migrate first)";
+      r.skipped = "still in the old folders (Songs -> Migrate first)";
       continue;
     }
     const choices = storyboardChoices(ws, p.id);

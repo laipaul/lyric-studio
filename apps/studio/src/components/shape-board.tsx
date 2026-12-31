@@ -82,7 +82,7 @@ export function ShapeBoard({ projectId, tools, look, replan, onPlanned }: { proj
     };
   }, [projectId, slotKind]);
   // The music's energy (Performance script, 26 Nov 2026; music-cues.ts): a band under the song track once the song was
-  // listened to (Prepare → Production → Performance script), with its drops, builds and breakdowns. Display only.
+  // listened to (Clips → Production → Performance script), with its drops, builds and breakdowns. Display only.
   const [energy, setEnergy] = useState<{ blockMs: number; values: number[]; events: { type: string; at_ms: number }[] } | null>(null);
   useEffect(() => {
     let live = true;
@@ -267,7 +267,7 @@ export function ShapeBoard({ projectId, tools, look, replan, onPlanned }: { proj
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the recipe changed
   }, [replan]);
 
-  // The story order was saved in Prepare → Storyboard while this page was opening (the save takes a moment): plan again
+  // The story order was saved in Edit → Storyboard while this page was opening (the save takes a moment): plan again
   // with it, keeping the selection and the playhead (one clip order, shown the same in both places).
   const latest = useRef({ source, show });
   latest.current = { source, show };
@@ -884,7 +884,7 @@ export function ShapeBoard({ projectId, tools, look, replan, onPlanned }: { proj
               </li>
             );
           })}
-          {!titleCardList.some((c) => c.type === "tagline") ? <li className="text-muted-foreground text-[11px]">no tagline yet (Prepare → Song Details)</li> : null}
+          {!titleCardList.some((c) => c.type === "tagline") ? <li className="text-muted-foreground text-[11px]">no tagline yet (Song → Song Details)</li> : null}
         </ul>
       </div>
     ) : null;
@@ -1112,7 +1112,7 @@ export function ShapeBoard({ projectId, tools, look, replan, onPlanned }: { proj
             <button type="button" className="underline underline-offset-2" onClick={() => setPanel("shots")} data-open-clips>
               Shots
             </button>{" "}
-            onto a shot or a lyric line · Shape&apos;s tabs (Look, Part &amp; ending, Pace, Shots) change how the video is planned and looks; the clips, words and tempo are in Prepare, the platforms in Make.
+            onto a shot or a lyric line · Shape&apos;s tabs (Look, Part &amp; ending, Pace, Shots) change how the video is planned and looks; the clips are in Edit → Storyboard, the words and tempo in Song, the platforms in Make.
           </p>
         </AnalysisSection>
       </div>
@@ -1319,7 +1319,7 @@ export function ShapeBoard({ projectId, tools, look, replan, onPlanned }: { proj
             <p className="text-muted-foreground text-sm">Loading the plan…</p>
           ) : waitsForClips ? (
             <p className="text-muted-foreground rounded-xl border border-dashed p-4 text-sm" data-storyboard-needs-clips>
-              {platforms.find((p) => p.name === source?.platform)?.label ?? "This video"} needs clips: add them in Prepare → Storyboard. Without clips, only YouTube is made, as a lyrics-only video over the cover art.
+              {platforms.find((p) => p.name === source?.platform)?.label ?? "This video"} needs clips: add them in Edit → Storyboard. Without clips, only YouTube is made, as a lyrics-only video over the cover art.
             </p>
           ) : !choices.ready ? (
             <p className="text-muted-foreground rounded-xl border border-dashed p-4 text-sm" data-storyboard-why>
@@ -1455,7 +1455,7 @@ export function ShapeBoard({ projectId, tools, look, replan, onPlanned }: { proj
                     <div className="text-muted-foreground sticky left-2 inline-flex h-full max-w-xl items-center px-3 text-xs" data-no-shots>
                       {view.platform.name === "youtube" && choices?.platforms.some((p) => p.needsClips) ? (
                         <span data-lyrics-only-note>
-                          No clips: a lyrics-only video over {view.props.layout === "background" ? "the theme's background (add a cover in Prepare → Assets to show it)" : "your cover art"} for the whole song. Add clips in Prepare → Storyboard for Reels, TikTok and Shorts.
+                          No clips: a lyrics-only video over {view.props.layout === "background" ? "the theme's background (add a cover in Song → Assets to show it)" : "your cover art"} for the whole song. Add clips in Edit → Storyboard for Reels, TikTok and Shorts.
                         </span>
                       ) : view.platform.name === "youtube" ? (
                         <span>
@@ -1727,7 +1727,7 @@ function ShotBlock({
         {s.warnings.length ? <AlertTriangle className="size-3 text-amber-300" data-badge="warning" /> : null}
       </div>
       <div className="absolute inset-x-0 bottom-0 truncate bg-black/70 px-1 py-px leading-tight" data-shot-label>
-        {/* The same label as Prepare → Storyboard and Lyrics Sync (28 Nov 2026), never the shot's position. */}
+        {/* The same label as Edit → Storyboard and Lyrics Sync (28 Nov 2026), never the shot's position. */}
         {label ? `${label} · ` : ""}
         {s.clip}
         <br />
@@ -1798,7 +1798,7 @@ function ShotDetails({ shot: s, label, editable, menu, onUnanchor, onOmit, onRes
 }
 
 // The story order: every clip of the run (the song's own and the collections') in the order story
-// videos use them. The order itself is set in Prepare → Storyboard (11 Nov 2026: one place, collection clips
+// videos use them. The order itself is set in Edit → Storyboard (11 Nov 2026: one place, collection clips
 // included); here: drag a card onto a lyric line or a shot to put it there; click it to find it on the timeline.
 function StoryStrip({ clips, labels, busy, onOpen, onOmit, current }: { clips: StoryboardClip[]; labels: AssetLabels | undefined; busy: boolean; onOpen: (name: string) => void; onOmit: (name: string, omit: boolean) => void; current: string | null }) {
   const goToTab = useGoToTab();
@@ -1807,7 +1807,7 @@ function StoryStrip({ clips, labels, busy, onOpen, onOmit, current }: { clips: S
       <p className="text-muted-foreground mb-2 text-xs" data-story-strip-hint>
         The clips in your story order (every video follows it). Change the order in{" "}
         <button type="button" data-open-storyboard onClick={() => goToTab("clips")} className="text-foreground underline underline-offset-2">
-          Prepare → Storyboard
+          Edit → Storyboard
         </button>
         . Drag one onto a shot or a lyric line to put it there; click one to find it on the timeline.
       </p>
@@ -1969,7 +1969,7 @@ function CardEditor({ card, role, draft, setDraft, busy, onSave, onReset, onClos
         ) : null}
         {!lyric ? (
           <>
-            {/* 11 Nov 2026: the words are changed in one place, Prepare → Song Details (read-only here). */}
+            {/* 11 Nov 2026: the words are changed in one place, Song → Song Details (read-only here). */}
             <div className="flex items-center gap-2" data-card-text-readonly>
               <span className="w-20">Text</span>
               <span className="text-foreground min-w-0 flex-1 truncate" title={draft.text ?? card.text}>

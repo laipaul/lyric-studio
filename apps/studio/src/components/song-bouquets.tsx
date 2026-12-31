@@ -1,6 +1,6 @@
 "use client";
 
-// A song's bouquets on the website's love card (Prepare → Assets, 11 Dec 2026): the first is the song's signature
+// A song's bouquets on the website's love card (Song → Assets, 11 Dec 2026): the first is the song's signature
 // bouquet (the card opens with it, and the Reels can use the same one); the others stay first in the song's list.
 // Saved in song.json "bouquets"; Bouquets → Send to website puts them on the song's page.
 import { Plus, Star, X } from "lucide-react";

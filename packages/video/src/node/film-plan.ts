@@ -1,6 +1,6 @@
 // A Mini film plays shot by shot (23 Nov 2026, Step B; Paul: "the shots no longer match the lyrics", "maybe because
 // we don't have the full 38 shots it goes in circle and fills the gaps"). For a story song every card of the story
-// line (Prepare → Storyboard) is ONE shot of the video, in that order:
+// line (Edit → Storyboard) is ONE shot of the video, in that order:
 //   - a card on a lyric line (its shot's line in the shot list, else the line its clip is anchored on) starts when
 //     that line appears, cut on the beat at or just before it; cards without a line share the time of the card
 //     before them (before the first line: the intro) — the shot grid's rule (shot-grid.ts slotSpans);

@@ -1,6 +1,6 @@
 "use client";
 
-// Song style (22 Nov 2026, Paul's three levels): Prepare → Song Details → Song style, three clear choices. It only
+// Song style (22 Nov 2026, Paul's three levels): Song → Song Details → Song style, three clear choices. It only
 // decides which tools the song shows (song-style.ts); changing it never removes anything. useSongStyle: the other
 // tabs (Lyrics Sync, Creation) read it to show or hide their tools.
 import { ArrowRight, Clapperboard, Mic, Scissors, type LucideIcon } from "lucide-react";
@@ -38,20 +38,20 @@ export function useSongStyle(projectId: string): SongStyleView | null {
 export function SongStyleBadge({ style, className }: { style: SongStyle; className?: string }) {
   const Icon = SONG_STYLE_ICON[style];
   return (
-    <span data-song-style-badge={style} className={cn("flex shrink-0 items-center gap-1", className)} title={`Song style: ${SONG_STYLE_LABEL[style]} (Prepare → Song Details to change it)`}>
+    <span data-song-style-badge={style} className={cn("flex shrink-0 items-center gap-1", className)} title={`Song style: ${SONG_STYLE_LABEL[style]} (Song → Song Details to change it)`}>
       <Icon className="size-3 shrink-0" /> {SONG_STYLE_LABEL[style]}
     </span>
   );
 }
 
 // The song style in every stage's header (23 Nov 2026, Paul: "then how do I know where I am?"): "Mini film" etc.,
-// a click opens Prepare → Song Details, where it is set.
+// a click opens Song → Song Details, where it is set.
 export function SongStyleChip({ projectId, onOpen }: { projectId: string; onOpen: () => void }) {
   const view = useSongStyle(projectId);
   if (!view) return null;
   const what = view.style === "film" ? "every video plays the whole song, except the Spotify Canvas, which stays a short loop" : view.style === "singing" ? "singing takes on their lines" : "short videos start at the chorus";
   return (
-    <button type="button" onClick={onOpen} data-song-style-chip={view.style} className={cn("hover:bg-accent inline-flex items-center rounded px-1 align-middle", view.style === "film" ? "text-sky-300" : view.style === "singing" ? "text-violet-300" : "")} title={`Song style: ${SONG_STYLE_LABEL[view.style]}: ${what}. Click to change it (Prepare → Song Details).`}>
+    <button type="button" onClick={onOpen} data-song-style-chip={view.style} className={cn("hover:bg-accent inline-flex items-center rounded px-1 align-middle", view.style === "film" ? "text-sky-300" : view.style === "singing" ? "text-violet-300" : "")} title={`Song style: ${SONG_STYLE_LABEL[view.style]}: ${what}. Click to change it (Song → Song Details).`}>
       <SongStyleBadge style={view.style} />
       {view.style === "film" ? <span className="text-muted-foreground ml-1">· whole song</span> : null}
     </button>

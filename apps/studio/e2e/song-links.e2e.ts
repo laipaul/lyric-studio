@@ -1,4 +1,4 @@
-// Browser test (needs a studio build, FFmpeg and Playwright, as videos-post.e2e.ts): Prepare → Song Details → Links.
+// Browser test (needs a studio build, FFmpeg and Playwright, as videos-post.e2e.ts): Song → Song Details → Links.
 // Bug fix 11 Nov 2026: an Apple Music link added after a Spotify link never replaces it. The service is recognised from the
 // address, rows show the link with ✎ to edit that row only, a removed link comes back with Undo (no browser confirm).
 import { execFileSync, spawn } from "node:child_process";

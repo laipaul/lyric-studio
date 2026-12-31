@@ -180,7 +180,7 @@ async function main() {
     await page.waitForSelector("[data-tagline-look]");
     await page.click("[data-tagline-look]");
     await page.waitForSelector("[data-title-cards] [data-card-editor='tagline']", { timeout: 180_000 }).catch(async () => { await page.screenshot({ path: process.env.TB_SHOT ?? path.join(root, "textboard-look.png") }); throw new Error("no tagline editor in Look"); });
-    check((await page.getAttribute("[data-shape-tab=settings]", "aria-selected")) === "true" && (await page.getAttribute("[data-settings-toggle=look]", "aria-expanded")) === "true", "Credits look... opens Shape -> Settings -> Look with the tagline's editor");
+    check((await page.getAttribute("[data-shape-tab=settings]", "aria-pressed")) === "true" && (await page.getAttribute("[data-settings-toggle=look]", "aria-expanded")) === "true", "Credits look... opens Shape -> Settings -> Look with the tagline's editor");
     check((await page.$eval("[data-look-advanced]", (e: Element) => (e as HTMLDetailsElement).open)) === true, "…under Advanced, unfolded");
     await page.fill("[data-title-cards] [data-card-colour]", "#336699");
     await page.fill("[data-title-cards] [data-card-opacity]", "0.6");
@@ -225,7 +225,7 @@ async function main() {
     await page.waitForSelector("[data-title-card-row='title'][data-open='0']");
     await page.click("[data-textboard-titles] [data-text-card='title']");
     await page.waitForSelector("[data-title-card-row='title'][data-open='1'] [data-card-editor='title']");
-    check((await page.getAttribute("[data-shape-tab=settings]", "aria-selected")) === "true", "the title's T bar on the timeline opens it in Look too");
+    check((await page.getAttribute("[data-shape-tab=settings]", "aria-pressed")) === "true", "the title's T bar on the timeline opens it in Look too");
     // Canva-like editing, A + B (12 Nov 2026): the floating toolbar above the video, size as a number (− / +, typed,
     // up to twice the title's usual size), shown in the viewer at once, saved as changed; Esc closes it.
     await page.waitForSelector("[data-card-toolbar='title']");

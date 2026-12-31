@@ -1,6 +1,6 @@
 "use client";
 
-import { FolderOpen, ChevronRight, Clapperboard, Eye, Globe, Image as ImageIcon, Info, Send, SlidersHorizontal, SwatchBook, Type, Film, Loader2, type LucideIcon } from "lucide-react";
+import { FolderOpen, ChevronRight, Clapperboard, Eye, Globe, Image as ImageIcon, Info, Scissors, Send, SlidersHorizontal, SwatchBook, Type, Film, Loader2, type LucideIcon } from "lucide-react";
 import { createContext, useContext, useEffect, useState } from "react";
 
 import type { TodoItem } from "@lyric/video/song-stages";
@@ -13,26 +13,25 @@ import { chooseReviewPlatform, OPEN_TAB_COOKIE, OPEN_TAB_MAX_AGE } from "@/lib/o
 import { cn } from "@/lib/utils";
 import { openTasks, useRunningTakes } from "@/lib/tasks-state";
 
-// The four stages of a song (Prepare -> Shape -> Make -> Review) over the existing tabs: a stage
-// shows only its own tabs; the Prepare stage lists what still needs the user's ears or eyes.
-// N1 (9 Nov 2026): every setting lives in the stage where it is looked for; the rail holds the four stages only
-// (numbered) and each stage's sections are tabs inside it. Prepare = what the user provides (files, lyrics and
-// timing with the tempo, the song's details and card texts, clips and collections); Shape = how the video is
-// planned and looks; Make = what gets produced.
+// The five stages of a song (31 Dec 2026, Paul: "reorganize lyrics studio to fit that goal of creating the best video
+// clips for my songs"; before: Prepare, Shape, Make, Review, Publish). They are places, never obligatory steps: any stage
+// opens at any time. Song = what the user provides (files, words, timing; its to-do list); Clips = where the clips are
+// made (Creation), the first thing a song opens on; Edit = the clips in order, the shot plan and the videos of each
+// platform; Review; Publish = the song's page on the website. Only the grouping changed: every tab keeps its id, so
+// every old ?tab= / ?panel= / ?part= link opens the same screen (?tab=storyboard still means Shape; ids "clips" =
+// Storyboard, "production" = Creation).
 export const STAGES = [
-  { id: "prepare", name: "Prepare", tabs: ["assets", "lyrics", "details", "clips", "production"] },
-  { id: "shape", name: "Shape", tabs: ["shape"] },
-  { id: "make", name: "Make", tabs: ["generate"] },
+  { id: "song", name: "Song", tabs: ["assets", "lyrics", "details"] },
+  { id: "clips", name: "Clips", tabs: ["production"] },
+  { id: "edit", name: "Edit", tabs: ["clips", "shape", "generate"] },
   { id: "review", name: "Review", tabs: ["videos", "post"] },
-  { id: "publish", name: "Publish", tabs: ["publish"] }, // 8 Dec 2026: the song's page on the artist's website
+  { id: "publish", name: "Publish", tabs: ["publish"] },
 ] as const;
 export type StageId = (typeof STAGES)[number]["id"];
 export type StageStatus = { text: string; tone: "done" | "todo" | "blocked" | "muted" | "busy" };
 
-// Prepare (11 Nov 2026): Assets · Lyrics Sync · Song Details · Storyboard; Creation (id "production"; 21 Nov 2026, first called Pictures: the creation space for pictures, videos and Animate, then the optional story tools). The ids stay ("assets", "lyrics", "details", "clips")
-// so every old link opens the right tab; ?tab=storyboard still means Shape (links from before 31 Oct).
 const TAB_LABEL: Record<string, string> = { assets: "Assets", lyrics: "Lyrics Sync", details: "Song Details", clips: "Storyboard", production: "Creation", shape: "Shape", generate: "Make", videos: "Videos", post: "Post", publish: "Website" };
-const stageOf = (tab: string): StageId => STAGES.find((s) => (s.tabs as readonly string[]).includes(tab))?.id ?? "prepare";
+const stageOf = (tab: string): StageId => STAGES.find((s) => (s.tabs as readonly string[]).includes(tab))?.id ?? "song";
 const TONE: Record<StageStatus["tone"], string> = {
   done: "text-emerald-300",
   todo: "text-amber-200",
@@ -108,8 +107,9 @@ const ShapeStatusCtx = createContext<(s: StageStatus | null) => void>(() => {});
 export const useSetShapeStatus = () => useContext(ShapeStatusCtx);
 
 // The last tab of each stage, remembered in this browser (N1 polish): a stage opens on it, else on its first tab.
-const LAST_TAB_KEY = (stage: StageId) => `lyric-studio:last-tab:${stage}`;
-function lastTab(stage: StageId): string | null {
+// "shape" and "make" keep which Shape panel and which Make part were open (inside the Edit stage).
+const LAST_TAB_KEY = (stage: StageId | "shape" | "make") => `lyric-studio:last-tab:${stage}`;
+function lastTab(stage: Parameters<typeof LAST_TAB_KEY>[0]): string | null {
   try {
     return window.localStorage.getItem(LAST_TAB_KEY(stage));
   } catch {
@@ -127,7 +127,7 @@ function rememberSongTab(projectId: string | undefined, tab: string) {
     // not remembered
   }
 }
-function rememberTab(stage: StageId, tab: string) {
+function rememberTab(stage: Parameters<typeof LAST_TAB_KEY>[0], tab: string) {
   try {
     window.localStorage.setItem(LAST_TAB_KEY(stage), tab);
   } catch {
@@ -136,7 +136,7 @@ function rememberTab(stage: StageId, tab: string) {
 }
 
 // The feature icons (lib/feature-icons.tsx): one icon per step, the same everywhere.
-const STAGE_ICON = { prepare: FEATURE.prepare.icon, shape: FEATURE.shape.icon, make: FEATURE.make.icon, review: FEATURE.review.icon, publish: Globe } as const;
+const STAGE_ICON = { song: FEATURE.song.icon, clips: FEATURE.make.icon, edit: Scissors, review: FEATURE.review.icon, publish: Globe } as const;
 // One distinct icon per tab (N1 polish): Assets, Lyrics Sync, Song Details and Storyboard each their own.
 const TAB_ICON: Record<string, { icon: LucideIcon; colour: string }> = {
   assets: { icon: FolderOpen, colour: "" },
@@ -144,18 +144,19 @@ const TAB_ICON: Record<string, { icon: LucideIcon; colour: string }> = {
   details: { icon: Info, colour: "" },
   clips: { icon: Film, colour: FEATURE.clips.colour },
   production: { icon: ImageIcon, colour: "" },
+  shape: { icon: FEATURE.shape.icon, colour: "" },
   videos: { icon: Eye, colour: "" },
   post: { icon: Send, colour: "" },
   publish: { icon: Globe, colour: "" },
 };
-// The selected stage and tab, the same in all four stages (10 Nov 2026): the app's pink accent (as on the play button),
+// The selected stage and tab, the same in every stage (10 Nov 2026): the app's pink accent (as on the play button),
 // never green or yellow (those mean ready / needs attention). Tabs: a pink underline and bold text; the others grey.
 // Contrast on the dark theme: pink on the page 9.7:1, on the rail's pink tint 7.3:1; dimmed stage labels 4.9:1.
 const TAB_LIST = "border-border flex h-9 w-fit items-stretch gap-1 border-b";
 const TAB = "-mb-px inline-flex items-center gap-1.5 border-b-2 px-3 text-sm whitespace-nowrap transition-colors";
 const TAB_ON = "border-brand text-foreground font-semibold";
 const TAB_OFF = "text-muted-foreground hover:text-foreground border-transparent font-medium";
-// shadcn's TabsTrigger (Prepare, Review) brought to the same look: no pill, no shadow, the underline instead.
+// shadcn's TabsTrigger (Song, Review) brought to the same look: no pill, no shadow, the underline instead.
 const TRIGGER = cn(
   TAB,
   "h-auto flex-none rounded-none border-0 border-b-2 border-transparent bg-transparent py-0 shadow-none",
@@ -165,13 +166,12 @@ const TRIGGER = cn(
 );
 
 // The stages whose settings are saved as they change: said once, in the stage line (not in every panel).
-const SAVED_AT_ONCE: readonly StageId[] = ["prepare", "shape", "make"];
+const SAVED_AT_ONCE: readonly StageId[] = ["song", "clips", "edit"];
 const DOT: Record<StageStatus["tone"], string> = { done: "bg-emerald-400", todo: "bg-amber-300", blocked: "bg-red-400", muted: "bg-transparent", busy: "bg-brand animate-pulse" };
 
-// The song page as a Canva-style workspace: a narrow icon rail on the left with the four stages (a dot
-// for each stage's status; the status in words as its tooltip and at the top of the work area) and, under
-// Shape when it is open, the Shape menus; the work area fills the rest. A stage with several tabs shows
-// them at the top of its work area; Prepare lists what still needs the user's ears or eyes.
+// The song page as a Canva-style workspace: a narrow icon rail on the left with the five stages (a dot
+// for each stage's status; the status in words as its tooltip and at the top of the work area); the work area fills
+// the rest. A stage's tabs are at the top of its work area; Song lists what still needs the user's ears or eyes.
 export function SongStages({
   initialTab,
   initialPanel,
@@ -223,10 +223,10 @@ export function SongStages({
   const [shapeStatus, setShapeStatus] = useState<StageStatus | null>(null);
   const stage = stageOf(tab);
   const current = STAGES.find((s) => s.id === stage)!;
-  // Remember the tab chosen in each stage (Shape: its tab; Make: its part).
+  // Remember the tab chosen in each stage (Shape also its panel, Make its part).
   const setTab = (t: string) => {
     setTabState(t);
-    if (stageOf(t) !== "shape" && stageOf(t) !== "make") rememberTab(stageOf(t), t);
+    rememberTab(stageOf(t), t);
   };
   const setPart = (p: MakePart) => {
     setPartState(p);
@@ -272,7 +272,8 @@ export function SongStages({
     setTabState("shape");
     setPanel("look");
   };
-  const status = stage === "shape" && shapeStatus ? shapeStatus : statuses[stage];
+  const status = tab === "shape" ? (shapeStatus ?? { text: "Optional: clip order, anchors, look", tone: "muted" }) : statuses[stage];
+  const todoHere = stage === "song" ? todo : tab === "clips" ? todo.filter((t) => t.tab === "clips") : [];
   return (
     <GoToTab.Provider value={setTab}>
       <ShapePanel.Provider value={{ panel, setPanel, tab: shapeTab, collapsed, setCollapsed, focus }}>
@@ -293,7 +294,7 @@ export function SongStages({
                     type="button"
                     data-stage={s.id}
                     aria-current={stage === s.id ? "step" : undefined}
-                    title={`${i + 1}. ${s.name}: ${(s.id === "shape" && shapeStatus ? shapeStatus : statuses[s.id]).text}`}
+                    title={`${i + 1}. ${s.name}: ${statuses[s.id].text}`}
                     onClick={() => openStage(s)}
                     className={cn(
                       "relative flex flex-col items-center gap-1 rounded-lg px-1 py-2 text-[11px] leading-tight",
@@ -315,27 +316,53 @@ export function SongStages({
             })}
           </nav>
 
-          <div className={cn("flex min-w-0 flex-1 flex-col gap-4 px-4 py-3", stage !== "shape" && "max-w-7xl", themeMode && "ring-brand rounded-lg ring-2 ring-inset")} data-work-area data-theme-mode={themeMode ? themeMode.name : undefined}>
+          <div className={cn("flex min-w-0 flex-1 flex-col gap-4 px-4 py-3", tab !== "shape" && "max-w-7xl", themeMode && "ring-brand rounded-lg ring-2 ring-inset")} data-work-area data-theme-mode={themeMode ? themeMode.name : undefined}>
             {/* The same header on every stage (N1 polish): the stage's tabs (one always selected, each with its own icon) and,
                 on the same row, "<Stage> · <status>" and once per stage that every change is saved at once. */}
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2" data-stage-header>
-            {stage === "shape" ? (
-              <div role="tablist" aria-label="Shape" data-shape-tabs className={TAB_LIST}>
-                {SHAPE_PANELS.map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    role="tab"
-                    data-shape-tab={m.id}
-                    aria-selected={shapeTab === m.id}
-                    onClick={() => setPanel(m.id)}
-                    className={cn(TAB, shapeTab === m.id ? TAB_ON : TAB_OFF)}
-                  >
-                    <m.icon aria-hidden className={cn("size-3.5", m.colour)} />
-                    {m.label}
-                  </button>
-                ))}
-              </div>
+            {stage === "edit" ? (
+              // Edit: the clips in order, the shot plan, the videos of each platform, another look to compare.
+              <>
+                <div role="tablist" aria-label="Edit" data-edit-tabs className={TAB_LIST}>
+                  {(["clips", "shape"] as const).map((t) => {
+                    const { icon: Icon, colour } = TAB_ICON[t];
+                    return (
+                      <button key={t} type="button" role="tab" data-stage-tab={t} aria-selected={tab === t} onClick={() => setTab(t)} className={cn(TAB, tab === t ? TAB_ON : TAB_OFF)}>
+                        <Icon aria-hidden className={cn("size-3.5", colour)} />
+                        {TAB_LABEL[t]}
+                        {counts[t] ? <span className="text-muted-foreground tabular-nums">{counts[t]}</span> : null}
+                      </button>
+                    );
+                  })}
+                  {MAKE_PARTS.map((m) => {
+                    const on = tab === "generate" && part === m.id;
+                    return (
+                      <button key={m.id} type="button" role="tab" data-make-tab={m.id} aria-selected={on} onClick={() => (setTab("generate"), setPart(m.id))} className={cn(TAB, on ? TAB_ON : TAB_OFF)}>
+                        <m.icon aria-hidden className="size-3.5" />
+                        {m.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                {tab === "shape" ? (
+                  // Shape's two panels, a small switch beside the tabs (never a second row of tabs).
+                  <div role="group" aria-label="Shape panel" data-shape-tabs className="bg-muted/40 flex items-center gap-0.5 rounded-md border p-0.5">
+                    {SHAPE_PANELS.map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        data-shape-tab={m.id}
+                        aria-pressed={shapeTab === m.id}
+                        onClick={() => setPanel(m.id)}
+                        className={cn("inline-flex items-center gap-1.5 rounded px-2 py-1 text-xs", shapeTab === m.id ? "bg-accent text-foreground font-medium" : "text-muted-foreground hover:text-foreground")}
+                      >
+                        <m.icon aria-hidden className={cn("size-3.5", m.colour)} />
+                        {m.label}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+              </>
             ) : stage === "review" ? (
               // Review: one tab per platform with videos (count = the ones not discarded), then Post.
               <div role="tablist" aria-label="Review" data-review-tabs className={TAB_LIST}>
@@ -354,15 +381,6 @@ export function SongStages({
                   Post
                   {counts.post ? <span className="text-muted-foreground tabular-nums">{counts.post}</span> : null}
                 </button>
-              </div>
-            ) : stage === "make" ? (
-              <div role="tablist" aria-label="Make" data-make-tabs className={TAB_LIST}>
-                {MAKE_PARTS.map((m) => (
-                  <button key={m.id} type="button" role="tab" data-make-tab={m.id} aria-selected={part === m.id} onClick={() => setPart(m.id)} className={cn(TAB, part === m.id ? TAB_ON : TAB_OFF)}>
-                    <m.icon aria-hidden className="size-3.5" />
-                    {m.label}
-                  </button>
-                ))}
               </div>
             ) : (
               <TabsList className={cn(TAB_LIST, "bg-transparent rounded-none p-0 justify-start")}>
@@ -393,7 +411,7 @@ export function SongStages({
                 {SAVED_AT_ONCE.includes(stage) ? <span data-saved-at-once>Every change is saved for this song at once.</span> : null}
               </p>
             </div>
-            {/* A banner only when something needs the user's attention: the theme being edited, Prepare's to-do list. */}
+            {/* A banner only when something needs the user's attention: the theme being edited, the song's to-do list (Song; Storyboard: its own item). */}
             {themeMode ? (
               <div data-theme-banner className="border-brand/50 bg-brand/15 sticky top-0 z-30 -mx-1 flex flex-wrap items-center gap-3 rounded-md border px-3 py-2 text-sm backdrop-blur">
                 <FeatureIcon feature="theme" />
@@ -407,9 +425,9 @@ export function SongStages({
                 </button>
               </div>
             ) : null}
-            {stage === "prepare" && todo.length ? (
+            {todoHere.length ? (
               <ul className="flex flex-col gap-2 rounded-xl border border-amber-400/25 bg-amber-400/5 p-3" data-todo>
-                {todo.map((t) => (
+                {todoHere.map((t) => (
                   <li key={t.id} data-todo-item={t.id} className="flex flex-wrap items-center justify-between gap-3 text-sm">
                     <span className={cn(t.blocking ? "text-red-200" : "")}>{t.text}</span>
                     <Button size="sm" variant="outline" onClick={() => setTab(t.tab)}>

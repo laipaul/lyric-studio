@@ -6,23 +6,22 @@ const TABS = ["assets", "lyrics", "details", "clips", "production", "shape", "ge
 
 describe("chooseOpeningTab", () => {
   it("?tab= wins over everything", () => {
-    expect(chooseOpeningTab({ asked: "lyrics", remembered: "post", tabs: TABS, keptVideos: 3, todoTab: "assets" })).toBe("lyrics");
+    expect(chooseOpeningTab({ asked: "lyrics", remembered: "post", tabs: TABS, blockingTab: "assets" })).toBe("lyrics");
   });
   it("an unknown ?tab= falls back to the remembered tab", () => {
-    expect(chooseOpeningTab({ asked: "nope", remembered: "shape", tabs: TABS, keptVideos: 0 })).toBe("shape");
+    expect(chooseOpeningTab({ asked: "nope", remembered: "shape", tabs: TABS })).toBe("shape");
   });
   it("opens on the tab last used for this song", () => {
-    expect(chooseOpeningTab({ remembered: "details", tabs: TABS, keptVideos: 2, todoTab: "assets" })).toBe("details");
+    expect(chooseOpeningTab({ remembered: "details", tabs: TABS, blockingTab: "assets" })).toBe("details");
   });
   it("ignores a remembered tab that does not exist", () => {
-    expect(chooseOpeningTab({ remembered: "gone", tabs: TABS, keptVideos: 0, todoTab: "lyrics" })).toBe("lyrics");
+    expect(chooseOpeningTab({ remembered: "gone", tabs: TABS, blockingTab: "lyrics" })).toBe("lyrics");
   });
-  it("first visit: Review only with a kept video", () => {
-    expect(chooseOpeningTab({ tabs: TABS, keptVideos: 1, todoTab: "assets" })).toBe("videos");
-    expect(chooseOpeningTab({ tabs: TABS, keptVideos: 0, todoTab: "assets" })).toBe("assets");
+  it("first visit: Clips", () => {
+    expect(chooseOpeningTab({ tabs: TABS })).toBe("production");
   });
-  it("first visit, nothing kept and nothing to do: Make", () => {
-    expect(chooseOpeningTab({ tabs: TABS, keptVideos: 0 })).toBe("generate");
+  it("first visit, the lyrics are missing: where to add them", () => {
+    expect(chooseOpeningTab({ tabs: TABS, blockingTab: "assets" })).toBe("assets");
   });
 });
 

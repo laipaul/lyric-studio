@@ -67,7 +67,7 @@ const HELP =
   'perPlatform: values for one platform only, e.g. { "youtube": { "verseEffect": "cinematic-fade" }, "reels": { "verseEffect": "glide" } } ' +
   "(verseEffect, hookEffect, verseFont, hookFont, accentColour, section); a song's song.json can still override them. " +
   'tags: hashtags added to every song of this artist, e.g. ["lifelyrics", "lifelyricsstudio"] (without it: the artist\'s name); ' +
-  'tagStarters: the genre / mood tags offered as suggestions on every song, e.g. ["emotionalpop", "cinematicpop"] (Prepare → Song Details → Tags).';
+  'tagStarters: the genre / mood tags offered as suggestions on every song, e.g. ["emotionalpop", "cinematicpop"] (Song → Song Details → Tags).';
 
 export function brandDir(workspaceDir: string): string {
   return path.join(workspaceDir, "brand");

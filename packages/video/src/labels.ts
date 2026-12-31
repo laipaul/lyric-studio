@@ -1,6 +1,6 @@
 // One label per asset, the same on every screen (Paul, 28 Nov 2026: "the cards keep their number while the singing
 // cards have a different sequence", "call them S1, S2 etc"):
-//   B-roll / story clips: the number of their card in Prepare → Storyboard (1, 2, 3… in story order). A clip picked
+//   B-roll / story clips: the number of their card in Edit → Storyboard (1, 2, 3… in story order). A clip picked
 //     from a collection has its own card; a clip the app picks from a collection card gets that card's number.
 //     A planned slot (no picture yet) has its number too.
 //   Singing clips: S1, S2, S3… in song order (the singing anchors of song.json, those with "sync", by their first line).

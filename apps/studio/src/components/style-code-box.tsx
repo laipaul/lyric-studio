@@ -1,6 +1,6 @@
 "use client";
 
-// Prepare → Creation: the song's Style code (2 Dec 2026). The Midjourney --sref code or mood board code (with any --sw
+// Clips → Creation: the song's Style code (2 Dec 2026). The Midjourney --sref code or mood board code (with any --sw
 // or --style raw) that goes at the end of every picture prompt of this song, so all its pictures share one look. Saved
 // in song.json when the box is left; Copy puts it on the clipboard. The app never calls Midjourney.
 import { useCallback, useEffect, useState } from "react";

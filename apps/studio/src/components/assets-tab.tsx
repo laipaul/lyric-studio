@@ -48,14 +48,14 @@ function replaceWarning(kind: AssetKind, current: string, next: string): string 
 // Remove moves a clip to clips\_removed\, nothing is deleted), shown in the song's clip order: drag to
 // reorder (clips.json, the one sequence Shape and Make use; new clips go at the end). Files put into the folder by hand that
 // the app cannot place are asked about once: "What is this file?".
-// N1: one part per Prepare tab. "clips" = Prepare → Storyboard (the song's own clips and photos, their story order,
-// notes, Use / Omit, removed clips). Each part lists only its own replaced files. The tagline and links are in Prepare → Song Details.
-// Prepare (11 Nov 2026): "files" = Prepare → Assets, every file the user provides (Song, Vocal stem and Lyrics together,
+// N1: one part per Prepare tab. "clips" = Edit → Storyboard (the song's own clips and photos, their story order,
+// notes, Use / Omit, removed clips). Each part lists only its own replaced files. The tagline and links are in Song → Song Details.
+// Prepare (11 Nov 2026): "files" = Song → Assets, every file the user provides (Song, Vocal stem and Lyrics together,
 // ready for the 2c slots; then Hints (tapped times), backing vocals and the cover), the files to place and the one
 // Replaced files list (every kind, hints too).
 export type AssetsPart = "files" | "clips";
 const PART_KINDS: Record<Exclude<AssetsPart, "clips">, readonly string[]> = { files: ["song", "vocals", "lyrics", "hints", "backingVocals", "cover", "singleCover", "canvas", "reels"] };
-// story: the story line (Prepare → Storyboard, 11 Nov 2026): the song's own clips, clips picked from a shared
+// story: the story line (Edit → Storyboard, 11 Nov 2026): the song's own clips, clips picked from a shared
 // collection and "the app picks" cards, in order (story-line.ts).
 type CastTag = { id: string; name: string; kind: "character" | "scene"; removed: boolean };
 type AssetsData = SongAssets & { story: StoryItem[]; castTags?: CastTag[]; labels?: AssetLabels; singerCards?: SingerCard[] };
@@ -182,7 +182,7 @@ export function AssetsTab({ projectId, part = "files" }: { projectId: string; pa
     }
   }
 
-  // Prepare → Assets → Instagram Reels: copied into the song's reels\ (stored only).
+  // Song → Assets → Instagram Reels: copied into the song's reels\ (stored only).
   async function addReels(files: FileList | null, input?: HTMLInputElement) {
     const list = [...(files ?? [])];
     if (input) input.value = "";
@@ -441,7 +441,7 @@ export function AssetsTab({ projectId, part = "files" }: { projectId: string; pa
   if (!data.folder) {
     return (
       <p className="rounded-md border border-amber-400/30 bg-amber-400/10 p-3 text-sm text-amber-200">
-        This song still uses the old folders. Use “Migrate” on the Library page (or pnpm songs:migrate --apply) to give it its own folder; then its files show here.
+        This song still uses the old folders. Use “Migrate” on the Songs page (or pnpm songs:migrate --apply) to give it its own folder; then its files show here.
       </p>
     );
   }
@@ -1087,7 +1087,7 @@ export function AssetsTab({ projectId, part = "files" }: { projectId: string; pa
   );
 }
 
-// A clip's story note (Prepare → Clips, 9 Nov 2026): the clip's role in the story line, for the user only (the app never
+// A clip's story note (Edit → Storyboard, 9 Nov 2026): the clip's role in the story line, for the user only (the app never
 // reads it; it is not shown in Shape). One line ending in "…" when longer; a click opens a small box on the card that
 // saves as you type (no Save button); clicking outside or Esc closes it again; clearing the text deletes the note.
 function ClipNoteField({ projectId, clip, note, editing, onEditing, onSaved }: { projectId: string; clip: string; note: string | null; editing: boolean; onEditing: (on: boolean) => void; onSaved: (note: string | null) => void }) {
@@ -1208,7 +1208,7 @@ function CardMenu({ id, details, action, disabled }: { id: string; details: stri
   );
 }
 
-// Prepare → Storyboard → Story idea (11 Nov 2026): one sentence for the whole video, saved per song (with the notes,
+// Edit → Storyboard → Story idea (11 Nov 2026): one sentence for the whole video, saved per song (with the notes,
 // .studio\\clip-notes.json). For the user only: the app never reads it to plan. Saved as typed (after a pause) and on leaving.
 function StoryIdeaField({ projectId, idea }: { projectId: string; idea: string | null }) {
   const [text, setText] = useState(idea ?? "");

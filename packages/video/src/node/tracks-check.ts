@@ -49,7 +49,7 @@ export async function tracksCheck(ws: Workspace, log: (m: string) => void = () =
     out.push(r);
     const paths = songPathsById(ws, p.id);
     if (paths.legacy) {
-      r.skipped = "still in the old folders (Library → Migrate first)";
+      r.skipped = "still in the old folders (Songs → Migrate first)";
       continue;
     }
     if (!paths.audio || !existsSync(paths.audio)) {

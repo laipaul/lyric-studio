@@ -1,4 +1,4 @@
-// Browser test of G2 Prepare → Creation (needs a studio build, FFmpeg and Playwright; the services are stand-ins:
+// Browser test of G2 Clips → Creation (needs a studio build, FFmpeg and Playwright; the services are stand-ins:
 // LYRIC_GENERATE_STUB, nothing is sent anywhere):
 //   npx tsx apps/studio/e2e/pictures.e2e.ts
 // The Creation tab; pictures and a Midjourney video dropped together, each with its source label; Paul's defaults (model,
@@ -73,7 +73,7 @@ async function main() {
     await page.goto(`${base}/songs/${id}?tab=production`);
     await page.waitForSelector("[data-pictures-drop]");
     const tabs = await page.$$eval("[data-stage-header] [role=tab]", (e: Element[]) => e.map((x) => (x.textContent ?? "").trim()));
-    check(tabs.includes("Creation"), `Prepare has a Creation tab (${tabs.join(", ")})`);
+    check(tabs.includes("Creation"), `Clips has a Creation tab (${tabs.join(", ")})`);
 
     await page.setInputFiles("[data-pictures-input]", [picA, picB, mjVideo]);
     await page.waitForSelector(`[data-picture='${path.basename(mjVideo)}']`);

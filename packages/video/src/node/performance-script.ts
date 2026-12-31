@@ -80,7 +80,7 @@ async function scopeSegments(ws: Workspace, projectId: string, scope: ScriptScop
   }
   const view = await singingView(ws, projectId);
   const slots = view.matches.some((m) => m.accepted) ? view.matches.filter((m) => m.accepted) : view.matches;
-  if (!slots.length) throw new Error("This song has no singing slots yet (Prepare → Storyboard → singing): choose Whole song.");
+  if (!slots.length) throw new Error("This song has no singing slots yet (Edit → Storyboard → singing): choose Whole song.");
   return all.filter((s) => s.kind === "line" && slots.some((m) => s.number! >= m.slot.lines[0] && s.number! <= m.slot.lines[1]));
 }
 

@@ -443,7 +443,7 @@ export function ReleaseDetail({ name, kind }: { name: string; kind?: "playlist" 
             </p>
           ) : null}
           <Details view={view} url={url} playlist={pl} onSaved={load} onError={setError} onSend={openSend} />
-          {view.missingSongs.length ? <p className="text-xs text-amber-200">{view.missingSongs.length} song(s) of this release are no longer in the Library: remove them with “Songs”.</p> : null}
+          {view.missingSongs.length ? <p className="text-xs text-amber-200">{view.missingSongs.length} song(s) of this release are no longer in Songs: remove them with “Songs”.</p> : null}
 
           {view.rows.length ? (
             <div className="overflow-x-auto rounded-xl border">

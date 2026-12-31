@@ -70,7 +70,8 @@ async function main() {
     const browser = await playwright.chromium.launch();
     const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
     await page.goto(base);
-    await page.click("header a:has-text('Releases')");
+    await page.click("[data-menu='Website']");
+    await page.click("[data-menu-tile='Compilations']");
     await page.waitForSelector("[data-new-release]");
     check(!!(await page.$("[data-releases-grid] > li:first-child [data-new-release]")), "New release is the first tile (no button at the top)");
 

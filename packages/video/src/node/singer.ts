@@ -1131,7 +1131,7 @@ async function dryVocalView(ws: Workspace, projectId: string, env: NodeJS.Proces
 // stem made now, on this PC, so the next takes can use them at once. Starts them and returns; each is kept per stem.
 export async function prepareDryVocal(ws: Workspace, projectId: string, o: { lead?: boolean } = {}, env: NodeJS.ProcessEnv = process.env): Promise<{ started: DryKind[] }> {
   const voice = await voiceFor(ws, projectId);
-  if (voice.kind !== "stem") throw new Error("The dry vocal is made from your vocal stem: add it in Prepare → Assets first.");
+  if (voice.kind !== "stem") throw new Error("The dry vocal is made from your vocal stem: add it in Song → Assets first.");
   if (!dryVocalInstalled(env)) throw new Error("The de-reverb is not installed yet: run  pnpm audio:setup --dereverb  once, then try again.");
   const root = path.dirname(songFolder(ws, projectId).dir);
   const kinds: DryKind[] = o.lead ? ["dry", "lead"] : ["dry"];

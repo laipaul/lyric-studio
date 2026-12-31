@@ -42,7 +42,7 @@ export type ClipAsset = {
   durationMs: number; // 0 for photos
   duplicateOf: string | null; // another clip of this song with the same content
   hash: string; // the content's fingerprint (story notes are keyed by it)
-  note?: string | null; // the user's story note on this clip (Prepare → Clips; clip-notes.ts): shown, never used by the app
+  note?: string | null; // the user's story note on this clip (Edit → Storyboard; clip-notes.ts): shown, never used by the app
   omit?: boolean; // a song's clip set to Omit (clips.json): keeps its place in the order, Make does not use it
   role?: ClipRole; // story: a story moment; singing: a singing take (plays on its Lyrics Sync lines); lineOnly: a Creation take only for a line / hidden moment (clip-roles.ts)
   label?: string | null; // the user's short name for the clip (clips.json "label"), shown instead of the file name
@@ -71,7 +71,7 @@ export type SongAssets = {
   singing: SingingLine[]; // the Lyrics Sync lines singing takes sit on now (song.json anchors with sync, for clips that are here)
   removed: string[]; // in clips\_removed\
   usable: { vertical: number; horizontal: number }; // for 9:16 and 16:9 platforms
-  storyIdea?: string | null; // Prepare → Storyboard's one sentence for the whole video (clip-notes.ts): for the user only
+  storyIdea?: string | null; // Edit → Storyboard's one sentence for the whole video (clip-notes.ts): for the user only
 };
 
 const rel = (ws: Workspace, file: string) => path.relative(ws.dir, file).split(path.sep).join("/");
@@ -133,13 +133,13 @@ export async function songAssets(ws: Workspace, projectId: string, options: { ch
   for (const c of listed.clips) c.role = roles.get(c.name) ?? "story";
   const here = new Set(listed.clips.map((c) => c.name.toLowerCase()));
   out.singing = songSingingLines(paths.recipe).filter((a) => here.has(a.clip.toLowerCase()) && !isOmitted(edits, a.clip)).map(({ line, through, clip }) => ({ line, through, clip })).sort((a, b) => a.line - b.line);
-  // The user's story notes (Prepare → Clips): only shown there, never read by the planner or Make.
+  // The user's story notes (Edit → Storyboard): only shown there, never read by the planner or Make.
   const notes = notesForClips(readClipNotes(paths.root), listed.clips);
   for (const c of listed.clips) c.note = notes.get(c.name) ?? null;
   return { ...out, ...listed, storyIdea: readStoryIdea(paths.root) };
 }
 
-// Prepare → Clips: a clip's story note saved (empty text deletes it). Keyed by the clip's content (clip-notes.ts).
+// Edit → Storyboard: a clip's story note saved (empty text deletes it). Keyed by the clip's content (clip-notes.ts).
 export async function setSongClipNote(ws: Workspace, projectId: string, name: unknown, text: unknown): Promise<string | null> {
   const paths = songPathsById(ws, projectId);
   if (!paths.clips) throw new Error("This song has no folder yet: run the migration first (pnpm songs:migrate).");
@@ -394,7 +394,7 @@ const songReels = (root: string) => {
   return existsSync(dir) ? readdirSync(dir).filter((f) => REEL_FILE.test(f) && statSync(path.join(dir, f)).isFile()).sort((a, b) => a.localeCompare(b)) : [];
 };
 
-// Prepare → Assets → Instagram Reels (14 Dec 2026): Paul's posted Reels, copied into reels\ under their own names
+// Song → Assets → Instagram Reels (14 Dec 2026): Paul's posted Reels, copied into reels\ under their own names
 // (a taken name gets "-2"). Stored only: nothing reads them for a video, Publish does not send them.
 export function addSongReels(ws: Workspace, projectId: string, files: readonly { file: string; name: string }[]): string[] {
   const paths = songPathsById(ws, projectId);
@@ -481,7 +481,7 @@ export async function replaceAsset(ws: Workspace, projectId: string, kind: Asset
   if (kind === "hints") {
     if (existsSync(paths.hints!)) keepReplaced(paths.root, paths.hints!);
     copyFileSync(file, paths.hints!);
-    storeProjectHint(ws, projectId, paths.hints!, `${name} (from Prepare → Assets)`);
+    storeProjectHint(ws, projectId, paths.hints!, `${name} (from Song → Assets)`);
     return rel(ws, paths.hints!);
   }
   // A new mix or master of the same song, under its own name: the old file is kept in .studio\replaced\
@@ -555,7 +555,7 @@ export async function assignSongFile(ws: Workspace, projectId: string, name: str
   throw new Error(`Unknown role: ${String(role)}`);
 }
 
-// Prepare → Storyboard → Story idea: one sentence for the whole video, saved per song; for the user only.
+// Edit → Storyboard → Story idea: one sentence for the whole video, saved per song; for the user only.
 export function setSongStoryIdea(ws: Workspace, projectId: string, text: unknown): string | null {
   const paths = songPathsById(ws, projectId);
   if (paths.legacy) throw new Error("This song has no folder yet: run the migration first (pnpm songs:migrate).");

@@ -5,13 +5,12 @@
 export const OPEN_TAB_COOKIE = (songId: string) => `ls-tab-${songId}`;
 export const OPEN_TAB_MAX_AGE = 180 * 24 * 60 * 60; // 180 days, in seconds
 
-// ?tab= wins; else the tab last used for this song; else Review only when the song has a kept video, else the first
-// thing still to prepare (a blocking one first), else Make ("generate").
-export function chooseOpeningTab(o: { asked?: string | null; remembered?: string | null; tabs: readonly string[]; keptVideos: number; todoTab?: string | null }): string {
+// ?tab= wins; else the tab last used for this song; else (31 Dec 2026, the studio built around the clips) Clips, unless
+// something is missing that no video can be made without (e.g. the lyrics): then where to add it.
+export function chooseOpeningTab(o: { asked?: string | null; remembered?: string | null; tabs: readonly string[]; blockingTab?: string | null }): string {
   if (o.asked && o.tabs.includes(o.asked)) return o.asked;
   if (o.remembered && o.tabs.includes(o.remembered)) return o.remembered;
-  if (o.keptVideos > 0) return "videos";
-  return o.todoTab ?? "generate";
+  return o.blockingTab ?? "production";
 }
 
 // The remembered platform if it has videos to show; else the first platform that has some; else the remembered one

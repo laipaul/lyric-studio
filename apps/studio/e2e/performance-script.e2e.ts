@@ -1,4 +1,4 @@
-// Performance script in the browser (Part B, 26 Nov 2026): Prepare → Production → Story tools → Performance script.
+// Performance script in the browser (Part B, 26 Nov 2026): Clips → Production → Story tools → Performance script.
 // Copy script request (the music analysed locally on the way), Paste script (unrecognised parts shown), an entry marked
 // checked and edited, a stale entry after the line changed, and Shape's energy band. Playwright with Chromium; the
 // analysis is the real audio service (frequency bands: no Demucs here); nothing is generated.

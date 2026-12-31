@@ -209,11 +209,11 @@ line or chorus, never cutting a sung line). Longer than the song = the whole son
 **Fonts**: the bundled fonts and your own (`workspace\fonts`), each with a preview line with French accents;
 a font without é è ç à ô is marked with ⚠.
 
-### Prepare (song page)
+### Song and Storyboard (song page)
 
-Prepare has one kind of input per tab: **Audio** (the song folder, the song, the vocal stem and backing
+The Song stage has one kind of input per tab: **Assets** (the song folder, the song, the vocal stem and backing
 vocals) · **Lyrics & timing** (the tempo, Time the lyrics again, the lyrics file and `hints.lrc`, then the
-lyrics) · **Details** (title, tagline, card texts, EP, the cover, the song's links) · **Storyboard** (your
+lyrics) · **Details** (title, tagline, card texts, EP, the cover, the song's links). **Storyboard** is in Edit (your
 story line: your clips and photos in story order, their notes, Use / Omit, shared collections). Each file
 has **Replace…**; the file it replaces is kept under Replaced files in the same tab. In Storyboard, drop
 videos and photos (or **Add clips & photos**): they are copied into `clips\`, a clip with the same content as one already there is not added

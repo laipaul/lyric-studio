@@ -268,11 +268,11 @@ export async function createSong(ws: Workspace, input: NewSongInput): Promise<{ 
   const hash = await cachedFileHash(ws, input.song);
   const same = ws.db.select().from(projectTable).where(eq(projectTable.audio_hash, hash)).get();
   if (same && !isRemovedSong(same.folder))
-    throw new Error(`This song file is already in your library as "${same.title}". Nothing was changed. For a new song, choose that song's own WAV or MP3; to change "${same.title}", open it (Prepare → Assets).`);
+    throw new Error(`This song file is already in your library as "${same.title}". Nothing was changed. For a new song, choose that song's own WAV or MP3; to change "${same.title}", open it (Song → Assets).`);
   // A deleted song with the same music is never brought back silently under a new title (1 Nov 2026,
   // stability pass): it is said, and Restore in the Library brings it back with its clips and videos.
   if (same)
-    throw new Error(`This song file belongs to "${same.title}", which is in Deleted songs (bottom of the Library). Nothing was changed. Restore it there to use it again, with its clips and videos.`);
+    throw new Error(`This song file belongs to "${same.title}", which is in Deleted songs (bottom of the Songs page). Nothing was changed. Restore it there to use it again, with its clips and videos.`);
   const sp = await findOrCreateSongProject(ws, input.song);
   const id = sp.project.id;
   const updated: string[] = [];
@@ -471,7 +471,7 @@ const REMOVED_AT = / \(removed (\d{4})-(\d{2})-(\d{2}) (\d{2})(\d{2})(\d{2})\)$/
 export function removeSong(ws: Workspace, projectId: string): string {
   const p = ws.db.select().from(projectTable).where(eq(projectTable.id, projectId)).get();
   if (!p) throw new Error("Song not found.");
-  if (!p.folder) throw new Error("This song still uses the old folders: migrate it first (Library → Migrate).");
+  if (!p.folder) throw new Error("This song still uses the old folders: migrate it first (Songs → Migrate).");
   if (isRemovedSong(p.folder)) return p.folder;
   if (songBusy(ws, projectId)) throw new Error(`"${p.title}" is being rendered right now; delete it when the run has finished.`);
   const at = new Date();

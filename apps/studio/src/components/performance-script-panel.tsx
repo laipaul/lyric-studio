@@ -1,6 +1,6 @@
 "use client";
 
-// Performance script (Part B, 26 Nov 2026): Prepare → Production. The app hears the track (music cues, local), Claude
+// Performance script (Part B, 26 Nov 2026): Clips → Production. The app hears the track (music cues, local), Claude
 // reads the lyric's meaning (Copy script request → claude.ai → Paste script), the persona decides how the singer shows
 // it, Paul approves (edit, mark checked); every Copy shot prompt then carries the line's direction. Stale entries (the
 // lyrics or timing changed since the paste) are marked and never used. Copy only: no cut, timing or render change.

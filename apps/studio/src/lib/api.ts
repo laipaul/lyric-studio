@@ -15,7 +15,7 @@ export async function api(input: string, init?: RequestInit): Promise<Response> 
   }
 }
 
-// Prepare → Storyboard saved a new story order (clips.json): an open Shape plans again so both show the one order.
+// Edit → Storyboard saved a new story order (clips.json): an open Shape plans again so both show the one order.
 export const STORY_ORDER_SAVED = "lyric-story-order-saved";
 export const STORY_CHANNEL = "lyric-story"; // the same news for Shape open in another browser tab
 const SONG_CHANGE = /\/api\/songs\/[^/]+\/(assets|shotlist|replaced|singer|lyrics|recipe|style)(\?|$)/;

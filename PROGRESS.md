@@ -4,6 +4,15 @@
 
 _The most recent steps (keep about 5). Everything earlier, in full: docs/history.md._
 
+### Lyric Studio around the clips, step 1: the menu and the stages ✅ (branch clips-first-menu, waiting for Paul's OK)
+- Paul, 31 Dec 2026: "reorganize lyrics studio to fit that goal of creating the best video clips for my songs", then "ok go".
+- Header: Songs · Film kit · Website · Production Studio (was ten items). Song page: Song · Clips · Edit · Review · Publish
+  (was Prepare · Shape · Make · Review · Publish). Same screens, same addresses, old links work. Details: docs/screens.md.
+- A song opens where it was left; a first visit opens Clips. A help card on the Songs page says where everything went.
+- Tests: menu.test.ts, opening-tab.test.ts; the browser tests follow the new places.
+- Next (agreed order, one at a time): prompts kept with each clip; the parts of a clip (Muse with several shots first);
+  checks before paying and after watching; dances saved on their own.
+
 ### Library: a new song without a release date shows first ✅ (to verify on the PC)
 - Paul, 25 Dec 2026: his new song "Letter To Myself" seemed missing; with no release date it was card 161 of 162.
 - Sort "Release date" now puts songs without a date first, most recently added first (not released yet = being worked

@@ -58,7 +58,7 @@ async function checkSong(ws: Workspace, id: string, rows: Row[]): Promise<SongRe
   const voice = await resolveVoiceSource(ws, sp);
   if (voice.kind !== "stem") return done(0, 0, voice.message ?? "no vocal stem");
   const alignment = await storedTiming(ws, id, voice);
-  if (!alignment) return done(0, 0, "no Lyrics Sync timing yet: open Prepare → Lyrics Sync (or run pnpm make) once");
+  if (!alignment) return done(0, 0, "no Lyrics Sync timing yet: open Song → Lyrics Sync (or run pnpm make) once");
   const lines = alignment.lines;
   const windows: [number, number, number][] = lines.map((l, i) => {
     const from = Math.max(0, l.start_ms - PAD_MS);

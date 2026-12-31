@@ -57,7 +57,7 @@ const PART_PLATFORMS = new Set(["reels", "tiktok", "shorts"]);
 // own clips and its collections; saved in song.json at once). Below: lyrics.txt itself, with label /
 // title / credit lines flagged.
 export function LyricsTab({ projectId }: { projectId: string }) {
-  const router = useRouter(); // the page's Prepare to-do list ("N lines to check by ear") is read again after a change
+  const router = useRouter(); // the song's to-do list ("N lines to check by ear") is read again after a change
   const [data, setData] = useState<LyricsView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
@@ -203,7 +203,7 @@ export function LyricsTab({ projectId }: { projectId: string }) {
     if (!result) return;
     setNotice({ ok: true, text: checked ? `Line ${l.number} checked by ear: QA no longer warns about its timing (until the alignment or its time changes).` : `Line ${l.number}: "checked by ear" taken off.` });
     await load();
-    router.refresh(); // the "lines to check by ear" banner and Prepare's status follow at once
+    router.refresh(); // the "lines to check by ear" banner and the Song stage's status follow at once
   }
 
   async function save(from: Pending = pending) {
@@ -375,8 +375,8 @@ export function LyricsTab({ projectId }: { projectId: string }) {
             ) : null}
             <div className="text-muted-foreground flex flex-wrap items-center gap-2 text-xs">
               <span>Story anchors: {data.anchors.list.length} line(s) land on a chosen clip.</span>
-              <span>The other shots follow the song&apos;s clip order (Prepare → Storyboard) in every video.</span>
-              {!data.anchors.clips.length ? <span className="text-amber-200">No clips to choose from: add clips and photos or a collection in Prepare → Storyboard.</span> : null}
+              <span>The other shots follow the song&apos;s clip order (Edit → Storyboard) in every video.</span>
+              {!data.anchors.clips.length ? <span className="text-amber-200">No clips to choose from: add clips and photos or a collection in Edit → Storyboard.</span> : null}
             </div>
             <div className="flex flex-wrap items-center gap-2" data-cut-bar>
               <CutWhilePlayingButton projectId={projectId} onChanged={() => (reloadAnchors(), void singer.reload(), void mvLines.reload())} />
@@ -947,7 +947,7 @@ function LyricsText({
       </p>
       {confirm ? (
         <p className="rounded-md border border-amber-400/30 bg-amber-400/10 p-3 text-sm text-amber-100" data-realign-warning>
-          The words change: the next video aligns the lyrics again (a few minutes; needs the AI packages), and hand-set times of changed lines are ignored. The old lyrics.txt is kept: Restore it in Prepare → Assets → Replaced files. Press Save again to go ahead.
+          The words change: the next video aligns the lyrics again (a few minutes; needs the AI packages), and hand-set times of changed lines are ignored. The old lyrics.txt is kept: Restore it in Song → Assets → Replaced files. Press Save again to go ahead.
         </p>
       ) : null}
       <div className="flex flex-wrap gap-2">

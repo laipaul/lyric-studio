@@ -1,4 +1,4 @@
-// The song's tags (Prepare → Song Details → Tags, 11 Nov 2026): a ranked list of clean hashtags, the brand's tags on
+// The song's tags (Song → Song Details → Tags, 11 Nov 2026): a ranked list of clean hashtags, the brand's tags on
 // every song, local suggestions (never generic), and the top ones per platform in the Post panel and publish.txt.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";

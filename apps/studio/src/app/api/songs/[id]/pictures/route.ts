@@ -1,4 +1,4 @@
-// Prepare → Creation (G2): the song's creation space: pictures and videos from anywhere, and the takes animated here.
+// Clips → Creation (G2): the song's creation space: pictures and videos from anywhere, and the takes animated here.
 // POST { action: "cleanup", file, n? }: put aside the takes not chosen or failed (or take n); { action: "restore", file, n }.
 // GET: the pictures with their takes, the services (ready = a key in .env), prices, defaults, what was spent.
 // POST multipart (pictures=<files>): adds pictures and videos under their own names; { action: "link", url }: adds the

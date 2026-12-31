@@ -1,6 +1,6 @@
 "use client";
 
-// Prepare → Creation: the song's Film look (22 Nov 2026). One dropdown: the camera, grain and grade words that the app
+// Clips → Creation: the song's Film look (22 Nov 2026). One dropdown: the camera, grain and grade words that the app
 // adds to every Animate and singing take of this song, so all its clips look like one film. The looks themselves are
 // made on the Film looks page (top menu). Takes already made keep the look they were sent with.
 import Link from "next/link";

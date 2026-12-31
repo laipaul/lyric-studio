@@ -1,6 +1,6 @@
-// Browser test of the four-stage song page (needs a studio build, FFmpeg and Playwright with Chromium):
+// Browser test of the five-stage song page (needs a studio build, FFmpeg and Playwright with Chromium):
 //   npx tsx apps/studio/e2e/song-stages.e2e.ts
-// The stage bar (Prepare -> Shape -> Make -> Review & Post) with each stage's tabs only, the Prepare
+// The stage bar (Song, Clips, Edit, Review, Publish: 31 Dec 2026) with each stage's tabs only, the Song
 // to-do list (buttons open the right tab), "Make release pack" (one video per platform of the song's own
 // platforms, queued for the worker) and the page opening on the stage that needs attention.
 import { execFileSync, spawn } from "node:child_process";
@@ -10,7 +10,7 @@ import path from "node:path";
 
 import { makeRun, openWorkspace } from "@lyric/db";
 import { createSong, createTheme, loadFontCatalog, loadTheme, readRecipe, songPathsById, writeRecipe } from "@lyric/video/node";
-import { collapsePanel, openPanel, saveTheme } from "./stage-tabs";
+import { collapsePanel, openPanel, openStage, saveTheme } from "./stage-tabs";
 
 const root = mkdtempSync(path.join(os.tmpdir(), "lyric-e2e-stages-"));
 const wsDir = path.join(root, "workspace");
@@ -56,21 +56,26 @@ async function main() {
     await page.goto(`${base}/songs/${id}`);
     await page.waitForSelector("[data-stages]");
 
-    // Opens on Prepare (no clips: a to-do, no longer blocking since 29 Nov 2026), with the to-do list.
-    check((await page.getAttribute("[data-stage=prepare]", "aria-current")) === "step", "opens on Prepare while there is something to do");
-    check(((await page.textContent("[data-stage=prepare] [data-stage-status]")) ?? "").includes("4 to check"), `Prepare: 4 to check (${await page.textContent("[data-stage=prepare] [data-stage-status]")})`);
+    // A new song opens on Clips (31 Dec 2026); its to-do list is in Song (no clips: a to-do, no longer blocking since 29 Nov 2026).
+    const stages = await page.$$eval("[data-stage]", (e: Element[]) => e.map((x) => x.getAttribute("data-stage")));
+    check(JSON.stringify(stages) === JSON.stringify(["song", "clips", "edit", "review", "publish"]), `five stages: ${stages.join(", ")}`);
+    check((await page.getAttribute("[data-stage=clips]", "aria-current")) === "step" && (await page.getAttribute("[role=tab][aria-selected=true]", "data-stage-tab")) === "production", "a new song opens on Clips (Creation)");
+    await openStage(page, "song");
+    check(((await page.textContent("[data-stage=song] [data-stage-status]")) ?? "").includes("4 to check"), `Song: 4 to check (${await page.textContent("[data-stage=song] [data-stage-status]")})`);
     const items = await page.$$eval("[data-todo-item]", (e: Element[]) => e.map((x) => x.getAttribute("data-todo-item")));
     check(JSON.stringify(items) === JSON.stringify(["clips", "vocals", "cover", "labels"]), `to-do: clips, vocal stem (a suggestion), cover, labels (${items.join(", ")})`);
     const tabs = async () => page.$$eval("[role=tab]", (e: Element[]) => e.map((x) => x.textContent?.trim()));
-    check(JSON.stringify(await tabs()) === JSON.stringify(["Assets", "Lyrics Sync", "Song Details", "Storyboard", "Creation"]), `Prepare's tabs: Assets, Lyrics Sync, Song Details, Storyboard, Creation (${(await tabs()).join(", ")})`);
-    // Prepare regrouped (11 Nov 2026): Assets = the files the user provides; Lyrics Sync = timing; Song Details = words and links.
+    check(JSON.stringify(await tabs()) === JSON.stringify(["Assets", "Lyrics Sync", "Song Details"]), `Song's tabs: Assets, Lyrics Sync, Song Details (${(await tabs()).join(", ")})`);
+    // The files, timing and words (11 Nov 2026): Assets = the files the user provides; Lyrics Sync = timing; Song Details = words and links.
     await page.click("[data-todo-item=clips] button");
     await page.waitForSelector("[data-assets=clips] [data-story-line]");
-    check((await page.getAttribute("[role=tab][data-state=active]", "data-stage-tab")) === "clips" && ((await page.textContent("[data-story-line]")) ?? "") === "Your story line: drag to set the order.", "the clips to-do opens Storyboard, with its story line");
+    check((await page.getAttribute("[role=tab][aria-selected=true]", "data-stage-tab")) === "clips" && ((await page.textContent("[data-story-line]")) ?? "") === "Your story line: drag to set the order.", "the clips to-do opens Storyboard, with its story line");
+    check(JSON.stringify(await page.$$eval("[data-todo-item]", (e: Element[]) => e.map((x) => x.getAttribute("data-todo-item")))) === JSON.stringify(["clips"]), "Storyboard shows its own to-do only");
     check(((await page.textContent("[data-assets=clips] button:has(svg.lucide-upload)")) ?? "").trim() === "Add clips & photos" && ((await page.getAttribute("[data-clip-input]", "accept")) ?? "").includes(".jpg"), "Storyboard: Add clips & photos (photos accepted)");
+    await openStage(page, "song");
     await page.click("[data-todo-item=cover] button");
     await page.waitForSelector("[data-assets=files] [data-asset=cover]");
-    check((await page.getAttribute("[role=tab][data-state=active]", "data-stage-tab")) === "assets", "the cover to-do opens Assets, where the cover is");
+    check((await page.getAttribute("[role=tab][aria-selected=true]", "data-stage-tab")) === "assets", "the cover to-do opens Assets, where the cover is");
     await page.click("[data-stage-tab=lyrics]");
     await page.waitForSelector("[data-field=tempo]");
     await page.waitForSelector("[data-lyric-summary], [data-lyrics-text]", { state: "attached" });
@@ -84,7 +89,7 @@ async function main() {
     const slot = (await page.textContent("[data-asset=vocals]")) ?? "";
     check(slot.includes("Vocal stem") && slot.includes("Add…") && slot.includes("the app separates the vocals itself"), `the Assets tab offers the vocal stem (${slot})`);
     const order = await page.$$eval("[data-assets=files] [data-asset]", (e: Element[]) => e.map((x) => x.getAttribute("data-asset")));
-    check(JSON.stringify(order) === JSON.stringify(["song", "vocals", "lyrics", "hints", "backingVocals", "cover"]) && (await page.getAttribute("[role=tab][data-state=active]", "data-stage-tab")) === "assets", `Assets: song, vocal stem, lyrics together, then hints, backing vocals and the cover (${order.join(", ")})`);
+    check(JSON.stringify(order) === JSON.stringify(["song", "vocals", "lyrics", "hints", "backingVocals", "cover"]) && (await page.getAttribute("[role=tab][aria-selected=true]", "data-stage-tab")) === "assets", `Assets: song, vocal stem, lyrics together, then hints, backing vocals and the cover (${order.join(", ")})`);
     check(!(await page.$("[data-asset=themeCover]")), "Assets are the song's own files: no Theme cover here (it lives in Themes)");
     // Original file names: files put into the song folder by hand are recognised, the rest asked about once.
     const wsF = openWorkspace(wsDir);
@@ -104,28 +109,28 @@ async function main() {
     await page.waitForFunction(() => !document.querySelector("[data-unassigned]"));
     check(true, "\"What is this file?\" → Not used: not asked again");
     await page.click("[data-todo-item=labels] button");
-    check((await page.getAttribute("[role=tab][data-state=active]", "id"))?.endsWith("lyrics") ?? false, "the label item's button opens the Lyrics tab");
+    check((await page.getAttribute("[role=tab][aria-selected=true]", "id"))?.endsWith("lyrics") ?? false, "the label item's button opens the Lyrics tab");
     // Old links still lead to the right place (10 Nov 2026): the tab ids stay; ?tab=storyboard is still the Shape page.
     for (const [q, want] of [["tab=assets", "assets"], ["tab=files", "assets"], ["tab=audio", "assets"], ["tab=clips", "clips"], ["panel=song", "details"]] as const) {
       await page.goto(`${base}/songs/${id}?${q}`);
       await page.waitForSelector("[data-stages]");
-      check((await page.getAttribute("[role=tab][data-state=active]", "data-stage-tab")) === want, `?${q} opens Prepare → ${want}`);
+      check((await page.getAttribute("[role=tab][aria-selected=true]", "data-stage-tab")) === want, `?${q} opens ${want}`);
     }
     await page.goto(`${base}/songs/${id}?tab=storyboard`);
     await page.waitForSelector("[data-shape-tabs]");
-    check((await page.getAttribute("[data-stage=shape]", "aria-current")) === "step", "?tab=storyboard (an old link) still opens Shape");
-    const shapeText = await page.$eval("[data-work-area]", (e: Element) => (e as HTMLElement).innerText);
+    check((await page.getAttribute("[data-stage-tab=shape]", "aria-selected")) === "true", "?tab=storyboard (an old link) still opens Shape");
+    const shapeText = await page.$eval("[data-shape]", (e: Element) => (e as HTMLElement).innerText);
     check(!/storyboard/i.test(shapeText), "Shape never says 'storyboard' on screen (the planned video is the shot plan)");
 
     // Shape and Review show their own tabs; Make has the release pack.
-    await page.click("[data-stage=shape]");
-    check(JSON.stringify(await tabs()) === JSON.stringify(["Settings", "Shots"]), `Shape's tabs (11 Nov 2026): Settings, Shots (${(await tabs()).join(", ")})`);
-    await page.click("[data-stage=review]");
+    await openStage(page, "shape");
+    check(JSON.stringify(await tabs()) === JSON.stringify(["Storyboard", "Shape", "Make", "Compare looks"]) && JSON.stringify(await page.$$eval("[data-shape-tab]", (e: Element[]) => e.map((x) => x.textContent?.trim()))) === JSON.stringify(["Settings", "Shots"]), `Edit's tabs, and Shape's two panels: Settings, Shots (${(await tabs()).join(", ")})`);
+    await openStage(page, "review");
     check(JSON.stringify(await tabs()) === JSON.stringify(["Videos", "Post"]), "Review shows Videos and Post");
     // Make (11 Nov 2026): two tabs, each with its own button; the chips are the song's platforms and versions.
-    await page.click("[data-stage=make]");
+    await openStage(page, "make");
     await page.waitForSelector("[data-make-chips]");
-    check(JSON.stringify(await tabs()) === JSON.stringify(["Make", "Compare looks"]), `Make's tabs: Make, Compare looks (${(await tabs()).join(", ")})`);
+    check(JSON.stringify(await tabs()) === JSON.stringify(["Storyboard", "Shape", "Make", "Compare looks"]), `Make: a tab of Edit (${(await tabs()).join(", ")})`);
     const chipCounts = () => page.$$eval("[data-make-chip]", (e: Element[]) => Object.fromEntries(e.map((x) => [x.getAttribute("data-make-chip"), Number(x.getAttribute("data-count"))])));
     check(JSON.stringify(await chipCounts()) === JSON.stringify({ reels: 1, tiktok: 1, shorts: 1, youtube: 1, canvas: 1 }), `nothing set: every platform once (the studio's rule, never the presets' 3 / 3 / 2) (${JSON.stringify(await chipCounts())})`);
     check(((await page.textContent("[data-count-text=canvas]")) ?? "") === "Needs clips" && ((await page.textContent("[data-count-text=youtube]")) ?? "") === "1 video", "no clips: the Canvas chip waits for clips, YouTube says 1 video");
@@ -143,9 +148,9 @@ async function main() {
     writeRecipe(recipe, { ...readRecipe(recipe), collections: ["wedding"], platforms: ["reels", "youtube"] });
     await page.goto(`${base}/songs/${id}`);
     await page.waitForSelector("[data-stages]");
-    // Still 3 things to check (vocal stem, cover, label line), none blocking: Prepare says "to check", Make is open.
-    check(((await page.textContent("[data-stage=prepare] [data-stage-status]")) ?? "").includes("3 to check"), "nothing blocking: Prepare says 3 to check");
-    await page.click("[data-stage=make]");
+    // Still 3 things to check (vocal stem, cover, label line), none blocking: Song says "to check", Make is open.
+    check(((await page.textContent("[data-stage=song] [data-stage-status]")) ?? "").includes("3 to check"), "nothing blocking: Song says 3 to check");
+    await openStage(page, "make");
     await page.waitForSelector("[data-make-chips]");
     check(JSON.stringify(await chipCounts()) === JSON.stringify({ reels: 1, tiktok: 0, shorts: 0, youtube: 1, canvas: 0 }), `the song's own platforms (${JSON.stringify(await chipCounts())})`);
     // One more Reel: saved for the song at once; the totals follow.
@@ -179,11 +184,11 @@ async function main() {
     for (let i = 0; i < 20 && optionsOf().platforms !== "youtube"; i++) await sleep(150);
     await closeTasks();
     check(optionsOf().platforms === "youtube" && JSON.stringify(optionsOf().variationsBy) === JSON.stringify({ youtube: 1 }), `▶ on a chip makes only that platform (${JSON.stringify(optionsOf())})`);
-    // The chips are the song's: the same after a trip to Prepare and back, and in Shape's video list.
-    await page.click("[data-stage=prepare]");
-    await page.click("[data-stage=make]");
+    // The chips are the song's: the same after a trip to Song and back, and in Shape's video list.
+    await openStage(page, "song");
+    await openStage(page, "make");
     await page.waitForSelector("[data-make-chips]", { state: "visible" });
-    check(JSON.stringify(await chipCounts()) === JSON.stringify({ reels: 2, tiktok: 0, shorts: 0, youtube: 1, canvas: 0 }), "Make -> Prepare -> Make: the same chips");
+    check(JSON.stringify(await chipCounts()) === JSON.stringify({ reels: 2, tiktok: 0, shorts: 0, youtube: 1, canvas: 0 }), "Make -> Song -> Make: the same chips");
     // Compare looks: its own chips (Reels), its own button and count; the song's own v1 is the baseline.
     await page.click("[data-make-tab=looks]");
     await page.waitForSelector("[data-compare-chips]");
@@ -194,7 +199,7 @@ async function main() {
     check(!(await page.isVisible("[data-make-videos]")), "Make's button is not on this tab");
     await page.click("[data-make-tab=videos]");
 
-    // Shared collections live in the story line (Prepare → Storyboard, 11 Nov 2026): no checkboxes; the song's ticked
+    // Shared collections live in the story line (Edit → Storyboard, 11 Nov 2026): no checkboxes; the song's ticked
     // "wedding" (from before) is one "app picks" card at the end of its line. Removing it takes it off the song (Make's
     // clips line no longer names it; the collection keeps its clips); "From a collection…" picks single clips.
     check(((await page.textContent("[data-clips-line]")) ?? "").includes("wedding"), "Make: the clips line names the song's collection");
@@ -210,7 +215,7 @@ async function main() {
     await page.click("[data-remove-story='collection:wedding']");
     await page.waitForSelector("[data-story-card=wedding]", { state: "detached" });
     check(JSON.stringify(readRecipe(recipe).collections) === "[]" && readdirSync(path.join(wsDir, "collections", "wedding")).filter((f) => f.endsWith(".mp4")).length === 2, "Remove from this song: off the song (song.json), the collection keeps its clips");
-    await page.click("[data-stage=make]");
+    await openStage(page, "make");
     await page.click("[data-make-tab=videos]");
     await page.waitForSelector("[data-generate]", { state: "visible" });
     await page.waitForFunction(() => !document.querySelector("[data-clips-line]")?.textContent?.includes("wedding"), null, { timeout: 10_000 }).catch(() => null); // the page refreshes after Remove
@@ -271,8 +276,9 @@ async function main() {
     await page.context().clearCookies(); // a first visit: no tab remembered for this song (25 Nov 2026)
     await page.goto(`${base}/songs/${id}`);
     await page.waitForSelector("[data-stages]");
-    check(((await page.textContent("[data-stage=make] [data-stage-status]")) ?? "").includes("2 videos made"), "Make counts every kept video of the song, all runs (2)");
-    check((await page.getAttribute("[data-stage=review]", "aria-current")) === "step", "with videos: opens on Review");
+    check(((await page.textContent("[data-stage=edit] [data-stage-status]")) ?? "").includes("2 videos made"), "Edit counts every kept video of the song, all runs (2)");
+    check((await page.getAttribute("[data-stage=clips]", "aria-current")) === "step", "with videos too: a first visit opens on Clips");
+    await openStage(page, "review");
     await page.click("[role=tab]:has-text('Post')");
     await page.waitForSelector("[data-ready-to-approve]");
     const offered = await page.$$eval("[data-offered]", (e: Element[]) => e.map((x) => x.getAttribute("data-offered")));
@@ -309,15 +315,15 @@ async function main() {
     // The Shape page, Canva style: a slim header (cover, title, stats); a rail on the left with the stages
     // and, on Shape, its menus; each menu opens one panel beside the rail; the editor fills the rest.
     writeRecipe(recipe, { ...readRecipe(recipe), tempo: 96, ending: "fade", locked: ["tempo"] });
-    await page.click("[data-stage=shape]");
+    await openStage(page, "shape");
     await page.waitForSelector("[data-shape-tabs]");
     check(((await page.textContent("[data-song-header] h1")) ?? "").length > 0, "the slim header keeps the song title");
     const railBox = await (await page.$("[data-rail]"))!.boundingBox();
     const stageIds = await page.$$eval("[data-rail] [data-stage]", (e: Element[]) => e.map((x) => x.getAttribute("data-stage")));
-    check(JSON.stringify(stageIds) === JSON.stringify(["prepare", "shape", "make", "review", "publish"]) && !!railBox && railBox.x < 5 && railBox.width < 100, `the stages sit in the rail on the left (${stageIds.join(", ")})`);
+    check(JSON.stringify(stageIds) === JSON.stringify(["song", "clips", "edit", "review", "publish"]) && !!railBox && railBox.x < 5 && railBox.width < 100, `the stages sit in the rail on the left (${stageIds.join(", ")})`);
     const numbers = await page.$$eval("[data-rail] [data-stage-number]", (e: Element[]) => e.map((x) => x.textContent));
     check(JSON.stringify(numbers) === JSON.stringify(["1", "2", "3", "4", "5"]) && (await page.$$("[data-rail-item]")).length === 0 && !(await page.$("[data-rail-group]")), `N1: the rail holds the five stages only (Publish since 8 Dec 2026), numbered 1-5 (${numbers.join(", ")})`);
-    check((await page.isVisible("[data-shape-tools]")) && (await page.getAttribute("[data-shape-tab=settings]", "aria-selected")) === "true", "N1 polish: one tab always selected (Settings, the first) and its panel shows");
+    check((await page.isVisible("[data-shape-tools]")) && (await page.getAttribute("[data-shape-tab=settings]", "aria-pressed")) === "true", "N1 polish: one tab always selected (Settings, the first) and its panel shows");
     check(!(await page.$("[data-shape-panel=settings] h2")), "no title repeating the tab's name in the panel");
     await page.waitForSelector("[data-settings-section=pace]");
     const shapeSections = await page.$$eval("[data-settings-section]", (e: Element[]) => e.map((x) => x.getAttribute("data-settings-section")));
@@ -363,9 +369,9 @@ async function main() {
     check(await page.isVisible("[data-shape-tools]"), "a second click on the tab keeps its panel (never no tab)");
     const lookBarText = (await page.textContent("[data-look-bar]")) ?? "";
     check(!/^Look/.test(lookBarText.trim()), `the Look bar has no "Look" label above the theme name (${lookBarText})`);
-    // The song's own settings left Shape (N1): Details, Clips and Lyrics Sync in Prepare, What to make in Make.
+    // The song's own settings left Shape (N1): Details, Lyrics Sync in Song, Clips in Edit, What to make in Make.
     await openPanel(page, "details");
-    check(JSON.stringify(await inBlock("details")) === JSON.stringify(["tagline", "hookText", "endText", "ep"]) && !!(await page.$("[data-style-block=details] [data-card-title]")), `Prepare → Song Details: title, tagline, hook and end card texts, EP (${(await inBlock("details")).join(", ")})`);
+    check(JSON.stringify(await inBlock("details")) === JSON.stringify(["tagline", "hookText", "endText", "ep"]) && !!(await page.$("[data-style-block=details] [data-card-title]")), `Song → Song Details: title, tagline, hook and end card texts, EP (${(await inBlock("details")).join(", ")})`);
     // Card texts (11 Nov 2026): full width like the title, a second line for a longer text, and a fit hint measured as
     // the card is drawn in a Reel, naming the theme; none on EP (it is not drawn on the video).
     const widths = await page.$$eval("[data-card-title], [data-field=tagline] textarea, [data-field=endText] textarea, [data-field=ep] textarea", (e: Element[]) => e.map((x) => Math.round(x.getBoundingClientRect().width)));
@@ -392,12 +398,12 @@ async function main() {
     await openPanel(page, "make");
     check(!(await page.$("[data-style-block=make]")) && !!(await page.$("[data-make-chip=reels][data-count='2']")), "platforms and versions in one place only: Make's chips");
     await openPanel(page, "collections");
-    check(!(await page.$("[data-style-block=collections]")) && !!(await page.$("[data-story-card=wedding]")), "Prepare → Storyboard: the collections are in the story line, not a list of checkboxes");
+    check(!(await page.$("[data-style-block=collections]")) && !!(await page.$("[data-story-card=wedding]")), "Edit → Storyboard: the collections are in the story line, not a list of checkboxes");
     // N1 polish: the same stage line on every stage, one distinct icon per tab, and each stage opens on its last tab.
-    const icons = await page.$$eval("[role=tab] svg", (e: Element[]) => e.map((x) => x.getAttribute("class")?.match(/lucide-[a-z0-9-]+/)?.[0] ?? ""));
-    check(new Set(icons).size === icons.length && icons.length === 5, `Prepare's tabs: five distinct icons (${icons.join(", ")})`);
-    check(((await page.textContent("[data-work-status=prepare]")) ?? "").startsWith("Prepare · "), `Prepare's stage line (${await page.textContent("[data-work-status=prepare]")})`);
-    // The selected stage and tab in the app's pink (as the play button), the same in all four stages (10 Nov 2026).
+    const icons = await page.$$eval("[data-edit-tabs] [role=tab] svg", (e: Element[]) => e.map((x) => x.getAttribute("class")?.match(/lucide-[a-z0-9-]+/)?.[0] ?? ""));
+    check(new Set(icons).size === icons.length && icons.length === 4, `Edit's tabs: four distinct icons (${icons.join(", ")})`);
+    check(((await page.textContent("[data-work-status=edit]")) ?? "").startsWith("Edit · "), `Edit's stage line (${await page.textContent("[data-work-status=edit]")})`);
+    // The selected stage and tab in the app's pink (as the play button), the same in every stage (10 Nov 2026).
     const PINK = "rgb(232, 163, 181)";
     // (A string, not a function: the test runner's compiler adds helpers the page does not have.)
     const selection = async (sid: string) =>
@@ -417,7 +423,7 @@ async function main() {
           title: css(document.querySelector("[data-work-status] .text-base"))?.fontSize,
         };
       })()`);
-    for (const sid of ["prepare", "shape", "make", "review"]) {
+    for (const sid of ["song", "clips", "edit", "review"]) {
       await page.click(`[data-stage=${sid}]`);
       await sleep(300);
       const x = await selection(sid);
@@ -432,21 +438,25 @@ async function main() {
       check(x.title === "16px", `${sid}: the stage line a size up, as the page title (${x.title})`);
       if (process.env.SCREENSHOT_DIR) await page.screenshot({ path: path.join(process.env.SCREENSHOT_DIR, `stage-${sid}.png`) });
     }
-    await page.click("[data-stage=prepare]");
-    await page.click("[data-stage=make]");
-    check(((await page.textContent("[data-work-status=make]")) ?? "").startsWith("Make · "), `Make's stage line (${await page.textContent("[data-work-status=make]")})`);
+    await openStage(page, "song");
+    await openStage(page, "make");
+    check(((await page.textContent("[data-work-status=edit]")) ?? "").startsWith("Edit · "), `Make's stage line (${await page.textContent("[data-work-status=edit]")})`);
     const makeIcons = await page.$$eval("[data-make-tab] svg", (e: Element[]) => e.map((x) => x.getAttribute("class")?.match(/lucide-[a-z0-9-]+/)?.[0] ?? ""));
     check(makeIcons.length === 2 && new Set(makeIcons).size === 2, `Make's two tabs: two distinct icons (${makeIcons.join(", ")})`);
-    await page.click("[data-stage=review]");
+    await openStage(page, "review");
     check(((await page.textContent("[data-work-status=review]")) ?? "").startsWith("Review · ") && !(await page.$("[data-saved-at-once]")), `Review's stage line (${await page.textContent("[data-work-status=review]")})`);
-    await page.click("[data-stage=shape]");
+    await openStage(page, "shape");
     const shapeIcons = await page.$$eval("[data-shape-tab] svg", (e: Element[]) => e.map((x) => x.getAttribute("class")?.match(/lucide-[a-z0-9-]+/)?.[0] ?? ""));
     check(shapeIcons.length === 2 && new Set(shapeIcons).size === 2, `Shape's tabs: two distinct icons (${shapeIcons.join(", ")})`);
-    check((await page.getAttribute("[data-shape-tab=settings]", "aria-selected")) === "true", "Shape opens on its last tab");
-    await page.click("[data-stage=prepare]");
-    check((await page.getAttribute("[role=tab][data-state=active]", "data-stage-tab")) === "clips", "back to Prepare: its last tab (Clips) is selected");
+    check((await page.getAttribute("[data-shape-tab=settings]", "aria-pressed")) === "true", "Shape opens on its last tab");
+    await openStage(page, "song");
+    await page.click("[data-stage-tab=details]");
+    await page.click("[data-stage=edit]");
+    check((await page.getAttribute("[role=tab][aria-selected=true]", "data-stage-tab")) === "shape", "back to Edit: its last tab (Shape) is selected");
+    await openStage(page, "song");
+    check((await page.getAttribute("[role=tab][aria-selected=true]", "data-stage-tab")) === "details", "back to Song: its last tab (Song Details) is selected");
     await openPanel(page, "tempo");
-    check(!!(await page.$("[data-field=tempo] [data-tempo-check]")) && !!(await page.$("[data-retime-button]")), "Prepare → Lyrics Sync: the tempo tools and Time the lyrics again");
+    check(!!(await page.$("[data-field=tempo] [data-tempo-check]")) && !!(await page.$("[data-retime-button]")), "Song → Lyrics Sync: the tempo tools and Time the lyrics again");
     check(!!(await page.$("[data-locked=tempo]")) && ((await page.textContent("[data-field=tempo] [data-source]")) ?? "") === "Set by me" && !(await page.$("[data-back-auto=tempo]")), "a locked value keeps its value and shows Set by me (no ↺ while locked)");
     // Part & ending and Pace: "auto" or "Set by me" in place, ↺ back to auto; no Automatic section any more.
     await openPanel(page, "part");
@@ -461,7 +471,7 @@ async function main() {
     check(readRecipe(recipe).ending === undefined, "↺ auto: the app chooses the ending again (song.json has none)");
     check(!(await page.$("[data-panel-close]")), "a tab's panel has no × (it can only be collapsed)");
     await collapsePanel(page);
-    check(!(await page.isVisible("[data-shape-tools]")) && (await page.getAttribute("[data-shape-tab=settings]", "aria-selected")) === "true", "collapsed from its edge: the tab stays selected");
+    check(!(await page.isVisible("[data-shape-tools]")) && (await page.getAttribute("[data-shape-tab=settings]", "aria-pressed")) === "true", "collapsed from its edge: the tab stays selected");
     await page.click("[data-panel-expand]");
     await page.waitForSelector("[data-shape-panel=settings]");
     check(await page.isVisible("[data-shape-tools]"), "the edge button shows the panel again");
@@ -520,6 +530,7 @@ async function main() {
     for (const name of ["neon", "word-rise", "slide-left", "slide-right", "slide-down", "dissolve", "spread", "soft-blur"]) {
       await page.hover(`[data-try-effect=${name}]`);
       await page.waitForFunction((n: string) => document.querySelector("[data-look-preview]")?.getAttribute("data-effect") === n, name, { timeout: 5000 }).catch(() => {});
+      await page.waitForSelector("[data-look-preview] [data-lyric]", { timeout: 5000 }).catch(() => {}); // the preview loops, with a moment without words
       check((await page.getAttribute("[data-look-preview]", "data-effect")) === name && !!(await page.$("[data-look-preview] [data-lyric]")), `pointing at ${name} plays it in the big viewer`);
     }
     await page.hover(`[data-try-effect=dissolve]`);
@@ -633,7 +644,7 @@ async function main() {
     const otherId = (await createSong(ws2, { song: other, lyrics })).id;
     writeRecipe(songPathsById(ws2, otherId).recipe!, { theme: shared });
     await page.reload();
-    await page.click("[data-stage=shape]");
+    await openStage(page, "shape");
     await page.waitForSelector("[data-shape-tabs]");
     await openPanel(page, "effects");
     check(((await page.textContent("[data-theme-banner]")) ?? "").includes("2 songs"), `a shared theme says so (${await page.textContent("[data-theme-banner]")})`);
@@ -650,7 +661,7 @@ async function main() {
     check(!(await page.$("[data-theme-new]")) && !(await page.$("[data-theme-tile]")) && !(await page.$("[data-theme-use]")), "Shape has no theme library: no New theme, tiles or Use for this song");
     createTheme(ws2, { projectId: id, name: "Night Drive", from: shared, catalog: loadFontCatalog(wsDir) });
     await page.reload();
-    await page.click("[data-stage=shape]");
+    await openStage(page, "shape");
     await page.waitForSelector("[data-shape-tabs]");
     // Shape's Look bar (Settings → Look; one section open at a time): the song's theme, Change opens the picker; a click only previews.
     await openPanel(page, "look");
@@ -681,9 +692,9 @@ async function main() {
     await page.waitForSelector(`[data-look-bar="${shared}"]`);
     check(readRecipe(recipe).theme === shared && !(await page.$("[data-theme-picker]")), "Apply: the song uses the theme, the picker closes");
     // Shape -> Make -> Shape: it is all saved, so it is all still there.
-    await page.click("[data-stage=make]");
+    await openStage(page, "make");
     await page.waitForFunction(() => !document.querySelector("[data-effect-preview]"));
-    await page.click("[data-stage=shape]");
+    await openStage(page, "shape");
     await openPanel(page, "effects");
     await page.waitForSelector("[data-effect-preview]");
     check((await page.getAttribute("[data-effect-picker]", "data-current")) === "typewriter" && (await page.$eval("[data-try-breathe]", (s: Element) => (s as HTMLSelectElement).value)) === "beat", "Shape -> Make -> Shape: the saved effect and Breathe are there");
@@ -697,13 +708,13 @@ async function main() {
     if (process.env.EDITOR_SHOT) await page.screenshot({ path: process.env.EDITOR_SHOT });
     await page.click("[data-theme-cancel]");
     // Make (the rail; with a plan the page has no Next: Make since 2 Nov 2026).
-    await page.click("[data-stage=make]");
+    await openStage(page, "make");
     await page.waitForSelector("[data-make-chips]");
-    check((await page.getAttribute("[data-stage=make]", "aria-current")) === "step", '"Next: Make" opens Make');
+    check((await page.getAttribute("[data-make-tab=videos]", "aria-selected")) === "true", '"Next: Make" opens Make');
     // 25 Nov 2026: the song opens again where it was left (Make), not on Review, though it has videos.
     await page.goto(`${base}/songs/${id}`);
     await page.waitForSelector("[data-stages]");
-    check((await page.getAttribute("[data-stage=make]", "aria-current")) === "step", "opened again: the stage last used for this song (Make), not Review");
+    check((await page.getAttribute("[data-make-tab=videos]", "aria-selected")) === "true", "opened again: the stage last used for this song (Make), not Review");
     ws2.close();
     if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
     await browser.close();

@@ -65,7 +65,8 @@ async function main() {
     const browser = await playwright.chromium.launch();
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
     await page.goto(`${base}/`);
-    await page.getByRole("link", { name: "Stories" }).click();
+    await page.click("[data-menu=Website]");
+    await page.click("[data-menu-tile=Stories]");
     await page.waitForSelector("[data-stories-page]");
     check(true, "the Stories page opens from the top menu");
     const order = await page.$$eval("[data-story-item]", (e: Element[]) => e.map((x) => x.getAttribute("data-story-name")).join(" | "));

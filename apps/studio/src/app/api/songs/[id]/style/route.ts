@@ -1,4 +1,4 @@
-// The song's style (Prepare → Song Details → Song style): GET { style, chosen, singingLines }; PUT { style } saves
+// The song's style (Song → Song Details → Song style): GET { style, chosen, singingLines }; PUT { style } saves
 // song.json "songStyle" ("cut" | "singing" | "film"). It only decides which tools the studio shows.
 import { connection } from "next/server";
 

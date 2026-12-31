@@ -1,4 +1,4 @@
-// Prepare → Production (G1). GET: the song's production (cast linked from the shared library, which bible and its
+// Clips → Production (G1). GET: the song's production (cast linked from the shared library, which bible and its
 // text, the shot list's state, the platform sizes). POST { action, … }:
 //   "cast" { ids }: the cast (card ids from the Characters page, in order)
 //   "look" { card, look }: the look (Wardrobe) a cast character wears in this song

@@ -166,7 +166,7 @@ export type TextboardEdit =
 
 export function textboardEdit(ws: Workspace, projectId: string, e: TextboardEdit): { data: TextboardData; message: string } {
   const paths = songPathsById(ws, projectId);
-  if (paths.legacy) throw new Error("This song still uses the old folders: migrate it first (Library → Migrate).");
+  if (paths.legacy) throw new Error("This song still uses the old folders: migrate it first (Songs → Migrate).");
   const song = songText(ws, projectId);
   let board = syncBoard(readTextboard(paths.root), song).board;
   let message = "";

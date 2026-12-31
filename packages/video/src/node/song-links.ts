@@ -114,7 +114,7 @@ export function setPostLinks(ws: Workspace, projectId: string, platform: string,
   writeRecipe(file, { ...recipe, postLinks: Object.keys(postLinks).length ? postLinks : undefined });
 }
 
-// The song's tags (Prepare → Song Details → Tags): the ranked list with the brand's tags, the suggestions and what
+// The song's tags (Song → Song Details → Tags): the ranked list with the brand's tags, the suggestions and what
 // each platform's post uses (the top ones; song-tags.ts TAG_LIMITS).
 export type SongTagsView = {
   tags: RankedTag[];

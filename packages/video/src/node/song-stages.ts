@@ -1,4 +1,4 @@
-// The four-stage song page (Prepare -> Shape -> Make -> Review & Post): the Prepare to-do list (only what
+// The song page: the Song stage's to-do list (only what
 // needs the user's ears or eyes) and the platforms a release pack makes. No rendering code is imported
 // here, so the studio's server can use it directly.
 import { existsSync } from "node:fs";
@@ -19,7 +19,7 @@ export const RELEASE_PLATFORMS = ["reels", "tiktok", "shorts", "youtube", "canva
 export type TodoItem = {
   id: string;
   text: string; // plain words: what is needed
-  tab: "assets" | "lyrics" | "details" | "clips" | "generate"; // where to do it (assets = Prepare → Assets: the song, vocal stem, lyrics file, hints, backing vocals, cover; lyrics = Lyrics Sync: tempo, timing, the lines; details = Song Details; clips = Prepare → Storyboard)
+  tab: "assets" | "lyrics" | "details" | "clips" | "generate"; // where to do it (assets = Song → Assets: the song, vocal stem, lyrics file, hints, backing vocals, cover; lyrics = Lyrics Sync: tempo, timing, the lines; details = Song Details; clips = Edit → Storyboard)
   action: string; // the button
   blocking: boolean; // no video can be made without it
 };
@@ -41,7 +41,7 @@ export async function songTodo(ws: Workspace, projectId: string): Promise<TodoIt
     if (!assets.vocals) todo.push({ id: "vocals", text: "Add the vocal stem for better lyric timing.", tab: "assets", action: "Add the vocal stem", blocking: false });
     else if (assets.vocals.status === "rejected") todo.push({ id: "vocals", text: assets.vocals.message, tab: "assets", action: "Replace the vocal stem", blocking: false });
   }
-  if (assets && !assets.cover) todo.push({ id: "cover", text: "Add a cover picture (used for YouTube, the Library and your thumbnails).", tab: "assets", action: "Add a cover", blocking: false });
+  if (assets && !assets.cover) todo.push({ id: "cover", text: "Add a cover picture (used for YouTube, the Songs page and your thumbnails).", tab: "assets", action: "Add a cover", blocking: false });
 
   const view = await lyricsView(ws, projectId).catch(() => null);
   if (view) {

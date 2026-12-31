@@ -451,7 +451,7 @@ export type WebsiteView = {
   last: { at: string; summary: string; commitUrl: string | null } | null;
 };
 
-// Are the song's lyrics timed (Prepare → Lyrics Sync)? A stored alignment for its current lyrics; read only, never aligns.
+// Are the song's lyrics timed (Song → Lyrics Sync)? A stored alignment for its current lyrics; read only, never aligns.
 export type LyricsTimed = (ws: Workspace, projectId: string) => Promise<boolean>;
 export const lyricsTimed: LyricsTimed = async (ws, projectId) => !!(await storedLineWords(ws, projectId))?.length;
 

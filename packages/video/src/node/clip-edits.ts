@@ -32,7 +32,7 @@ export const cardOf = (entry: string): string | null => (entry.startsWith(CARD_P
 export const CLIP_EDITS_FILE = "clips.json";
 
 const HELP =
-  'The story order and clip edits of this song (Prepare → Storyboard writes the order, Shape the clip edits). "order": clip file names in the story order ' +
+  'The story order and clip edits of this song (Edit → Storyboard writes the order, Shape the clip edits). "order": clip file names in the story order ' +
   "(clips not listed follow in file-name order). \"clips\": per clip \"label\" (a short name shown instead of the file name), \"omit\": true (set to Omit: not used by Make), \"lineOnly\": true (only for a Lyrics Sync line or a hidden-moment cover: not a story moment, never fills gaps), \"in\" / \"out\" (the part used, seconds), \"speed\" (0.5-1, slow motion) and " +
   '"best" (the best moment, seconds; wins over the automatic one) and "transition" ("cut" or "dissolve": how the clip comes in; left out, the app chooses). ' +
   '"cuts": cuts moved on the Shape timeline (song seconds: the planned cut at "from" goes to "to", on the beat unless "free"). ' +
@@ -197,7 +197,7 @@ export function saveSongClipOrder(songRoot: string, songClips: readonly string[]
   return writeClipEdits(songRoot, withSongOrder(kept, songClips, songOrder));
 }
 
-// Use / Omit (Prepare → Storyboard or Shape → Shots): an omitted clip keeps its place in the order; Make does not use it.
+// Use / Omit (Edit → Storyboard or Shape → Shots): an omitted clip keeps its place in the order; Make does not use it.
 export function isOmitted(edits: ClipEdits, name: string): boolean {
   return editOf(edits, name).omit === true;
 }
@@ -252,7 +252,7 @@ export function setClipLabel(songRoot: string, name: string, label: unknown): Cl
   return writeClipEdits(songRoot, { ...edits, clips });
 }
 
-// ---- Shared-collection clips in the story line (Prepare → Storyboard, 11 Nov 2026) ----
+// ---- Shared-collection clips in the story line (Edit → Storyboard, 11 Nov 2026) ----
 // Which clips of a shared collection the song's story line uses: the picked ones, or null = all of them (a
 // "collection:<name>" card, or a song from before the picker: the whole collection, as before).
 export function storyPick(edits: ClipEdits, collection: string): string[] | null {

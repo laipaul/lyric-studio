@@ -1,4 +1,4 @@
-// The links of a song in song.json (Prepare → Song Details → Links): every change is applied to the list as
+// The links of a song in song.json (Song → Song Details → Links): every change is applied to the list as
 // it is in the file, so adding a link never replaces another, and the song.json before a change is kept.
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import os from "node:os";

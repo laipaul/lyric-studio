@@ -2,7 +2,7 @@
 // services are stand-ins: LYRIC_GENERATE_STUB, nothing is sent anywhere):
 //   npx tsx apps/studio/e2e/film-looks.e2e.ts
 // The Film looks page in the top menu: a new look named first, a still dropped in, "Write it from the still" fills the
-// look line and the Midjourney words; the song picks it in Prepare → Creation (song.json "filmLook"); the Library card
+// look line and the Midjourney words; the song picks it in Clips → Creation (song.json "filmLook"); the Library card
 // shows it next to the theme; a look in use cannot be deleted; a rename takes the song along.
 import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -58,7 +58,8 @@ async function main() {
 
     // The page, from the top menu.
     await page.goto(`${base}/`);
-    await page.click("header a[href='/film-looks']");
+    await page.click("[data-menu='Film kit']");
+    await page.click("[data-menu-tile='Film looks']");
     await page.waitForSelector("[data-film-looks-page]");
     check(true, "Film looks is in the top menu");
     await page.click("[data-film-look-new]");

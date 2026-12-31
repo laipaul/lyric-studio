@@ -39,7 +39,7 @@ const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 export function storyboardEdit(ws: Workspace, projectId: string, e: StoryboardEdit): StoryboardEditResult {
   const paths = songPathsById(ws, projectId);
-  if (paths.legacy || !paths.recipe) throw new Error("This song still uses the old folders: migrate it first (Library → Migrate).");
+  if (paths.legacy || !paths.recipe) throw new Error("This song still uses the old folders: migrate it first (Songs → Migrate).");
   let edits = readClipEdits(paths.root);
   let anchors = readRecipe(paths.recipe).anchors ?? [];
   if (e.action === "order") {

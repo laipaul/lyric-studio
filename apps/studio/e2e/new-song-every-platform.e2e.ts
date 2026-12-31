@@ -17,6 +17,8 @@ import { makeRun, openWorkspace, project } from "@lyric/db";
 import { desc, eq } from "drizzle-orm";
 import { ensureAlignment, findOrCreateSongProject, readRecipe, songPathsById, type AlignRunner } from "@lyric/video/node";
 
+import { openStage, openTab } from "./stage-tabs";
+
 const root = mkdtempSync(path.join(os.tmpdir(), "lyric-e2e-every-"));
 const inDir = path.join(root, "in");
 const wsDir = path.join(root, "workspace");
@@ -119,14 +121,13 @@ async function main() {
 
     // 3. Assets: clips, Replace lyrics (warned, kept), Restore.
     await page.goto(`${base}/songs/${id}`);
-    await page.click("[data-stage=prepare]");
-    await page.click("[data-stage-tab=clips]"); // Prepare → Storyboard
+    await openTab(page, "Clips"); // Edit → Storyboard
     await page.waitForSelector("[data-assets=clips]");
     await page.setInputFiles("[data-clip-input]", [...readdirSync(inDir).filter((f) => f.endsWith(".mp4")).map((f) => path.join(inDir, f))]);
     await page.waitForFunction(() => document.querySelectorAll("[data-clip]").length === 9, null, { timeout: 120_000 });
     check(true, "Assets: 9 clips added to the song's own clips");
     dialogs.length = 0;
-    await page.click("[data-stage-tab=assets]"); // the lyrics file: Prepare → Assets (11 Nov 2026)
+    await openTab(page, "Assets"); // the lyrics file: Song → Assets (11 Nov 2026)
     await page.waitForSelector("[data-assets=files]");
     await page.setInputFiles("[data-replace=lyrics]", path.join(inDir, "Every Platform lyrics v2.txt"));
     await page.waitForSelector("[data-replaced-files]", { timeout: 30_000 });
@@ -151,7 +152,7 @@ async function main() {
     worker.stdout?.on("data", (c: Buffer) => workerLog.push(c.toString("utf8")));
     worker.stderr?.on("data", (c: Buffer) => workerLog.push(c.toString("utf8")));
     // Make (11 Nov 2026): every platform's chip on (one video each), then "Make N videos".
-    await page.click("[data-stage=make]");
+    await openStage(page, "make");
     await page.click("[data-make-tab=videos]");
     for (const p of PLATFORMS) {
       const chip = await page.waitForSelector(`[data-make-chip=${p}]`);

@@ -1,4 +1,4 @@
-// G2 Prepare → Pictures: the picture board, Animate (cost first, the cap, takes), the two services' requests as their
+// G2 Clips → Pictures: the picture board, Animate (cost first, the cap, takes), the two services' requests as their
 // docs describe them (21 Nov 2026), takes kept on the board (pictures\takes\), Send to Storyboard (the END of the clips),
 // failures in plain words (nothing spent when nothing was sent), interrupted takes and Get result.
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -550,7 +550,7 @@ describe("the lip-sync review (26 Nov 2026): drafts, verdicts, the free nudge, t
     rmSync(old);
   });
   it("Prepare dry vocal without a vocal stem says what to do", async () => {
-    await expect(prepareDryVocal(ws, id, { lead: true }, { ...process.env, LYRIC_DEREVERB_STUB: "1" })).rejects.toThrow(/made from your vocal stem: add it in Prepare → Assets first/);
+    await expect(prepareDryVocal(ws, id, { lead: true }, { ...process.env, LYRIC_DEREVERB_STUB: "1" })).rejects.toThrow(/made from your vocal stem: add it in Song → Assets first/);
   });
   it("de-reverbed on a song without a vocal stem: the take fails in plain words before anything is sent", async () => {
     let n = 0;

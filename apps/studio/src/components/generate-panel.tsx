@@ -37,13 +37,13 @@ export function GeneratePanel({
   data: GeneratePanelData;
   open?: boolean; // kept for callers
   preset?: GeneratePreset | null;
-  blocked?: string | null; // a blocking to-do in Prepare ("First: add clips")
+  blocked?: string | null; // a blocking to-do of the song ("First: add clips")
   ownMade?: string[]; // platforms with one of the song's own videos (not a try): the comparison's baseline
   hasCover?: boolean; // the song has a cover picture (a lyrics-only YouTube video shows it)
 }) {
   const { part } = useMakePart();
   const choices = data.platforms.filter((p) => p.name !== "standard");
-  const why = blocked ?? (!data.lyricsReady ? "First: the lyrics file (Prepare → Assets)." : null);
+  const why = blocked ?? (!data.lyricsReady ? "First: the lyrics file (Song → Assets)." : null);
   // No clips at all (29 Nov 2026): YouTube is made lyrics-only (over the cover art); the other platforms need clips.
   const noClips = !data.songClips && !data.chosen.length;
   return (
@@ -52,7 +52,7 @@ export function GeneratePanel({
         <MakeVideos projectId={projectId} data={data} choices={choices} preset={preset ?? null} why={why} noClips={noClips} hasCover={hasCover} />
       </div>
       <div hidden={part !== "looks"} data-make-part="looks">
-        <CompareLooks projectId={projectId} data={data} choices={choices} why={why ?? (noClips ? "Compare looks needs clips: add them in Prepare → Storyboard." : null)} ownMade={ownMade} />
+        <CompareLooks projectId={projectId} data={data} choices={choices} why={why ?? (noClips ? "Compare looks needs clips: add them in Edit → Storyboard." : null)} ownMade={ownMade} />
       </div>
     </section>
   );
@@ -169,11 +169,11 @@ function MakeVideos({ projectId, data, choices, preset, why, noClips, hasCover }
     (!on.length
       ? noClips
         ? choices.some((c) => !c.needsClips)
-          ? "No clips yet: turn on YouTube for a lyrics-only video, or add clips in Prepare → Storyboard."
-          : "First: add your clips (Prepare → Storyboard)."
+          ? "No clips yet: turn on YouTube for a lyrics-only video, or add clips in Edit → Storyboard."
+          : "First: add your clips (Edit → Storyboard)."
         : "Turn on at least one platform."
       : null);
-  const lyricsOnlyNote = noClips && !reason ? `No clips: this will be a lyrics-only video over the ${hasCover ? "cover art" : "theme's background (add a cover in Prepare → Assets to show it)"}.` : null;
+  const lyricsOnlyNote = noClips && !reason ? `No clips: this will be a lyrics-only video over the ${hasCover ? "cover art" : "theme's background (add a cover in Song → Assets to show it)"}.` : null;
 
   // A past run's settings ("Use these settings"): its part of the song, length and layout go with the run.
   const [sectionEdit, setSection] = useState<string | null>(null);
@@ -254,7 +254,7 @@ function MakeVideos({ projectId, data, choices, preset, why, noClips, hasCover }
             const n = counts[c.name] ?? 0;
             if (waits(c))
               return (
-                <div key={c.name} data-make-chip={c.name} data-count={n} data-needs-clips className="bg-card text-muted-foreground flex items-center gap-1.5 rounded-full border border-dashed px-3 py-1 text-sm opacity-60" title={`${c.label} needs clips: add them in Prepare → Storyboard`}>
+                <div key={c.name} data-make-chip={c.name} data-count={n} data-needs-clips className="bg-card text-muted-foreground flex items-center gap-1.5 rounded-full border border-dashed px-3 py-1 text-sm opacity-60" title={`${c.label} needs clips: add them in Edit → Storyboard`}>
                   <PlatformMark platform={c.name} />
                   <span>{c.label}</span>
                   <span className="text-xs" data-count-text={c.name}>
@@ -302,7 +302,7 @@ function MakeVideos({ projectId, data, choices, preset, why, noClips, hasCover }
         {data.ep ? <>· {data.ep}</> : null}
         <span>·</span>
         <FeatureIcon feature="clips" className="size-3.5" />
-        <button type="button" data-clips-line data-clips-change onClick={() => goToTab("clips")} className="hover:text-foreground underline-offset-2 hover:underline" title="The song's clips and collections: Prepare → Storyboard">
+        <button type="button" data-clips-line data-clips-change onClick={() => goToTab("clips")} className="hover:text-foreground underline-offset-2 hover:underline" title="The song's clips and collections: Edit → Storyboard">
           {[data.songClips ? `${data.songClips} clips` : null, ...(collections ?? data.chosen)].filter(Boolean).join(" + ") || "no clips yet"}
         </button>
         <span>·</span>
@@ -324,7 +324,7 @@ function MakeVideos({ projectId, data, choices, preset, why, noClips, hasCover }
           <p className="text-muted-foreground text-xs">
             Timing the lyrics again is in{" "}
             <button type="button" className="text-foreground underline underline-offset-2" onClick={() => goToTab("lyrics")} data-open-retime>
-              Prepare → Lyrics Sync
+              Song → Lyrics Sync
             </button>
             .
           </p>

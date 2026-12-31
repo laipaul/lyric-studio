@@ -58,7 +58,8 @@ async function main() {
     const browser = await playwright.chromium.launch();
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
     await page.goto(base);
-    await page.click("header a:has-text('Collections')");
+    await page.click("[data-menu='Film kit']");
+    await page.click("[data-menu-tile='Collections']");
     await page.waitForSelector("[data-collection=wedding]");
     const counts = (await page.textContent("[data-collection=wedding] [data-counts]")) ?? "";
     const chips = (await page.textContent("[data-collection=wedding] [data-usable-chips]")) ?? "";

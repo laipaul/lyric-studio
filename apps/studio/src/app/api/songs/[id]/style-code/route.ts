@@ -1,4 +1,4 @@
-// A song's Style code (Prepare → Creation): the Midjourney --sref or mood board code kept for its pictures.
+// A song's Style code (Clips → Creation): the Midjourney --sref or mood board code kept for its pictures.
 // GET: { code }. PUT { code }: saves it (empty: none). The app never calls Midjourney.
 import { setStyleCode, styleCodeOf } from "@lyric/video/style-code";
 

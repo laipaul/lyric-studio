@@ -1,6 +1,6 @@
 "use client";
 
-// Prepare → Storyboard → Add clips & photos → "From a collection…" (11 Nov 2026): every shared collection with its
+// Edit → Storyboard → Add clips & photos → "From a collection…" (11 Nov 2026): every shared collection with its
 // thumbnails; the user picks single clips (several at once) for the story line, or lets the app pick from the whole
 // collection (one "app picks" card). Nothing is copied: the clips stay in their collection; the song only names them.
 import { Check } from "lucide-react";

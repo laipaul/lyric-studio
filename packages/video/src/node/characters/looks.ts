@@ -9,7 +9,7 @@
 // card.json keeps each look's name, outfit (and its split), model, whether it has its own close-up, and its status:
 // a look is locked on its own; adding or changing a look never touches the face pack or the other looks. Pictures
 // come from Make look (Seedream, Gemini …: the cost first, the cap, the same face checks) or from the user's own
-// pictures (free). A song chooses which look each cast character wears (Prepare → Production).
+// pictures (free). A song chooses which look each cast character wears (Clips → Production).
 import { existsSync, mkdirSync } from "node:fs";
 import path from "node:path";
 

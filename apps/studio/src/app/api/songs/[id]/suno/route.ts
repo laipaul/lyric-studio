@@ -1,4 +1,4 @@
-// The song's Suno prompt (Prepare → Song Details → Suno prompt, 20 Dec 2026): GET { prompt, hasFolder }; PUT
+// The song's Suno prompt (Song → Song Details → Suno prompt, 20 Dec 2026): GET { prompt, hasFolder }; PUT
 // { prompt } saves song.json "suno" (an empty prompt removes it). packages/video/src/node/suno-prompts.ts.
 import { connection } from "next/server";
 

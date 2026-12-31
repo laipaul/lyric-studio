@@ -52,7 +52,7 @@ export type SongForSite = {
   hasYoutubeVideo?: boolean; // a kept YouTube video in the app (its thumbnail may be missing)
   hasReelsVideo?: boolean;
   hasVocalStem?: boolean;
-  lyricsSynced?: boolean; // the lyrics are timed (Prepare → Lyrics Sync): a stored alignment for the current lyrics
+  lyricsSynced?: boolean; // the lyrics are timed (Song → Lyrics Sync): a stored alignment for the current lyrics
   // The 30-second preview and the lyrics that light up (12 Dec 2026): the song file and its lyric timing (previewPlan).
   preview?: { song: MediaFile; start: number; lrc: string } | null; // Suno's vocal stem is in the song folder (12 Dec 2026, Paul: in the checklist; it times the lyrics)
 };
@@ -186,19 +186,19 @@ export type CheckItem = { id: string; label: string; done: boolean; level: Check
 export function publishChecklist(s: SongForSite): CheckItem[] {
   const video = !!(s.canvas || s.hasReelsVideo || s.reelCover || s.hasYoutubeVideo || s.youtubeThumb || songLink(s.links, "youtube"));
   const items: CheckItem[] = [
-    { id: "cover", label: "Cover", done: !!s.cover, level: "required", hint: "Add the cover in Prepare → Assets.", tab: "assets" },
-    ...(s.instrumental ? [] : [{ id: "lyrics", label: "Lyrics", done: !!s.lyrics?.trim(), level: "required" as const, hint: "Add the lyrics in Prepare → Assets.", tab: "assets" }]),
-    { id: "spotify", label: "Spotify link", done: !!songLink(s.links, "spotify"), level: "required", hint: "Paste it in Prepare → Song Details → Links.", tab: "details" },
+    { id: "cover", label: "Cover", done: !!s.cover, level: "required", hint: "Add the cover in Song → Assets.", tab: "assets" },
+    ...(s.instrumental ? [] : [{ id: "lyrics", label: "Lyrics", done: !!s.lyrics?.trim(), level: "required" as const, hint: "Add the lyrics in Song → Assets.", tab: "assets" }]),
+    { id: "spotify", label: "Spotify link", done: !!songLink(s.links, "spotify"), level: "required", hint: "Paste it in Song → Song Details → Links.", tab: "details" },
     { id: "video", label: "A Canvas, Reels or YouTube video", done: video, level: "required", hint: "Make one in Make, or put your own Canvas video in the song's folder as canvas.mp4 (it becomes the page's moving background).", tab: "generate" },
     ...(s.instrumental
       ? []
       : [
-          { id: "vocalStem", label: "Vocal stem", done: !!s.hasVocalStem, level: "recommended" as const, hint: "Add Suno's vocal stem in Prepare → Assets: it times the lyrics that light up on the page.", tab: "assets" },
-          { id: "lyricsSync", label: "Lyrics Sync", done: !!s.lyricsSynced, level: "required" as const, hint: "Time the lyrics in Prepare → Lyrics Sync: they make the 30-second preview and the lyrics that light up.", tab: "lyrics" },
+          { id: "vocalStem", label: "Vocal stem", done: !!s.hasVocalStem, level: "recommended" as const, hint: "Add Suno's vocal stem in Song → Assets: it times the lyrics that light up on the page.", tab: "assets" },
+          { id: "lyricsSync", label: "Lyrics Sync", done: !!s.lyricsSynced, level: "required" as const, hint: "Time the lyrics in Song → Lyrics Sync: they make the 30-second preview and the lyrics that light up.", tab: "lyrics" },
         ]),
-    { id: "apple", label: "Apple Music link", done: !!songLink(s.links, "apple"), level: "recommended", hint: "Paste it in Prepare → Song Details → Links.", tab: "details" },
-    { id: "youtube", label: "YouTube link", done: !!songLink(s.links, "youtube"), level: "recommended", hint: "Paste the posted video's link in Prepare → Song Details → Links.", tab: "details" },
-    { id: "story", label: "The story", done: !!s.story?.trim(), level: "optional", hint: "Write it in Stories (top menu): the inspiration in one sentence, then the story.", tab: null },
+    { id: "apple", label: "Apple Music link", done: !!songLink(s.links, "apple"), level: "recommended", hint: "Paste it in Song → Song Details → Links.", tab: "details" },
+    { id: "youtube", label: "YouTube link", done: !!songLink(s.links, "youtube"), level: "recommended", hint: "Paste the posted video's link in Song → Song Details → Links.", tab: "details" },
+    { id: "story", label: "The story", done: !!s.story?.trim(), level: "optional", hint: "Write it in Website → Stories: the inspiration in one sentence, then the story.", tab: null },
     { id: "behindTheScenes", label: "Behind the scenes", done: !!s.behindTheScenes?.trim(), level: "optional", hint: "How it was written, recorded or filmed.", tab: null },
   ];
   return items;
@@ -229,11 +229,11 @@ export function nextSteps(checklist: CheckItem[], live: LiveItem[] | null, publi
     tab: null,
   });
   const story = onLive("story");
-  steps.push({ id: "story", label: "The story", done: story ? story.done : !!check("story")?.done, blocks: false, hint: story?.hint ?? "Write it in Stories (top menu).", tab: null, href: "/stories" });
+  steps.push({ id: "story", label: "The story", done: story ? story.done : !!check("story")?.done, blocks: false, hint: story?.hint ?? "Write it in Website → Stories.", tab: null, href: "/stories" });
   const bouquet = onLive("bouquet");
-  steps.push({ id: "bouquet", label: "Bouquet lines", done: !!bouquet?.done, blocks: false, hint: "Pick the lines a bouquet can carry in Bouquets (top menu).", tab: null, href: "/bouquets" });
+  steps.push({ id: "bouquet", label: "Bouquet lines", done: !!bouquet?.done, blocks: false, hint: "Pick the lines a bouquet can carry in Website → Bouquets.", tab: null, href: "/bouquets" });
   const yt = check("youtube");
-  steps.push({ id: "youtube", label: "YouTube link", done: !!yt?.done, blocks: false, hint: "Paste the posted video's link in Prepare → Song Details → Links, then Publish.", tab: "details" });
+  steps.push({ id: "youtube", label: "YouTube link", done: !!yt?.done, blocks: false, hint: "Paste the posted video's link in Song → Song Details → Links, then Publish.", tab: "details" });
   return steps;
 }
 
@@ -274,20 +274,20 @@ function liveItems(site: LiveSiteSong | null, release: { layers?: unknown } | nu
   const video = filled(site.youtubeThumb) || filled(site.motion) || reels.length > 0 || isUrl(links.youtube, /youtu\.?be/);
   const items: LiveItem[] = [
     { id: "page", label: "The song's page is on the website", done: site.published !== false, hint: "It is hidden from the website: Show on website (Publish tab) brings it back.", tab: null },
-    { id: "preview", label: "30-second preview", done: filled(site.preview), hint: "Publish makes it from the song (just before the first chorus) once the lyrics are timed in Prepare → Lyrics Sync: press Publish again.", tab: "lyrics" },
-    { id: "syncedLyrics", label: "Lyrics that light up as they are sung", done: filled(site.syncedLyrics), hint: "Publish sends them with the preview once the lyrics are timed in Prepare → Lyrics Sync: press Publish again.", tab: "lyrics" },
-    { id: "hero", label: "Hero picture", done: hero || filled(site.cover), hint: "Add the cover in Prepare → Assets.", tab: "assets" },
+    { id: "preview", label: "30-second preview", done: filled(site.preview), hint: "Publish makes it from the song (just before the first chorus) once the lyrics are timed in Song → Lyrics Sync: press Publish again.", tab: "lyrics" },
+    { id: "syncedLyrics", label: "Lyrics that light up as they are sung", done: filled(site.syncedLyrics), hint: "Publish sends them with the preview once the lyrics are timed in Song → Lyrics Sync: press Publish again.", tab: "lyrics" },
+    { id: "hero", label: "Hero picture", done: hero || filled(site.cover), hint: "Add the cover in Song → Assets.", tab: "assets" },
     // 15 Dec 2026, Paul ("this is a miss on my workflow checklist, add it so that we don't forget what I mean"): when Paul
     // says "cross-fade the cover" he means THIS, the moving cover: the cover split into layers that drift apart as you scroll.
     { id: "movingCover", label: "Moving cover (the cover's layers move as you scroll)", done: hero, hint: "Ask Claude to \"cross-fade the cover\": it splits the cover into 2–3 layers (about $0.05 each) and adds them to the website. On an EP, its songs with the EP cover share it.", tab: null },
-    { id: "spotify", label: "Spotify link", done: isUrl(links.spotify, /open\.spotify\.com\/(intl-[a-z]+\/)?track\//), hint: "Paste the song's Spotify link (open.spotify.com/track/…) in Prepare → Song Details → Links, then Publish.", tab: "details" },
-    { id: "apple", label: "Apple Music link", done: isUrl(links.apple, /music\.apple\.com\//), hint: "Paste the Apple Music link in Prepare → Song Details → Links, then Publish.", tab: "details" },
-    { id: "youtube", label: "YouTube link", done: isUrl(links.youtube, /(youtube\.com|youtu\.be)\//), hint: "Paste the posted video's link in Prepare → Song Details → Links, then Publish.", tab: "details" },
-    ...(reels.length ? [{ id: "reels", label: `Instagram link for each Reel (${reelsLinked} of ${reels.length})`, done: reelsLinked === reels.length, hint: "Paste each posted Reel's link in Prepare → Song Details → Links (it is recognised as an Instagram Reel), then Publish.", tab: "details" }] : []),
-    { id: "story", label: "The story, reviewed", done: filled(site.story) && site.storyStatus === "final", hint: filled(site.story) ? "Read it and mark it Final in Stories." : "Write it in Stories (top menu).", tab: null, href: "/stories" },
-    { id: "bouquet", label: "Bouquet lines (lyric options)", done: lines, hint: "Pick the lines a bouquet can carry in Bouquets (top menu).", tab: null, href: "/bouquets" },
-    { id: "releaseDate", label: "Release date", done: filled(site.releaseDate), hint: "Set it in Prepare → Song Details, then Publish.", tab: "details" },
-    ...(filled(site.release) ? [{ id: "track", label: "Track number", done: Number(site.track) > 0, hint: "Set it in Prepare → Song Details, then Publish.", tab: "details" }] : []),
+    { id: "spotify", label: "Spotify link", done: isUrl(links.spotify, /open\.spotify\.com\/(intl-[a-z]+\/)?track\//), hint: "Paste the song's Spotify link (open.spotify.com/track/…) in Song → Song Details → Links, then Publish.", tab: "details" },
+    { id: "apple", label: "Apple Music link", done: isUrl(links.apple, /music\.apple\.com\//), hint: "Paste the Apple Music link in Song → Song Details → Links, then Publish.", tab: "details" },
+    { id: "youtube", label: "YouTube link", done: isUrl(links.youtube, /(youtube\.com|youtu\.be)\//), hint: "Paste the posted video's link in Song → Song Details → Links, then Publish.", tab: "details" },
+    ...(reels.length ? [{ id: "reels", label: `Instagram link for each Reel (${reelsLinked} of ${reels.length})`, done: reelsLinked === reels.length, hint: "Paste each posted Reel's link in Song → Song Details → Links (it is recognised as an Instagram Reel), then Publish.", tab: "details" }] : []),
+    { id: "story", label: "The story, reviewed", done: filled(site.story) && site.storyStatus === "final", hint: filled(site.story) ? "Read it and mark it Final in Stories." : "Write it in Website → Stories.", tab: null, href: "/stories" },
+    { id: "bouquet", label: "Bouquet lines (lyric options)", done: lines, hint: "Pick the lines a bouquet can carry in Website → Bouquets.", tab: null, href: "/bouquets" },
+    { id: "releaseDate", label: "Release date", done: filled(site.releaseDate), hint: "Set it in Song → Song Details, then Publish.", tab: "details" },
+    ...(filled(site.release) ? [{ id: "track", label: "Track number", done: Number(site.track) > 0, hint: "Set it in Song → Song Details, then Publish.", tab: "details" }] : []),
     { id: "video", label: "A video (YouTube, Reel or Canvas)", done: video, hint: "Make one in Make, then Publish.", tab: "generate" },
   ];
   return items;

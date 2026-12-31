@@ -1111,7 +1111,7 @@ export function CardPage({ id }: { id: string }) {
 
 // One face, many looks: the pack above is the main look; further looks have their own outfit and full body views (and,
 // if asked, a close-up in the look), made by the app or from the user's own pictures, each locked on its own. A song
-// chooses which look a character wears (Prepare → Production → Cast).
+// chooses which look a character wears (Clips → Production → Cast).
 type WardrobeLook = CardDetail["wardrobe"][number];
 
 function Wardrobe({ d, id, cap, running, onChanged, reload }: { d: CardDetail; id: string; cap: number; running: boolean; onChanged: (d: CardDetail) => void; reload: () => Promise<void> | void }) {
@@ -1176,7 +1176,7 @@ function Wardrobe({ d, id, cap, running, onChanged, reload }: { d: CardDetail; i
     <section className="flex flex-col gap-3 border-t pt-4" data-wardrobe>
       <div>
         <h2 className="text-sm font-medium">Wardrobe</h2>
-        <p className="text-muted-foreground text-xs">One face, many looks. The pack above is the main look; add others (a travel coat, an evening dress …). Each song chooses which look a character wears (Prepare → Production → Cast).</p>
+        <p className="text-muted-foreground text-xs">One face, many looks. The pack above is the main look; add others (a travel coat, an evening dress …). Each song chooses which look a character wears (Clips → Production → Cast).</p>
       </div>
       <div className="flex flex-wrap items-center gap-1.5">
         {looks.map((l) => (

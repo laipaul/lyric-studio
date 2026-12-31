@@ -1,6 +1,6 @@
 "use client";
 
-// Prepare → Creation (G2, 21 Nov 2026; first called Pictures): Paul's messy creation space, apart from the Storyboard.
+// Clips → Creation (G2, 21 Nov 2026; first called Pictures): Paul's messy creation space, apart from the Storyboard.
 // Everything he makes sits here together, from anywhere: pictures and videos he adds by hand (Midjourney videos too,
 // under their own names), files from a link (any outside source), and takes animated here: Animate sends a picture as
 // image-to-video to WaveSpeed or Higgsfield (his own key). The app chooses the length, size, motion and sound (none);

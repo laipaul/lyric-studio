@@ -8,7 +8,7 @@
 // "reels" files (his Instagram Reels, into reels\). DELETE ?canvas=1 / ?reel=<name>: to .studio\replaced\. DELETE ?name= : the clip moves to clips\_removed\ (never deleted).
 // PUT { order: [clip file names] }: the song's clips in a new order (drag and drop; clips.json, the same
 // sequence Shape shows and Make uses). PUT { omit: { name, omit } }: Use / Omit on one clip. PUT { note: { name, text } }:
-// a clip's story note (Prepare → Clips; empty text deletes it; only shown, never used by the app).
+// a clip's story note (Edit → Storyboard; empty text deletes it; only shown, never used by the app).
 // The story line (11 Nov 2026): GET also returns "story" (the song's own clips, clips picked from a shared collection
 // and "the app picks" cards, in order). PUT { story: [keys] }: the whole line in a new order. PUT { add: { collection,
 // clips, whole } }: "From a collection…". DELETE ?story=<key>: a collection clip or card out of this song only.
@@ -66,7 +66,7 @@ export async function POST(request: Request, { params }: Params) {
       return Response.json(await withWorkspaceAsync((ws) => importSongClips(ws, id, saved)));
     }
     if (kind === "reels") {
-      // Prepare → Assets → Instagram Reels: copied into the song's reels\ under their own names (stored only).
+      // Song → Assets → Instagram Reels: copied into the song's reels\ under their own names (stored only).
       const files = form.getAll("reels").filter((v): v is File => v instanceof File && v.size > 0);
       if (!files.length) return Response.json({ error: "Choose one or more Reel videos (MP4)." }, { status: 400 });
       const saved = await Promise.all(files.map(save));
@@ -108,7 +108,7 @@ export async function PUT(request: Request, { params }: Params) {
       note?: { name?: unknown; text?: unknown };
       label?: { name?: unknown; label?: unknown }; // a clip's short name (the file keeps its name)
       cast?: { name?: unknown; ids?: unknown }; // who appears in a clip: character card ids (display only)
-      storyIdea?: unknown; // Prepare → Storyboard's one sentence for the whole video (for the user only)
+      storyIdea?: unknown; // Edit → Storyboard's one sentence for the whole video (for the user only)
     };
     if (body.storyIdea !== undefined) return Response.json({ storyIdea: withWorkspace((ws) => setSongStoryIdea(ws, id, body.storyIdea)) });
     const picked = (ws: Parameters<typeof isPickedClip>[0], name: unknown) => typeof name === "string" && !!isPickedClip(ws, id, name);

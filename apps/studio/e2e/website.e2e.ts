@@ -72,7 +72,7 @@ async function main() {
     if (process.env.E2E_SHOT) await page.screenshot({ path: process.env.E2E_SHOT, fullPage: true });
     await page.click("[data-check-fix=spotify]");
     await page.waitForSelector("[data-links]");
-    check(!!(await page.$("[data-stage=prepare][aria-current=step]")), "Open on a missing link goes to Song Details");
+    check(!!(await page.$("[data-stage=song][aria-current=step]")), "Open on a missing link goes to Song Details");
     await browser.close();
   } finally {
     server.kill();

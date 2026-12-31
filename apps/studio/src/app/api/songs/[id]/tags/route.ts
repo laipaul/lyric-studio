@@ -1,4 +1,4 @@
-// The song's YouTube tags (Prepare → Song Details → Tags): GET { tags, suggested }; PUT { tags: [..] } saves them in
+// The song's YouTube tags (Song → Song Details → Tags): GET { tags, suggested }; PUT { tags: [..] } saves them in
 // song.json "tags" (an empty list: back to the template's tags, the suggestion).
 import { connection } from "next/server";
 

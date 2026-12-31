@@ -1,4 +1,4 @@
-// G1 Prepare → Production: the cast linked from the shared library (never copied), the song's own or the EP's shared
+// G1 Clips → Production: the cast linked from the shared library (never copied), the song's own or the EP's shared
 // story bible (an earlier text kept in Replaced files, with a Restore), the Song brief (lyrics with times, sizes, cast,
 // bible, the shot list format) and reading a pasted answer (a shot list, also inside a ```json block, or a bible).
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";

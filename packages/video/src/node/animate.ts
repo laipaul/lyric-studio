@@ -1,4 +1,4 @@
-// Prepare → Creation (G2, 21 Nov 2026; first called Pictures, decided with Paul: "pictures, then clips, then play with the order"). Paul makes
+// Clips → Creation (G2, 21 Nov 2026; first called Pictures, decided with Paul: "pictures, then clips, then play with the order"). Paul makes
 // clips from Midjourney pictures at random and finds the video by arranging them against the song; there is no story or
 // shot list in this path. So:
 //   - a picture board per song: <song folder>\pictures\ (his pictures under their own names);
@@ -253,7 +253,7 @@ export type PicturesView = {
 };
 
 const HELP =
-  "This song's pictures (Prepare → Pictures) and the clips animated from them: per picture, the mood words and every take " +
+  "This song's pictures (Clips → Pictures) and the clips animated from them: per picture, the mood words and every take " +
   "(service, request id, status, the estimated cost, the take's file in takes\\, the clip it was sent to the Storyboard as). Written by the app.";
 
 // ---------------------------------------------------------------- put aside / restore a picture (23 Nov 2026)

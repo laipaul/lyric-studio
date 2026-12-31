@@ -1,5 +1,5 @@
 // C2 Shot list import (18 Nov 2026, decided with Paul): Paul's shot list (a JSON file, his creative input) becomes
-// planned slots in Prepare → Storyboard. A slot is a place in the story line for a still the app makes later (C3):
+// planned slots in Edit → Storyboard. A slot is a place in the story line for a still the app makes later (C3):
 // what it shows, its characters and place (by card name), the shot type, the lyric line it belongs to, and optional
 // outfit change, tag and animation model. The story notes stay separate and are never read.
 //
@@ -56,7 +56,7 @@ export const slotOf = (entry: string): string | null => (entry.startsWith(SLOT_P
 export const animateFor = (s: Pick<Slot, "animate" | "shot">) => s.animate ?? ANIMATE_DEFAULTS[s.shot];
 
 const HELP =
-  "Planned slots of this song (Prepare → Storyboard → Import shot list). Written by the import: change your own shot list file and import it again. " +
+  "Planned slots of this song (Edit → Storyboard → Import shot list). Written by the import: change your own shot list file and import it again. " +
   '"slot:<id>" in clips.json "order" is each slot\'s place in the story line. Slots are skipped by Make until they have a picture (C3).';
 const FIELDS = ["id", "order", "shows", "characters", "scene", "shot", "line", "outfit", "looks", "tag", "animate"];
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();

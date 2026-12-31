@@ -127,13 +127,13 @@ export function SongCard({ song, website, sent }: { song: Song; website?: string
                 </span>
               ) : null}
               {song.filmLook ? (
-                <span data-card-film-look={song.filmLook} className="flex min-w-0 items-center gap-1 truncate" title={`Film look: ${song.filmLook} (Prepare → Creation to change it)`}>
+                <span data-card-film-look={song.filmLook} className="flex min-w-0 items-center gap-1 truncate" title={`Film look: ${song.filmLook} (Clips → Creation to change it)`}>
                   {song.theme ? <span aria-hidden>·</span> : null}
                   <FeatureIcon feature="filmLook" className="size-3 shrink-0" /> <span className="truncate">{song.filmLook}</span>
                 </span>
               ) : null}
               {song.styleCode ? (
-                <span data-card-style-code className="shrink-0" title={`Style code: ${song.styleCode} (Prepare → Creation to change it)`}>
+                <span data-card-style-code className="shrink-0" title={`Style code: ${song.styleCode} (Clips → Creation to change it)`}>
                   {song.theme || song.filmLook ? <span aria-hidden>· </span> : null}Style code
                 </span>
               ) : null}

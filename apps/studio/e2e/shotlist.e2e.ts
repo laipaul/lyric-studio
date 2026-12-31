@@ -1,4 +1,4 @@
-// Browser test of C2 Shot list import (Prepare → Storyboard; needs a studio build, FFmpeg and Playwright):
+// Browser test of C2 Shot list import (Edit → Storyboard; needs a studio build, FFmpeg and Playwright):
 //   npx tsx apps/studio/e2e/shotlist.e2e.ts
 // The Import shot list button; a file with errors shows them slot by slot and cannot be imported; a good file shows
 // "N slots ready" with the slots, then Import puts them in the story line at their places (dashed slot cards: "No
@@ -74,7 +74,7 @@ async function main() {
     const page = await browser.newPage({ viewport: { width: 1366, height: 900 } });
     await page.goto(`${base}/songs/${id}?tab=clips`);
     await page.waitForSelector("[data-clip='01_blue.mp4']");
-    check(!!(await page.$("[data-import-shotlist]")), "Prepare → Storyboard has an Import shot list button");
+    check(!!(await page.$("[data-import-shotlist]")), "Edit → Storyboard has an Import shot list button");
 
     // A file with errors: shown slot by slot, Import stays off.
     await page.click("[data-import-shotlist]");

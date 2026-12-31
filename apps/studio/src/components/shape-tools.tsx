@@ -57,10 +57,10 @@ const LOOK_FIELDS_PATCHED = new Set(["verseFont", "verseWeight", "verseItalic", 
 // at once; the rarely used actions (per platform, back to the inherited value, lock, use for all my songs)
 // sit in each setting's ⋯ menu. onSaved: the recipe changed (the page plans the video again); planned:
 // counts the plans that arrived (the look patch is dropped once the plan has it).
-// The song's own settings outside Shape (N1): Prepare → Song Details (title, card texts, EP), Prepare → Lyrics Sync
-// (tempo, time the lyrics again), Prepare → Clips (collections), Make → Videos (platforms, videos per platform).
+// The song's own settings outside Shape (N1): Song → Song Details (title, card texts, EP), Song → Lyrics Sync
+// (tempo, time the lyrics again), Edit → Storyboard (collections), Make → Videos (platforms, videos per platform).
 // The same rows and saving as Shape's panels, one block each; nothing of the theme or the viewer.
-export type SongPart = "details" | "timing"; // the shared collections: Prepare → Storyboard's story line (story-line.ts) // platforms and versions: Make's chips (generate-panel.tsx)
+export type SongPart = "details" | "timing"; // the shared collections: Edit → Storyboard's story line (story-line.ts) // platforms and versions: Make's chips (generate-panel.tsx)
 const NO_LOOK = () => {};
 export function SongSettings({ projectId, only }: { projectId: string; only: SongPart }) {
   return <ShapeTools projectId={projectId} only={only} onLook={NO_LOOK} onSaved={NO_LOOK} planned={0} />;
@@ -280,7 +280,7 @@ export function ShapeTools({ projectId, onLook, onSaved, planned, only }: { proj
     [data?.fonts],
   );
 
-  // Prepare → Lyrics Sync: the lyric timing made again now, on the user's request only (never silently).
+  // Song → Lyrics Sync: the lyric timing made again now, on the user's request only (never silently).
   async function timeAgain() {
     setRetime(null);
     try {
@@ -360,7 +360,7 @@ export function ShapeTools({ projectId, onLook, onSaved, planned, only }: { proj
   if (error && !data) return <p className="text-sm text-red-300">{error}</p>;
   if (!data) return <p className="text-muted-foreground text-sm">Loading the song&apos;s recipe…</p>;
   if (!data.folder) {
-    return <p className="rounded-md border border-amber-400/30 bg-amber-400/10 p-3 text-sm text-amber-200">This song still uses the old folders. Migrate it first (Library → Migrate); then its recipe shows here.</p>;
+    return <p className="rounded-md border border-amber-400/30 bg-amber-400/10 p-3 text-sm text-amber-200">This song still uses the old folders. Migrate it first (Songs → Migrate); then its recipe shows here.</p>;
   }
 
   // A role's value (verse / hook font, weight, italic) for the default or one platform.
@@ -1039,7 +1039,7 @@ export function ShapeTools({ projectId, onLook, onSaved, planned, only }: { proj
                 <p className="text-muted-foreground -mt-1 text-[11px]">
                   How the cards look, for every song on this theme. Their words (title, tagline, Hook and End card text) are this song&apos;s:{" "}
                   <button type="button" data-card-text-link onClick={() => goToTab("details")} className="text-foreground underline underline-offset-2">
-                    Prepare → Song Details
+                    Song → Song Details
                   </button>
                 </p>
                 <TitleStyleControls value={(k) => valueOf(k)} onSet={(field, value) => void act({ action: "set", field, value })} sample={data.title || "Your title"} font={String(valueOf("verseFont") ?? "")} />
@@ -1416,7 +1416,7 @@ const LOOK_FIELDS = ["textColour", "accentColour"] as const;
 const EFFECT_FIELDS = ["verseEffect", "hookEffect", "breathe", "heldGlow", "chorusLift", "shine", "emphasis"] as const;
 const TOOL_SECTIONS = ["settings", "theme"] as const; // Shape's panels drawn here (Shots, Text and Analysis: shape-board.tsx)
 // Shape's panels (N1). Look: this song's own look settings (the theme's are in the theme editor until O1 adds song
-// overrides); Part & ending and Pace: what Automatic held, the tempo now in Prepare → Lyrics Sync.
+// overrides); Part & ending and Pace: what Automatic held, the tempo now in Song → Lyrics Sync.
 const LOOK_SONG_FIELDS = ["titleOpening", "readability", "youtubeLayout"] as const;
 const PART_FIELDS = ["section", "length", "ending"] as const;
 const PACE_FIELDS = ["shotLength", "transitions", "paceShift"] as const;
@@ -1799,8 +1799,8 @@ function ExtraCardControls({ value, onSet, font, hookSample, endSample }: { valu
         ) : null}
         <p className="text-muted-foreground text-xs">
           {id === "hook"
-            ? "Reels, TikTok, Shorts: big, in the pause just before the first chorus (the app finds it; no pause, no card). Its words: Prepare → Song Details → Hook card text, else the chorus's first line."
-            : "Reels, TikTok, Shorts: the last seconds of the video, never over a lyric. Its words: Prepare → Song Details → End card text ({title} = the song's title)."}
+            ? "Reels, TikTok, Shorts: big, in the pause just before the first chorus (the app finds it; no pause, no card). Its words: Song → Song Details → Hook card text, else the chorus's first line."
+            : "Reels, TikTok, Shorts: the last seconds of the video, never over a lyric. Its words: Song → Song Details → End card text ({title} = the song's title)."}
         </p>
       </div>
     );
@@ -2187,7 +2187,7 @@ function OnScreenText({ projectId, title, artist, credits, opening, onCredits, o
           <div key={row.id} data-on-screen={row.id} data-on={on ? "1" : "0"} className="bg-card flex items-center gap-2 rounded-lg border px-3 py-2">
             <span className="w-16 shrink-0 text-sm">{row.label}</span>
             {row.id === "byline" ? (
-              <span className="text-muted-foreground min-w-0 flex-1 truncate text-sm" title="The song's artist (changed in the Library: the song's ⋯ menu)">
+              <span className="text-muted-foreground min-w-0 flex-1 truncate text-sm" title="The song's artist (changed in Songs: the song's ⋯ menu)">
                 {value || "—"}
               </span>
             ) : (
@@ -2221,7 +2221,7 @@ function OnScreenText({ projectId, title, artist, credits, opening, onCredits, o
           </div>
         );
       })}
-      <p className="text-muted-foreground text-[11px]">The same words as Prepare → Song Details. Their look, place and timing come from the theme.</p>
+      <p className="text-muted-foreground text-[11px]">The same words as Song → Song Details. Their look, place and timing come from the theme.</p>
       {error ? <p className="text-xs text-red-300">{error}</p> : null}
     </div>
   );

@@ -1,6 +1,6 @@
-// Browser test of G1 Prepare → Production (needs a studio build, FFmpeg and Playwright):
+// Browser test of G1 Clips → Production (needs a studio build, FFmpeg and Playwright):
 //   npx tsx apps/studio/e2e/production.e2e.ts
-// The Production tab in Prepare; the cast picked from the shared library (searchable picker, chips with pictures,
+// Creation (Clips); the cast picked from the shared library (searchable picker, chips with pictures,
 // remove); the story bible saved (the earlier text in Replaced files); Copy Song brief puts the brief on the clipboard;
 // Claude's answer pasted back: a shot list in a ```json block opens the shot list check and imports into the
 // Storyboard, other text can become the bible; the shot list's characters not in the cast can be added.
@@ -72,7 +72,7 @@ async function main() {
     await page.waitForSelector("[data-production]");
     check(!(await page.isVisible("[data-production-section=cast]")), "the story tools are folded away (the picture board comes first)");
     await page.click("[data-story-tools] summary");
-    check(!!(await page.$("[data-production-section=cast]")) && !!(await page.$("[data-production-section=bible]")) && !!(await page.$("[data-production-section=brief]")) && !!(await page.$("[data-production-section=shotlist]")), "Prepare → Production shows Cast, Story bible, Ask Claude and Shot list");
+    check(!!(await page.$("[data-production-section=cast]")) && !!(await page.$("[data-production-section=bible]")) && !!(await page.$("[data-production-section=brief]")) && !!(await page.$("[data-production-section=shotlist]")), "Clips → Production shows Cast, Story bible, Ask Claude and Shot list");
     check(((await page.textContent("[data-production-section=cast]")) ?? "").includes("optional") && ((await page.textContent("[data-production-section=bible]")) ?? "").includes("optional"), "the cast and the bible are optional");
 
     // The cast from the library: searchable, with pictures; linked, not copied.
@@ -130,7 +130,7 @@ async function main() {
     // The slots are in the Storyboard.
     await page.goto(`${base}/songs/${id}?tab=clips`);
     await page.waitForSelector("[data-story-slot=s02]");
-    check(true, "the slots show in Prepare → Storyboard");
+    check(true, "the slots show in Edit → Storyboard");
     await browser.close();
   } finally {
     server.kill();

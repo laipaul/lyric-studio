@@ -1,4 +1,4 @@
-// Prepare → Storyboard (11 Nov 2026): shared-collection clips in the story line. Clips picked one by one sit in the
+// Edit → Storyboard (11 Nov 2026): shared-collection clips in the story line. Clips picked one by one sit in the
 // line like the song's own (Shape and Make follow that order and use only them); a "the app picks" card brings the
 // whole collection at its place; removing takes a clip out of the song only. A song from before (a ticked
 // collection) becomes one card at the end of its line, and its planned video stays exactly the same.

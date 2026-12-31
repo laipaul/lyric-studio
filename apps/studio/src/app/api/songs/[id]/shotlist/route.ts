@@ -1,4 +1,4 @@
-// Prepare → Storyboard → Import shot list (C2). GET: the song's imported shot list (or null).
+// Edit → Storyboard → Import shot list (C2). GET: the song's imported shot list (or null).
 // POST { text, source?, import? }: checks the shot list (errors and warnings in plain words, what changes);
 // with import: true it is imported (refused while the check finds errors).
 // POST { remove: ["s02", …] | "all" }: planned slots leave the story line (shotlist.json kept in Replaced files).

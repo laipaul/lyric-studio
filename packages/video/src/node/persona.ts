@@ -119,7 +119,7 @@ function whoIn(ctx: Awaited<ReturnType<typeof songContext>>, cast: readonly stri
   if (cast?.length) return [...cast];
   const characters = ctx.cast.filter((c) => c.kind === "character");
   if (characters.length === 1) return [characters[0].id];
-  throw new Error(characters.length ? "Tag who is in this clip first (+ cast on the card): the song has more than one character." : "Add the character to this song's cast first (Prepare → Production → Cast), or tag the clip (+ cast).");
+  throw new Error(characters.length ? "Tag who is in this clip first (+ cast on the card): the song has more than one character." : "Add the character to this song's cast first (Clips → Production → Cast), or tag the clip (+ cast).");
 }
 
 function lineAt(lines: { number: number; startMs: number | null; endMs: number | null }[], ms: number): number | null {

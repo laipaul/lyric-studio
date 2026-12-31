@@ -111,7 +111,7 @@ async function main() {
       await page.click(`[data-review-tab=${plat}]`);
       await page.waitForSelector(`[data-review-platform=${plat}]`);
     };
-    await page.goto(`${base}/songs/${sp.project.id}`);
+    await page.goto(`${base}/songs/${sp.project.id}?tab=videos`);
     await page.waitForSelector("[data-review-tabs]");
     await showTab("reels");
     if (process.env.REVIEW_SHOT) await page.screenshot({ path: process.env.REVIEW_SHOT });
@@ -211,11 +211,11 @@ async function main() {
     check((await page.$$("[data-post-video]")).length === 1, "Post lists the approved video only (v1, not v2)");
     await page.waitForSelector("[data-post-panel] [data-section]");
     check(((await page.textContent("[data-post-panel]")) ?? "").includes("Caption"), "with its caption to copy");
-    // Song links: none yet = a pointer to Prepare → Song Details; added there (N1; was Assets) (the service recognised from the link),
+    // Song links: none yet = a pointer to Song → Song Details; added there (N1; was Assets) (the service recognised from the link),
     // the Reel's post shows the best one (the smart link) with a copy button; "Add a link" picks another,
     // kept per platform in song.json postLinks.
     await page.waitForSelector("[data-post-links-none]");
-    check(((await page.textContent("[data-post-links-none]")) ?? "").includes("Prepare → Song Details"), "Post: no links yet, with a pointer to Prepare → Song Details");
+    check(((await page.textContent("[data-post-links-none]")) ?? "").includes("Song → Song Details"), "Post: no links yet, with a pointer to Song → Song Details");
     await page.goto(`${base}/songs/${sp.project.id}?tab=details`);
     await page.waitForSelector("[data-links] [data-link-new]");
     for (const url of ["https://open.spotify.com/track/abc", "https://ffm.to/posttest", "https://www.facebook.com/lifelyrics"]) {

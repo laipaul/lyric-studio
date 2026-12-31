@@ -1,7 +1,7 @@
 // pnpm draft-test "<song title or id>" "<picture file, or the start of its name, or a full path>" [--yes]: the one-off
 // Draft test (src/node/draft-test.ts). A full path to a picture elsewhere on the PC adds it to the song's Creation first.
 // Without --yes it only says what it would make and what it costs. With --yes it spends about $2.40 on WaveSpeed
-// (the key in D:\videomaker\.env) and puts four takes on the picture in Prepare → Creation.
+// (the key in D:\videomaker\.env) and puts four takes on the picture in Clips → Creation.
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -41,7 +41,7 @@ try {
     console.log("\nMaking them (usually 2 to 5 minutes)…");
     const out = await runDraftTest(ws, song.id, name, { key, log: (l) => console.log(l) });
     const failed = out.filter((r) => r.error);
-    console.log(`\n${out.length - failed.length} of 4 takes made. Open ${song.title} → Prepare → Creation, picture ${name}, and play them side by side.`);
+    console.log(`\n${out.length - failed.length} of 4 takes made. Open ${song.title} → Clips → Creation, picture ${name}, and play them side by side.`);
     if (failed.length) process.exitCode = 1;
   }
 } catch (error) {

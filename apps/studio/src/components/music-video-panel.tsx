@@ -97,7 +97,7 @@ export function MusicVideoPanel({ p, url, cap, post, reload, setNotice, play }: 
           </span>
         </span>
       ) : null}
-      <span className="text-muted-foreground">Its shots show next to each planned shot (Production) and on each line (Prepare → Lyrics Sync).</span>
+      <span className="text-muted-foreground">Its shots show next to each planned shot (Production) and on each line (Song → Lyrics Sync).</span>
       <button type="button" data-mv-reanalyse onClick={reanalyse} disabled={busy !== null} className="hover:text-foreground text-muted-foreground flex items-center gap-1 self-start" title="Looks for the video's shots again with the newest check; your takes and picks stay">
         {busy === "reanalyse" ? <Loader2 className="size-3 animate-spin" /> : <RefreshCw className="size-3" />} Find its shots again
       </button>

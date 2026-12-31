@@ -165,7 +165,7 @@ export function planMigration(ws: Workspace): MigrationPlan {
         const rel = `${SONGS_DIR}/${a.name}/${t.name}`;
         if (!t.isDirectory() || claimed.has(rel) || owner(rel)) continue;
         if (madeByLyricStudio(absPath(ws, rel)) || readdirSync(absPath(ws, rel)).some((f) => /^song\.(wav|mp3)$/i.test(f))) {
-          plan.notes.push(`${win(rel)}\\ looks like a song folder, but no song in the Library uses it.`);
+          plan.notes.push(`${win(rel)}\\ looks like a song folder, but no song in Songs uses it.`);
         }
       }
     }

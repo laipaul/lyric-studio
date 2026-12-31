@@ -700,7 +700,7 @@ export async function makeVideos(options: MakeOptions): Promise<MakeResult> {
     // A Mini film makes only its two films; other songs never make them (platform.ts platformsForStyle).
     const asked = choosePlatforms(effective.platforms, presets);
     const chosenPlatforms = { ...asked, names: platformsForStyle(asked.names, isWholeStory(songRecipe, false)) };
-    if (!chosenPlatforms.names.length) throw new Error('Film 9:16 and Film 16:9 are made for Mini film songs only (Prepare → Song Details → Song style). Choose Reels, TikTok, Shorts or YouTube for this song.');
+    if (!chosenPlatforms.names.length) throw new Error('Film 9:16 and Film 16:9 are made for Mini film songs only (Song → Song Details → Song style). Choose Reels, TikTok, Shorts or YouTube for this song.');
     // The counts rule (recipe.ts videoCount): the run's or the song's count, else the preset's (pnpm make only: the
     // studio always sends its counts).
     const variationsFor = (preset: PlatformPreset) => videoCount(recipe.values.variations, preset.name, preset.variations);
@@ -735,7 +735,7 @@ export async function makeVideos(options: MakeOptions): Promise<MakeResult> {
     const noClips = !collectionNames.length && !songClips && !options.clipSet && !options.pictures;
     if (noClips && !chosenPlatforms.names.some((n) => presets[n].layout === "youtube")) {
       throw new Error(
-        `No clips yet for "${sp.project.title}": add clips and photos in Prepare → Storyboard, or choose a collection there` +
+        `No clips yet for "${sp.project.title}": add clips and photos in Edit → Storyboard, or choose a collection there` +
           ` (command line: --collection <name>, the folder WORKSPACE_DIR\\collections\\<name>; after that it is remembered).` +
           ` Only YouTube can be made without clips (a lyrics-only video over the cover art).`,
       );
@@ -774,7 +774,7 @@ export async function makeVideos(options: MakeOptions): Promise<MakeResult> {
       leadMs,
       align: options.dryRun
         ? async () => {
-            throw new Error("This song has no lyric timing for its current lyrics yet: Prepare → Lyrics Sync → Time the lyrics again (or make a video), then its shot plan shows here.");
+            throw new Error("This song has no lyric timing for its current lyrics yet: Song → Lyrics Sync → Time the lyrics again (or make a video), then its shot plan shows here.");
           }
         : options.align,
     });
@@ -822,7 +822,7 @@ export async function makeVideos(options: MakeOptions): Promise<MakeResult> {
 
     // A clip set: the song's own clips (when it has them) and shared collections, merged.
     // story: the song's own set (not a picture swap or comparison): a shared collection gives only the clips the
-    // story line picked from it (Prepare → Storyboard, 11 Nov 2026), or all of them for a "collection:<name>" card (and
+    // story line picked from it (Edit → Storyboard, 11 Nov 2026), or all of them for a "collection:<name>" card (and
     // for a song from before the picker); `cards` names each card's clips, so they get the card's place in the order.
     const storyEdits = readClipEdits(paths.root);
     const clipsOf = async (set: { songClips: boolean; collections: string[] }, story = false) => {
@@ -855,7 +855,7 @@ export async function makeVideos(options: MakeOptions): Promise<MakeResult> {
       if (!syncs.length) {
         throw new Error(
           skipped.length
-            ? `No clips to use: the collection${skipped.length > 1 ? "s" : ""} ${skipped.join(", ")} ${skipped.length > 1 ? "are" : "is"} empty and the song has no clips of its own. Add clips in Prepare → Storyboard, or choose another collection there.`
+            ? `No clips to use: the collection${skipped.length > 1 ? "s" : ""} ${skipped.join(", ")} ${skipped.length > 1 ? "are" : "is"} empty and the song has no clips of its own. Add clips in Edit → Storyboard, or choose another collection there.`
             : "This clip set has no clips: the song has no clips of its own.",
         );
       }
@@ -1211,7 +1211,7 @@ async function makePlatform(shared: Shared, basePreset: PlatformPreset, position
   const format = { width: preset.width, height: preset.height };
   const exportDir = platformDir(sh.rootDir, preset.name);
   if (sh.noClips && preset.layout !== "youtube") {
-    throw new Error(`${preset.label} needs clips: add clips and photos in Prepare → Storyboard, or choose a collection there. Only YouTube can be made without clips (a lyrics-only video).`);
+    throw new Error(`${preset.label} needs clips: add clips and photos in Edit → Storyboard, or choose a collection there. Only YouTube can be made without clips (a lyrics-only video).`);
   }
   if (!options.dryRun) mkdirSync(exportDir, { recursive: true });
 
@@ -1388,10 +1388,10 @@ async function makePlatform(shared: Shared, basePreset: PlatformPreset, position
     };
   });
 
-  // Use / Omit (Prepare → Storyboard or Shape → Shots): omitted clips keep their place in the order but are never shown.
+  // Use / Omit (Edit → Storyboard or Shape → Shots): omitted clips keep their place in the order but are never shown.
   const usedClips = preparedClips.filter((c) => !isOmitted(edits, c.name));
   if (usesClips && preparedClips.length && !usedClips.length && !filmStandIns) {
-    throw new Error(`${preset.name}: every clip is set to Omit. Set at least one clip to Use (Prepare → Storyboard or Shape → Shots).`);
+    throw new Error(`${preset.name}: every clip is set to Omit. Set at least one clip to Use (Edit → Storyboard or Shape → Shots).`);
   }
   const omittedCount = preparedClips.length - usedClips.length;
   if (omittedCount && position.index === 0) log(`${omittedCount} clip(s) set to Omit: not used`);

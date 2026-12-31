@@ -120,7 +120,7 @@ async function main() {
     await page.waitForSelector("[data-saving=saved]");
     await sleep(500);
     check((JSON.parse(readFileSync(paths.recipe!, "utf8")) as { titleOpening?: string }).titleOpening !== "on", "back to off: the song's title opening is off again (the switch stores \"off\")");
-    // The tagline lives in Prepare → Song Details (song.json "tagline"; N1: one place, no longer also in Assets).
+    // The tagline lives in Song → Song Details (song.json "tagline"; N1: one place, no longer also in Assets).
     await openPanel(page, "details");
     check(!(await page.$("[data-tagline-input]")), "no second tagline field");
     await page.fill("[data-edit='tagline-default']", "A song for the road");
@@ -140,7 +140,7 @@ async function main() {
     check(((await page.textContent("[data-look-line]")) ?? "").startsWith("Look: "), "Make: the song's look in the song line");
     check((await page.$$("[aria-label='Verse effect'], [aria-label='Hook effect']")).length === 0, "Make: no font or effect lists (the theme holds them)");
     check(!(await page.$("[data-generate] [data-shot-length], [data-generate] input[name=section], [data-generate] input[name=length], [data-generate] select[name=layout], [data-generate] input[name=title]")) && !(await page.$("[data-picker-open=run-theme]")), "Make makes what Shape planned: no part of the song, length, shot length, layout, title or 'theme for this run' here");
-    check(!!(await page.$("[data-clips-line]")) && !(await page.$("[data-picker-open=collections]")), "Make: the clips are the song's, one line with a link to Prepare → Storyboard (no picker here)");
+    check(!!(await page.$("[data-clips-line]")) && !(await page.$("[data-picker-open=collections]")), "Make: the clips are the song's, one line with a link to Edit → Storyboard (no picker here)");
     check(!(await page.isVisible("[data-advanced] input[name=allowFill]")) && !!(await page.$("[data-advanced] input[name=allowFill]")), "the other-orientation option is folded under Advanced");
     if (process.env.GENERATE_SHOT) await page.screenshot({ path: process.env.GENERATE_SHOT, fullPage: true });
     const chips = await page.$$eval("[data-make-chip]", (e: Element[]) => e.filter((x) => x.getAttribute("data-count") !== "0").map((x) => x.getAttribute("data-make-chip")));

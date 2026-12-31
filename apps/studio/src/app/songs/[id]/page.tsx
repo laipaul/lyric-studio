@@ -47,10 +47,10 @@ import { withWorkspace, withWorkspaceAsync } from "@/lib/workspace";
 // viewer, the timeline and the clips, the song's recipe tools on the left), Generate (the
 // worker makes the videos; progress in the Tasks menu; ?from=<run> starts it with that run's settings),
 // Videos (exports grid, marks, compare, each run's settings next to the recipe) and Post (the approved
-// videos with their captions and files). ?tab= opens a tab. The tabs are grouped in four stages
-// (Prepare -> Shape -> Make -> Review & Post) with the Prepare to-do list and "Make release pack".
+// videos with their captions and files). ?tab= opens a tab. The tabs are grouped in five stages
+// (Song, Clips, Edit, Review, Publish: song-stages.tsx), with the Song stage's to-do list.
 const TABS = ["assets", "lyrics", "details", "clips", "production", "shape", "generate", "videos", "post", "publish"];
-const OLD_TABS: Record<string, string> = { style: "shape", storyboard: "shape", audio: "assets", files: "assets", sync: "lyrics", texts: "details", "song-details": "details" }; // links from before Style and Storyboard became one Shape page (?tab=storyboard: still Shape; Prepare's Storyboard tab is ?tab=clips); audio / files: Prepare → Assets; sync / texts / song-details: Lyrics Sync / Song Details (the ids stay lyrics / details)
+const OLD_TABS: Record<string, string> = { style: "shape", storyboard: "shape", audio: "assets", files: "assets", sync: "lyrics", texts: "details", "song-details": "details" }; // links from before Style and Storyboard became one Shape page (?tab=storyboard: still Shape; Prepare's Storyboard tab is ?tab=clips); audio / files: Song → Assets; sync / texts / song-details: Lyrics Sync / Song Details (the ids stay lyrics / details)
 type Search = Promise<{ tab?: string; from?: string; panel?: string; edit?: string; part?: string }>; // panel: a Shape panel to open (theme, clips, …); edit: a theme to open in the Theme editor
 
 export default function SongPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Search }) {
@@ -131,16 +131,15 @@ async function Song({ params, searchParams }: { params: Promise<{ id: string }>;
   })();
   const todo = await withWorkspaceAsync((ws) => songTodo(ws, id)).catch(() => []);
   const blocking = todo.find((t) => t.blocking) ?? null;
-  // Where the page opens: ?tab=; a song with videos: Review; before the first video: what still needs doing
-  // (Prepare), else Make. (Prepare's status stays visible in the stage bar either way.)
+  // Where the page opens: ?tab=; else where this song was left; else Clips (see chooseOpeningTab).
   const old = search.panel ? OLD_PANELS[search.panel] : undefined;
   const asked = old && (!search.tab || OLD_TABS[search.tab] === "shape" || search.tab === "shape") ? old.tab : search.tab ? (OLD_TABS[search.tab] ?? search.tab) : undefined;
   const askedPanel: ShapePanelId | null = old?.panel ?? (SHAPE_PANEL_IDS.includes(search.panel ?? "") ? (search.panel as ShapePanelId) : null);
   // 25 Nov 2026: without ?tab= the page opens on the tab last used for this song (cookie ls-tab-<id>, written by SongStages);
-  // a first visit opens Review only when the song has a kept video (a run of discarded videos does not count).
+  // 31 Dec 2026: a first visit opens Clips.
   const made = runs.reduce((n, r) => n + r.platforms.reduce((m, p) => m + p.videos.filter((v) => v.mark.status !== "discarded").length, 0), 0); // every kept video, all runs
   const remembered = (await cookies()).get(OPEN_TAB_COOKIE(id))?.value ?? null;
-  const tab = chooseOpeningTab({ asked, remembered, tabs: TABS, keptVideos: made, todoTab: todo.length ? (blocking ?? todo[0]).tab : null });
+  const tab = chooseOpeningTab({ asked, remembered, tabs: TABS, blockingTab: blocking?.tab });
 
   // Publish (8 Dec 2026): the website checklist's state ("2 to do", "Ready to publish", "Published 8 Dec").
   let publishLine: StageStatus = { text: "Website", tone: "muted" };
@@ -155,9 +154,9 @@ async function Song({ params, searchParams }: { params: Promise<{ id: string }>;
   const approvedCount = chips.reduce((n, p) => n + p.approved, 0);
   const rendering = chips.some((p) => p.state === "rendering");
   const statuses: Record<StageId, StageStatus> = {
-    prepare: blocking ? { text: `${todo.length} to do`, tone: "blocked" } : todo.length ? { text: `${todo.length} to check`, tone: "todo" } : { text: "Ready", tone: "done" },
-    shape: { text: "Optional: clip order, anchors, look", tone: "muted" },
-    make: rendering ? { text: "Rendering…", tone: "busy" } : made ? { text: `${made} video${made === 1 ? "" : "s"} made`, tone: "done" } : { text: "No videos yet", tone: "muted" },
+    song: blocking ? { text: `${todo.length} to do`, tone: "blocked" } : todo.length ? { text: `${todo.length} to check`, tone: "todo" } : { text: "Ready", tone: "done" },
+    clips: panel.songClips ? { text: `${panel.songClips} clip${panel.songClips === 1 ? "" : "s"}`, tone: "done" } : { text: "No clips yet", tone: "muted" },
+    edit: rendering ? { text: "Rendering…", tone: "busy" } : made ? { text: `${made} video${made === 1 ? "" : "s"} made`, tone: "done" } : { text: "No videos yet", tone: "muted" },
     publish: publishLine,
     review: !made ? { text: "Nothing to review yet", tone: "muted" } : toReview ? { text: `${toReview} to review · ${approvedCount} approved`, tone: "todo" } : { text: `${approvedCount} approved`, tone: approvedCount ? "done" : "muted" },
   };
@@ -165,7 +164,7 @@ async function Song({ params, searchParams }: { params: Promise<{ id: string }>;
     <div className="flex min-h-0 w-full flex-1 flex-col">
       {/* A slim header: cover, title, artist and the platform counts on one line (the work area gets the rest). */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b px-4 py-2" data-song-header>
-        <Link href="/" className="text-muted-foreground hover:text-foreground flex items-center gap-1 text-sm" title="Library">
+        <Link href="/" className="text-muted-foreground hover:text-foreground flex items-center gap-1 text-sm" title="Songs">
           <ArrowLeft className="size-4" />
         </Link>
         <div className="size-11 shrink-0 overflow-hidden rounded-md border bg-gradient-to-br from-[#2a1820] to-[#0b0b0d]">
@@ -196,7 +195,7 @@ async function Song({ params, searchParams }: { params: Promise<{ id: string }>;
         <div id="song-header-actions" data-song-header-actions className="ml-auto flex items-center gap-2" />
       </div>
       <SongStages key={`${search.tab ?? ""}:${search.panel ?? ""}:${search.part ?? ""}:${search.from ?? ""}`} initialTab={tab} initialPanel={tab === "shape" ? askedPanel : null} initialPart={MAKE_PARTS.includes(search.part ?? "") ? (search.part as MakePart) : undefined} statuses={statuses} todo={todo} counts={{ post: approved.reduce((n, g) => n + g.videos.length, 0) + offered.length }} reviewPlatforms={reviewPlatforms} projectId={song.id}>
-        {/* Prepare (11 Nov 2026): Assets = every file the user provides (song, vocal stem, lyrics, hints, backing vocals,
+        {/* Song (11 Nov 2026): Assets = every file the user provides (song, vocal stem, lyrics, hints, backing vocals,
             cover) and the one Replaced files list; Lyrics Sync = tempo, Time the lyrics again, the summary and the lyric lines; Song Details = title and card texts, EP, links;
             Storyboard = the clips and photos in story order. */}
         <TabsContent value="assets">

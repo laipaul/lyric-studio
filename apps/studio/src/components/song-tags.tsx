@@ -1,6 +1,6 @@
 "use client";
 
-// Prepare → Song Details → Tags (11 Nov 2026): the song's hashtags as a ranked list of chips (drag to reorder; keep
+// Song → Song Details → Tags (11 Nov 2026): the song's hashtags as a ranked list of chips (drag to reorder; keep
 // as many as you like), the brand's tags in it ("from your brand", added to every song), suggestions as grey chips
 // (one click adds them, they turn pink) and, per platform, the top ones its post uses (Instagram / Facebook 5, ...).
 // Saved in song.json "tags"; the brand's tags and starter set in brand.json (song-tags.ts, node/song-links.ts).

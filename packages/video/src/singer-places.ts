@@ -1,4 +1,4 @@
-// Where the singers sit in Prepare → Storyboard's row (1l, 28 Nov 2026, Paul: "i want to see these singing cards in
+// Where the singers sit in Edit → Storyboard's row (1l, 28 Nov 2026, Paul: "i want to see these singing cards in
 // the story board"): each singer (S1, S2…) is shown as a card right after the last story card that plays before it in
 // the video. Read from the saved shot plans (newest first): the story card with the highest place in the story order
 // among the story clips that start before the singer's shot. A singer no plan has yet goes after the story clip pinned

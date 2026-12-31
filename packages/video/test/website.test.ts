@@ -321,7 +321,7 @@ describe("Paul's own Canvas (14 Dec 2026)", () => {
     }
   });
 
-  it("Prepare → Assets: the single cover is added, sent, removed to Replaced files and restored (15 Dec 2026)", async () => {
+  it("Song → Assets: the single cover is added, sent, removed to Replaced files and restored (15 Dec 2026)", async () => {
     const src = path.join(path.dirname(ws.dir), "Single art.png");
     writeFileSync(src, "PNGDATA");
     await expect(replaceAsset(ws, id, "singleCover", src, "Single art.mp4")).rejects.toThrow(/JPG, PNG or WEBP/);
@@ -336,7 +336,7 @@ describe("Paul's own Canvas (14 Dec 2026)", () => {
     removeSongVideo(ws, id, "singleCover");
   });
 
-  it("Prepare → Assets: Canvas and Reels are added, shown, removed to Replaced files and restored", async () => {
+  it("Song → Assets: Canvas and Reels are added, shown, removed to Replaced files and restored", async () => {
     const root = songPathsById(ws, id).root;
     const src = path.join(path.dirname(ws.dir), "My Canvas.mp4");
     execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "color=c=blue:s=64x112:d=1", "-pix_fmt", "yuv420p", src]);

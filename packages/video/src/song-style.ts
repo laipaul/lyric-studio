@@ -1,4 +1,4 @@
-// Song style (22 Nov 2026, Paul): how a song is made, his three levels. A creative choice per song (Prepare → Song
+// Song style (22 Nov 2026, Paul): how a song is made, his three levels. A creative choice per song (Song → Song
 // Details); it only decides which tools the studio shows, never what a video looks like, and nothing is lost when it
 // changes. Each style builds on the one before:
 //   cut      Cut to the song: your clips cut to the beat and the lyrics (level 1).

@@ -119,7 +119,7 @@ export function BrollHere({ view, playheadMs, busy, edit, onDone }: { view: Stor
                 <span className="truncate">{label(c.name)}</span>
               </button>
             ))}
-            {!clips.length ? <span className="text-muted-foreground col-span-3 p-2" data-broll-none>{q ? "No clip with that name." : `No B-roll clip for the ${view.platform.label}: it uses clips of its own shape only (${/16:9|YouTube|wide/i.test(view.platform.label) ? "16:9, landscape" : "9:16, vertical"}). Add some in Creation or Prepare → Storyboard.`}</span> : null}
+            {!clips.length ? <span className="text-muted-foreground col-span-3 p-2" data-broll-none>{q ? "No clip with that name." : `No B-roll clip for the ${view.platform.label}: it uses clips of its own shape only (${/16:9|YouTube|wide/i.test(view.platform.label) ? "16:9, landscape" : "9:16, vertical"}). Add some in Creation or Edit → Storyboard.`}</span> : null}
           </div>
         </div>
       ) : null}

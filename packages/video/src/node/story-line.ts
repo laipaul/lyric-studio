@@ -1,4 +1,4 @@
-// Prepare → Storyboard (11 Nov 2026): the song's story line holds every clip the videos use, in one order: the song's
+// Edit → Storyboard (11 Nov 2026): the song's story line holds every clip the videos use, in one order: the song's
 // own clips, clips of a shared collection chosen one by one (a small badge names the collection; removing one takes it
 // out of this song only, never out of the collection) and "the app picks" cards (one card = a whole collection; its
 // clips without a place of their own play at that place). Kept in clips.json ("order" with "collection:<name>" for a
@@ -92,7 +92,7 @@ async function migrate(ws: Workspace, projectId: string, ownFiles: readonly stri
   return writeClipEdits(root, { ...edits, order, ...(Object.keys(picked).length ? { picked } : {}) });
 }
 
-// The story line as Prepare → Storyboard shows it (own clips come from songAssets; this adds the rest in place).
+// The story line as Edit → Storyboard shows it (own clips come from songAssets; this adds the rest in place).
 export async function songStory(ws: Workspace, projectId: string, ownAll: readonly ClipAsset[]): Promise<SongStory> {
   const { root, recipe } = songRoot(ws, projectId);
   // Singing takes and clips only for a Lyrics Sync line are not story moments: they never show here (their entries in clips.json stay).
@@ -148,7 +148,7 @@ export async function songStory(ws: Workspace, projectId: string, ownAll: readon
   return { items, collections: songCollections(ws, projectId) };
 }
 
-// The story line's order (Prepare → Storyboard's cards, in order): clips.json "order" (planned slots, "the app picks"
+// The story line's order (Edit → Storyboard's cards, in order): clips.json "order" (planned slots, "the app picks"
 // cards, own clips, clips picked from a collection), then the song's own clips without a place yet (as Make plays
 // them). Names left from an older order (a removed clip or collection) are skipped. One function for the Storyboard's
 // cards and the labels (songLabels), so both always count the same cards.

@@ -4,7 +4,7 @@
 // grain and grade for every clip of a song: a reference still (a ShotDeck screenshot with its data block, a Midjourney
 // frame or a photo) and one look line. "Write it from the still" lets the app write the line and the Midjourney words
 // (Gemini, on Paul's key), so no camera words are needed from him; he can still change the words. A song picks its
-// look in Prepare → Creation. Saving a look other songs use asks: "Update all N songs" or "Save as new".
+// look in Clips → Creation. Saving a look other songs use asks: "Update all N songs" or "Save as new".
 import { ImagePlus, Loader2, Plus, Sparkles, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
@@ -63,7 +63,7 @@ export function FilmLooksView() {
           <FeatureIcon feature="filmLook" className="size-6" /> Film looks
         </h1>
         <p className="text-muted-foreground max-w-3xl text-sm">
-          A Film look keeps every clip of a song looking like one film: the same camera, grain and colour. Drop in a still you love, let the app write the words, then pick the look for a song in <b>Prepare → Creation</b>. Every new Animate and singing clip of that song gets it.
+          A Film look keeps every clip of a song looking like one film: the same camera, grain and colour. Drop in a still you love, let the app write the words, then pick the look for a song in <b>Clips → Creation</b>. Every new Animate and singing clip of that song gets it.
         </p>
       </div>
       {error ? <p data-film-looks-error className="rounded-md border border-red-400/30 bg-red-400/10 px-3 py-2 text-sm text-red-200">{error}</p> : null}

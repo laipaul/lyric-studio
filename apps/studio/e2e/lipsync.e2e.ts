@@ -1,4 +1,4 @@
-// Lip-sync readiness in the browser (26 Nov 2026, Nextgen step 2): Prepare → Storyboard → Check lip sync (all clips), the
+// Lip-sync readiness in the browser (26 Nov 2026, Nextgen step 2): Edit → Storyboard → Check lip sync (all clips), the
 // verdicts on the cards, the singing slots with the meter, Accept / Ignore saved and read again after a reload, Export
 // performance excerpt (its files), and the Shape timeline's bands. Playwright with Chromium; the face checks are the
 // browser tests' stand-in (LYRIC_CARDS_STUB: by the clip's name), nothing is generated.

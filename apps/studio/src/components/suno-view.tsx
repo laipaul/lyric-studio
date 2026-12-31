@@ -1,7 +1,7 @@
 "use client";
 
 // The Suno page (top menu, 20 Dec 2026, Paul: "integrate into Lyric Studio all the prompts I need") and the song's
-// Suno prompt (Prepare → Song Details). One builder (SunoBuilder) for both: click a Style block or an Exclude list to
+// Suno prompt (Song → Song Details). One builder (SunoBuilder) for both: click a Style block or an Exclude list to
 // add it to Suno's Styles / Exclude box (click again to take it out; what was typed in the box stays), click a section
 // tag to put it in the lyrics at the cursor on a line of its own, set the sliders, then Copy each box into Suno.
 // The library (styles, exclude lists, section tags) is edited below the builder on the Suno page:
@@ -433,7 +433,7 @@ function PromptForm({ kind, start, onSave, onCancel }: { kind: SunoKind; start?:
   );
 }
 
-// Prepare → Song Details → Suno prompt: the prompt this song was made with (song.json "suno"), built the same way.
+// Song → Song Details → Suno prompt: the prompt this song was made with (song.json "suno"), built the same way.
 export function SongSunoField({ projectId }: { projectId: string }) {
   const [library, setLibrary] = useState<SunoPage | null>(null);
   const [value, setValue] = useState<SunoSongPrompt | null>(null);

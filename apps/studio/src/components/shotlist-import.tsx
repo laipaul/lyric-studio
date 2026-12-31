@@ -1,6 +1,6 @@
 "use client";
 
-// Prepare → Storyboard → Import shot list (C2): choose (or drop) a shot list file, see the check in plain words
+// Edit → Storyboard → Import shot list (C2): choose (or drop) a shot list file, see the check in plain words
 // (what is wrong, slot by slot; what changes), then import. Nothing is spent: no fal.ai calls happen here.
 import { FileJson } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -25,7 +25,7 @@ export const SHOTLIST_EXAMPLE = `{
 const changes = (c: ShotListCheck["changes"]) =>
   [c.added.length ? `${c.added.length} new` : "", c.updated.length ? `${c.updated.length} changed` : "", c.removed.length ? `${c.removed.length} taken out (${c.removed.join(", ")})` : "", c.unchanged.length ? `${c.unchanged.length} unchanged` : ""].filter(Boolean).join(" · ");
 
-// `preset`: a shot list pasted elsewhere (Prepare → Production → Paste Claude's answer), checked as soon as the dialog opens.
+// `preset`: a shot list pasted elsewhere (Clips → Production → Paste Claude's answer), checked as soon as the dialog opens.
 export function ShotListImport({ projectId, open, onOpenChange, onImported, preset }: { projectId: string; open: boolean; onOpenChange: (o: boolean) => void; onImported: (text: string) => void; preset?: { name: string; text: string } | null }) {
   const input = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<{ name: string; text: string } | null>(null);

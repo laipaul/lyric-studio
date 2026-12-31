@@ -3,7 +3,7 @@
 //   npx tsx apps/studio/e2e/bouquets.e2e.ts
 // The Bouquets page in the top menu: Import from website (a small website folder, WEBSITE_DIR) brings the bouquets,
 // the weeks and the song's bouquets; a new bouquet from a picture; Make pack with both models; Lock; the weekly
-// collections (Plan the next Monday, Save); the song's bouquets on Prepare → Assets.
+// collections (Plan the next Monday, Save); the song's bouquets on Song → Assets.
 // BOUQUETS_SITE=<a website folder> imports that site instead (the real one, for screenshots); BOUQUETS_SHOTS=<folder>
 // saves screenshots there. The website's pages for Preview on card / in the picker come from a small stand-in server, or
 // from a built site (BOUQUETS_CARD_DIST=<life-lyrics-website\dist>).
@@ -98,7 +98,8 @@ async function main() {
     const shot = async (name: string, full = false) => shots && (await page.screenshot({ path: path.join(shots, `${name}.png`), fullPage: full }));
 
     await page.goto(`${base}/`);
-    await page.getByRole("link", { name: "Bouquets" }).click();
+    await page.click("[data-menu=Website]");
+    await page.click("[data-menu-tile=Bouquets]");
     await page.waitForSelector("[data-bouquets-page]");
     check(true, "the Bouquets page opens from the top menu");
 
@@ -259,7 +260,7 @@ async function main() {
     await page.waitForSelector("[data-view=closeup] img", { timeout: 60_000 });
     check((await page.locator("[data-bouquet-status=locked]").count()) >= 1, "a close-up is made on the locked v1, which stays locked");
 
-    // The song's bouquets (imported from the site's page) on Prepare → Assets.
+    // The song's bouquets (imported from the site's page) on Song → Assets.
     await page.goto(`${base}/songs/${id}?tab=assets`);
     await page.waitForSelector("[data-song-bouquets]");
     check((await page.locator("[data-song-bouquet]").count()) >= 2, "the song's bouquets came in with the import");

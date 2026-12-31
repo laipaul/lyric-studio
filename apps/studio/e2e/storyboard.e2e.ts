@@ -14,7 +14,7 @@ import path from "node:path";
 import { absPath, openWorkspace, project } from "@lyric/db";
 import { createTheme, ensureAlignment, findOrCreateSongProject, loadFontCatalog, loadTheme, readRecipe, songPathsById, type AlignRunner } from "@lyric/video/node";
 import { eq } from "drizzle-orm";
-import { collapsePanel, openPanel, openTab, saveTheme, unfoldStyle } from "./stage-tabs";
+import { collapsePanel, openPanel, openStage, openTab, saveTheme, unfoldStyle } from "./stage-tabs";
 
 const root = mkdtempSync(path.join(os.tmpdir(), "lyric-e2e-storyboard-"));
 const wsDir = path.join(root, "workspace");
@@ -88,7 +88,7 @@ async function main() {
     check(!!pb && !!pv && !!pt && !!pc && pb.x + pb.width <= pv.x && pv.y + pv.height <= pt.y && pc.y + pc.height <= 1000, `the panel shown beside the viewer: viewer, timeline and command bar still on one 1440×1000 screen (viewer ${Math.round(pv?.height ?? 0)} px)`);
     await collapsePanel(page);
     await sleep(400);
-    check((await page.getAttribute("[data-shape-tab=settings]", "aria-selected")) === "true", "collapsed: Settings stays selected");
+    check((await page.getAttribute("[data-shape-tab=settings]", "aria-pressed")) === "true", "collapsed: Settings stays selected");
     const [vb, tl] = await Promise.all(["[data-viewer]", "[data-storyboard-timeline]"].map(async (sel) => (await page.$(sel))!.boundingBox()));
     check(!!vb && !!tl && vb.y + vb.height <= tl.y && tl.width > 900, `top to bottom: the viewer, then the soundtrack and shots across the editor (${JSON.stringify(tl)})`);
     // One screen: the viewer, the timeline, then one command bar (which video, the transport, zoom, verdict, Next).
@@ -106,8 +106,8 @@ async function main() {
     // 2 Nov 2026: nothing above the viewer but the song header; its Analysis chip holds the verdict and the facts.
     const chip = await (await page.$("[data-song-header] [data-analysis-chip]"))?.boundingBox();
     check(!!chip && chip.y + chip.height <= fit9.v!.y && !(await page.$("[data-next-make]")) && !(await page.$("[data-verdict]:not([data-analysis-chip])")), "the Analysis chip in the song header; no verdict badge or Next: Make on the page");
-    const shapeLine = (await page.textContent("[data-work-status=shape]")) ?? "";
-    check(/^Shape ·\s+(Cut to the song|Add lip sync|Mini film\s*· whole song) · Reels v\d+ planned/.test(shapeLine) && shapeLine.includes("Every change is saved for this song at once."), `N1 polish: the same stage line as every stage (${shapeLine})`);
+    const shapeLine = (await page.textContent("[data-work-status=edit]")) ?? "";
+    check(/^Edit ·\s+(Cut to the song|Add lip sync|Mini film\s*· whole song) · Reels v\d+ planned/.test(shapeLine) && shapeLine.includes("Every change is saved for this song at once."), `N1 polish: the same stage line as every stage (${shapeLine})`);
     check(!(await page.isVisible("[data-analysis-panel]")), "the analysis stays closed until the chip is clicked");
     await page.setViewportSize({ width: 1366, height: 768 });
     await sleep(400);
@@ -383,9 +383,9 @@ async function main() {
       await page.waitForSelector("[data-replanning]", { timeout: 10_000 }).catch(() => null);
       await page.waitForSelector("[data-replanning]", { state: "detached", timeout: 180_000 });
     };
-    // 11 Nov 2026: the order is set in one place, Prepare → Storyboard (collection clips included); Shape shows it
+    // 11 Nov 2026: the order is set in one place, Edit → Storyboard (collection clips included); Shape shows it
     // and links there, with no arrows of its own. The story line's order (its API) is planned here after a reload.
-    check(!(await page.$("[data-move-later]")) && !(await page.$("[data-move-earlier]")) && !!(await page.$("[data-story-strip-hint] [data-open-storyboard]")), "Shape: no reorder arrows; the order is changed in Prepare → Storyboard");
+    check(!(await page.$("[data-move-later]")) && !(await page.$("[data-move-earlier]")) && !!(await page.$("[data-story-strip-hint] [data-open-storyboard]")), "Shape: no reorder arrows; the order is changed in Edit → Storyboard");
     const order = ["04_d.mp4", "02_b.mp4", "01_a.mp4", "03_c.mp4"];
     const put = await page.request.put(`${base}/api/songs/${sp.project.id}/assets`, { data: { story: order } });
     check(put.ok(), `the story line's order saved (${put.status()})`);
@@ -396,7 +396,7 @@ async function main() {
     await openPanel(page, "clips");
     await page.waitForSelector("[data-story-clip]", { timeout: 180_000 });
     check(JSON.stringify(await strip()) === JSON.stringify(order), `Shape plans the story line's order (${(await strip()).join(", ")})`);
-    // The one clip order stays in sync without a reload: reorder by dragging in Prepare → Storyboard, then open Shape in the
+    // The one clip order stays in sync without a reload: reorder by dragging in Edit → Storyboard, then open Shape in the
     // same page; Shape's Clips rail and the plan's first shots show the new order.
     {
       await openTab(page, "Clips");
@@ -736,13 +736,13 @@ async function main() {
     check(overlapping === 0, `…no two cards on the title-cards row overlap on screen (${rects.length} cards)`);
     await page.waitForFunction(() => document.querySelector("[data-viewer]")?.getAttribute("data-patched") === "0", null, { timeout: 60_000 }).catch(() => {});
     check((await page.getAttribute("[data-viewer]", "data-patched")) === "0" && (await page.getAttribute("[data-viewer]", "data-effect")) === "spread", "…and the new plan has it (nothing patched any more)");
-    await page.click("[data-stage=make]");
+    await openStage(page, "make");
     await page.waitForSelector("[data-make-chips]");
     check(true, "the rail's Make opens Make");
 
-    // The tempo (Prepare → Lyrics Sync since N1): x2/3 of 120 = 80 BPM in song.json; Shape plans the video with it.
+    // The tempo (Song → Lyrics Sync since N1): x2/3 of 120 = 80 BPM in song.json; Shape plans the video with it.
     await page.goto(`${base}/songs/${sp.project.id}?tab=style`);
-    await unfoldStyle(page); // the tempo: Prepare → Lyrics Sync
+    await unfoldStyle(page); // the tempo: Song → Lyrics Sync
     await page.waitForSelector("[data-tempo-check]");
     if (!(await page.$("[data-tempo-ratio='×2/3']"))) {
       // No video made yet: the detected tempo comes from the tempo check.
@@ -755,12 +755,12 @@ async function main() {
     await page.click("[data-tempo-ratio='×2/3']");
     await page.waitForSelector("[data-saving=saved]");
     check(JSON.parse(readFileSync(paths.recipe!, "utf8")).tempo === 80, "x2/3 sets the tempo to 80 BPM in song.json");
-    await page.click("[data-stage=shape]");
+    await openStage(page, "shape");
     await page.waitForFunction(() => / 8\d BPM| 7[6-9] BPM/.test(document.querySelector("[data-storyboard-summary]")?.textContent ?? ""), null, { timeout: 180_000 }).catch(() => {});
     const summary80 = (await page.textContent("[data-storyboard-summary]")) ?? "";
     const bpm80 = Number(summary80.match(/(\d+) BPM/)?.[1]);
     // The beats are tracked again around 80 (on this 120 BPM click track they settle near it).
-    check(Math.abs(bpm80 - 80) <= 4, `Shape plans the video with the tempo set in Prepare (${summary80})`);
+    check(Math.abs(bpm80 - 80) <= 4, `Shape plans the video with the tempo set in Song (${summary80})`);
     await page.screenshot({ path: path.join(process.env.SCREENSHOT_DIR ?? root, "storyboard-stage2.png") });
     // 2e-1: a Try other looks video (as Make saves it: storyboards\reels-1~theme-<name>.json) is in Shape's video list
     // and opens from its own shot plan, planned with its theme; the video's own shot plan stays as it was.

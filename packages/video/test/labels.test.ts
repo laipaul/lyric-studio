@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { assetLabels, clipLabel, singerLines, singerOnLine, type StoryEntry } from "../src/labels";
 
-// Prepare → Storyboard's cards: 1 own clip, 2 a collection card (the app picks), 3 a planned slot, 4 a picked clip.
+// Edit → Storyboard's cards: 1 own clip, 2 a collection card (the app picks), 3 a planned slot, 4 a picked clip.
 const story: StoryEntry[] = [
   { kind: "clip", name: "BeginningClip.mp4" },
   { kind: "card", collection: "flowers", clips: ["Rose.mp4", "Tulip.mp4", "Picked.mp4"] },

@@ -1,4 +1,4 @@
-// The song's tags (Prepare → Song Details → Tags, 11 Nov 2026): one ranked list of hashtags (song.json "tags"), the
+// The song's tags (Song → Song Details → Tags, 11 Nov 2026): one ranked list of hashtags (song.json "tags"), the
 // artist's brand tags added to every song (brand.json "tags", "from your brand"), and suggestions from local rules
 // only (artist, title, EP, the lyrics' language, the brand's genre / mood starter set brand.json "tagStarters"); never
 // generic tags. The Post panel takes the top ones per platform (TAG_LIMITS). Pure: no files, no network.

@@ -13,6 +13,7 @@ import { NewSongDialog } from "@/components/new-song-dialog";
 import { EpChecklistButton, PublishChecksProvider } from "@/components/publish-checks";
 import { cardPlatforms, SongCard } from "@/components/song-card";
 import { Input } from "@/components/ui/input";
+import { WhatMoved } from "@/components/what-moved";
 import { api } from "@/lib/api";
 import { FeatureIcon } from "@/lib/feature-icons";
 import { cn } from "@/lib/utils";
@@ -65,7 +66,7 @@ export function LibraryView({ songs, artists, banner, removed = [], website = {}
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 p-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="flex items-center gap-2 text-3xl"><FeatureIcon feature="song" className="size-6" /> Library</h1>
+          <h1 className="flex items-center gap-2 text-3xl"><FeatureIcon feature="song" className="size-6" /> Songs</h1>
           <p className="text-muted-foreground text-sm">
             {songs.length} song{songs.length === 1 ? "" : "s"}
           </p>
@@ -80,6 +81,8 @@ export function LibraryView({ songs, artists, banner, removed = [], website = {}
           </div>
         </div>
       </div>
+
+      <WhatMoved />
 
       {songs.length ? (
         <div className="flex flex-wrap items-center justify-between gap-3">

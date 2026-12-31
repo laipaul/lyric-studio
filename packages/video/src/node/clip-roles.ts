@@ -1,4 +1,4 @@
-// What each file in a song's clips\ folder is for (Prepare → Storyboard shows only the "story" ones):
+// What each file in a song's clips\ folder is for (Edit → Storyboard shows only the "story" ones):
 //   story    a story moment the user sent (dropped, picked, or sent from Creation): numbered, orderable.
 //   singing  a singing take (lip sync): an anchor of song.json with "sync", or the clip a lip-sync take of Creation was
 //            sent as. It belongs to its Lyrics Sync line and plays only there.

@@ -47,7 +47,8 @@ async function main() {
     const browser = await playwright.chromium.launch();
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
     await page.goto(base);
-    await page.click("header a:has-text('Characters')");
+    await page.click("[data-menu='Film kit']");
+    await page.click("[data-menu-tile='Characters']");
     await page.waitForSelector("[data-cards-section=character] [data-new-card=character]");
     check(!!(await page.$("[data-cards-section=scene] [data-new-card=scene]")), "the page has Characters and Scene cards, each with its New tile");
 

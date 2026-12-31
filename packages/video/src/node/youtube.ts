@@ -90,7 +90,7 @@ export function chooseLayout(
   if (available.noClips) {
     return available.cover
       ? { layout: "cover", message: requested === "cover" ? null : "no clips: a lyrics-only video over the cover art" }
-      : { layout: "background", message: "no clips and no cover: a lyrics-only video over the theme's background (add a cover in Prepare → Assets to show it)" };
+      : { layout: "background", message: "no clips and no cover: a lyrics-only video over the theme's background (add a cover in Song → Assets to show it)" };
   }
   const order: YouTubeLayout[] = requested === "cover" ? ["cover", "stills", "clips"] : requested === "stills" ? ["stills", "clips"] : ["clips"];
   const why: Record<YouTubeLayout, string> = {

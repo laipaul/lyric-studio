@@ -63,8 +63,9 @@ async function main() {
     const cardThemes = await page.$$eval("[data-card-theme]", (e: Element[]) => e.map((x) => x.getAttribute("data-card-theme")));
     check(cardThemes.length === 2 && cardThemes.every((t: string | null) => t === "Life Lyrics"), `each Library card names its theme (${cardThemes.join(", ")})`);
     const nav = await page.$$eval("header nav a", (e: Element[]) => e.map((x) => x.textContent));
-    check(JSON.stringify(nav) === JSON.stringify(["Library", "Themes", "Film looks", "Collections", "Characters", "Releases"]), `the top menu: ${nav.join(" · ")}`);
-    await page.click("header nav a:has-text('Themes')");
+    check(JSON.stringify(nav) === JSON.stringify(["Songs", "Film kit", "Website", "Production Studio"]), `the top menu: ${nav.join(" · ")}`);
+    await page.click("[data-menu='Film kit']");
+    await page.click("[data-menu-tile=Themes]");
     await page.waitForSelector("[data-themes-tile]");
     check((await page.$$("[data-themes-tile]")).length === 1, "the gallery: the brand's theme");
     check(((await page.textContent("[data-themes-tile='Life Lyrics']")) ?? "").includes("2 songs") && ((await page.textContent("[data-themes-tile='Life Lyrics']")) ?? "").includes("Your lyric line here"), "a tile: the theme on neutral sample words (not a song's), with how many songs use it");

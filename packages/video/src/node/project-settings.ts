@@ -127,7 +127,7 @@ export function replacedRoleOf(songRoot: string, name: string): ReplacedRole | n
   if (name.toLowerCase() === "canvas.mp4") return "canvas";
   if (/^single-cover\.(jpe?g|png|webp)$/i.test(name)) return "singleCover";
   if (name === "shotlist.json") return "shotlist";
-  if (name === "bible.md") return "bible"; // Prepare → Production's story bible (production\bible.md)
+  if (name === "bible.md") return "bible"; // Clips → Production's story bible (production\bible.md)
   return null;
 }
 

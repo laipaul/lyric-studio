@@ -48,7 +48,7 @@ export function songFolderFor(ws: Workspace, artist: string, title: string, proj
 }
 
 export const STORY_FILE = "story.txt";
-// Paul's own Spotify Canvas (made outside the app; Prepare → Assets, 14 Dec 2026): Publish sends it as the page's
+// Paul's own Spotify Canvas (made outside the app; Song → Assets, 14 Dec 2026): Publish sends it as the page's
 // moving background. His posted Instagram Reels are kept in reels\ (stored only, never sent anywhere).
 export const CANVAS_FILE = "canvas.mp4";
 export const REELS_DIR = "reels";

@@ -1,4 +1,4 @@
-// Prepare → Production (G1, 21 Nov 2026, decided with Paul): the song as a small production. Everything the clips are
+// Clips → Production (G1, 21 Nov 2026, decided with Paul): the song as a small production. Everything the clips are
 // made from lives here, step by step and all optional except the shot list:
 //   1. the story bible (the song's own, or the EP's bible shared by every song of that EP),
 //   2. the cast: character and scene cards LINKED from the one shared library (Characters page), never copied, so a
@@ -56,7 +56,7 @@ export type ProductionData = {
 };
 
 const HELP =
-  "This song's production (Prepare → Production): \"cast\" = the character and scene cards it uses, linked by id from the shared " +
+  "This song's production (Clips → Production): \"cast\" = the character and scene cards it uses, linked by id from the shared " +
   'library on the Characters page (never copied); "bible" = "song" (production\\bible.md) or "ep" (the EP\'s bible in workspace\\eps\\<EP>\\bible.md); ' +
   '"looks" = which look of its wardrobe each character wears in this song (card id → look id; "main" or missing = the main look).';
 

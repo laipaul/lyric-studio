@@ -220,7 +220,7 @@ export function removeFilmLook(ws: Workspace, name: string): string {
   const look = readFilmLook(ws.dir, name);
   if (!look) throw new Error(`No Film look "${name}".`);
   const users = filmLookUsers(ws, look.name);
-  if (users.length) throw new Error(`${users.length} song${users.length === 1 ? "" : "s"} use${users.length === 1 ? "s" : ""} "${look.name}" (${users.map((u) => u.title).join(", ")}): pick another Film look for ${users.length === 1 ? "it" : "them"} first (Prepare → Creation).`);
+  if (users.length) throw new Error(`${users.length} song${users.length === 1 ? "" : "s"} use${users.length === 1 ? "s" : ""} "${look.name}" (${users.map((u) => u.title).join(", ")}): pick another Film look for ${users.length === 1 ? "it" : "them"} first (Clips → Creation).`);
   const at = new Date();
   const label = `${safeName(look.name)} (removed ${at.getFullYear()}-${pad2(at.getMonth() + 1)}-${pad2(at.getDate())} ${pad2(at.getHours())}${pad2(at.getMinutes())}${pad2(at.getSeconds())})`;
   const removed = path.join(filmLooksDir(ws.dir), "_removed");

@@ -1,6 +1,6 @@
 "use client";
 
-// Prepare → Creation (tab id "production"). G2 (21 Nov 2026, Paul's picture-first flow): the picture board comes first
+// Clips → Creation (tab id "production"). G2 (21 Nov 2026, Paul's picture-first flow): the picture board comes first
 // (pictures-board.tsx); the G1 story tools below are optional and folded away.
 // G1 (21 Nov 2026): what this song's clips are made from.
 // 1 Cast (optional): character and scene cards linked from the shared library (Characters page), never copied.

@@ -1,4 +1,4 @@
-// Browser test of the story notes on clip cards (Prepare → Clips; needs a studio build, FFmpeg and Playwright):
+// Browser test of the story notes on clip cards (Edit → Storyboard; needs a studio build, FFmpeg and Playwright):
 //   npx tsx apps/studio/e2e/clip-notes.e2e.ts
 // "+ Add a note" on an empty card; a click opens a small box that saves as you type; Esc / clicking outside closes it
 // to one line ending in "…"; the note survives reordering, Omit / Use, a renamed file and a reload; clearing deletes
@@ -11,6 +11,8 @@ import path from "node:path";
 import { openWorkspace } from "@lyric/db";
 import { createSong, readRecipe, songPathsById, writeRecipe } from "@lyric/video/node";
 import { createCard } from "@lyric/video/characters";
+
+import { openStage, openTab } from "./stage-tabs";
 
 const root = mkdtempSync(path.join(os.tmpdir(), "lyric-e2e-notes-"));
 const wsDir = path.join(root, "workspace");
@@ -119,15 +121,14 @@ async function main() {
     check(((await page.textContent("[data-clip-note='sea at dawn.mp4']")) ?? "") === LONG, "a renamed file keeps its note (by its content), also after a reload");
 
     // Never in Shape: not in the Shots panel, the timeline or anywhere else there.
-    await page.click("[data-stage=shape]");
+    await openStage(page, "shape");
     await page.click("[data-shape-tab=shots]");
     await page.waitForSelector("[data-shape-panel=shots]");
     await sleep(1500);
     check(!((await page.textContent("[data-shape]")) ?? "").includes("she waits by the sea"), "the note is not shown anywhere in Shape");
 
     // Clearing the text deletes the note.
-    await page.click("[data-stage=prepare]");
-    await page.click("[data-stage-tab=clips]"); // Prepare → Storyboard
+    await openTab(page, "Clips"); // Edit → Storyboard
     await page.click("[data-clip-note='sea at dawn.mp4']");
     await page.fill("[data-clip-note-input='sea at dawn.mp4']", "");
     await page.press("[data-clip-note-input='sea at dawn.mp4']", "Escape");

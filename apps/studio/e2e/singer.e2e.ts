@@ -85,7 +85,7 @@ async function main() {
     await page.goto(`${base}/songs/${sp.project.id}?tab=lyrics`);
     await page.waitForSelector("[data-singer]");
     // "N lines to check by ear" follows at once when a line is marked Checked by ear (the bug of 21 Nov 2026: it stayed).
-    check(((await page.textContent("[data-todo-item='listen']").catch(() => "")) ?? "").includes("line 2"), "Prepare lists line 2 to check by ear");
+    check(((await page.textContent("[data-todo-item='listen']").catch(() => "")) ?? "").includes("line 2"), "Song lists line 2 to check by ear");
     await page.click("tr[data-line='2'] [data-ear='off']");
     const banner = await page.waitForFunction(() => !document.querySelector("[data-todo-item='listen']"), null, { timeout: 15_000 }).then(() => true).catch(() => false);
     check(banner, "marked Checked by ear: the banner no longer lists it, without reloading the page");

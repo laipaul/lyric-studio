@@ -91,7 +91,7 @@ async function main() {
     await page.selectOption("[data-storyboard-platform]", "reels");
     let status = "";
     for (let i = 0; i < 180 && !/Reels v1 planned/.test(status); i++) {
-      status = (await page.textContent("[data-work-status=shape]").catch(() => "")) ?? "";
+      status = (await page.textContent("[data-work-status=edit]").catch(() => "")) ?? "";
       await sleep(500);
     }
     check(/Reels v1 planned/.test(status), `choosing it opens the Reel's plan (${status.trim()})`);

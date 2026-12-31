@@ -275,7 +275,7 @@ export function PublishStage({ projectId }: { projectId: string }) {
         <Link href="/stories" className="text-foreground underline">
           Stories
         </Link>{" "}
-        (top menu): the inspiration in one sentence, then the story, with its own Send to website.
+        (Website in the top menu): the inspiration in one sentence, then the story, with its own Send to website.
       </p>
       <StoryBox projectId={projectId} field="behindTheScenes" title="Behind the scenes" hint="How it was written, recorded or filmed." initial={view.behindTheScenes} onSaved={load} />
     </div>

@@ -104,7 +104,7 @@ export type ResolvedRecipe = {
 };
 
 export const RECIPE_HELP =
-  'The recipe of this song. "theme": the name of the song\'s theme (themes\\<name>\\theme.json), which sets its fonts, lyric effects, accent colour and add-ons; pick or edit it in the studio (Shape → Theme). "filmLook": the song\'s Film look (film-looks\\<name>\\look.json), the camera, grain and grade words added to every Animate and singing take; pick it in Prepare → Creation. "styleCode": the song\'s Midjourney style (a --sref code or mood board code, with any --sw or --style raw), kept so every picture of the song shares one look; the app only keeps it and copies it (Prepare → Creation). "songStyle": how this song is made ("cut" = Cut to the song, "singing" = Add lip sync, "film" = Mini film); it only decides which tools the studio shows (Song Details). "sections": the song\'s verses, choruses and bridge by their first line ([{ "line": 1, "kind": "verse" }, { "line": 5, "kind": "chorus" }]; kinds intro, verse, pre-chorus, chorus, bridge, outro), set in Lyrics Sync; without it the app suggests them. ' +
+  'The recipe of this song. "theme": the name of the song\'s theme (themes\\<name>\\theme.json), which sets its fonts, lyric effects, accent colour and add-ons; pick or edit it in the studio (Shape → Theme). "filmLook": the song\'s Film look (film-looks\\<name>\\look.json), the camera, grain and grade words added to every Animate and singing take; pick it in Clips → Creation. "styleCode": the song\'s Midjourney style (a --sref code or mood board code, with any --sw or --style raw), kept so every picture of the song shares one look; the app only keeps it and copies it (Clips → Creation). "songStyle": how this song is made ("cut" = Cut to the song, "singing" = Add lip sync, "film" = Mini film); it only decides which tools the studio shows (Song Details). "sections": the song\'s verses, choruses and bridge by their first line ([{ "line": 1, "kind": "verse" }, { "line": 5, "kind": "chorus" }]; kinds intro, verse, pre-chorus, chorus, bridge, outro), set in Lyrics Sync; without it the app suggests them. ' +
   "The other settings: A setting that is not here is inherited from the artist's brand (brand.json) " +
   "or the library defaults; a setting here is this song's own. \"locked\": settings that keep this song's value " +
   "(a brand change does not reach them, and Generate cannot change them for one run). Fields: verseEffect, hookEffect " +
@@ -269,7 +269,7 @@ export function checkRecipe(raw: unknown): { recipe: SongRecipe; problems: strin
   if (r.filmLook !== undefined && r.filmLook !== null) {
     if (typeof r.filmLook === "string" && r.filmLook.trim()) recipe.filmLook = r.filmLook.trim();
   }
-  // The song's Midjourney Style code (Prepare → Creation): kept as typed, on one line; a wrong value is left out.
+  // The song's Midjourney Style code (Clips → Creation): kept as typed, on one line; a wrong value is left out.
   if (r.styleCode !== undefined && r.styleCode !== null) {
     const code = cleanStyleCode(r.styleCode);
     if (code) recipe.styleCode = code;
